@@ -139,7 +139,7 @@
 "incremental.transcription.description" = "Off by default: transcribe the full recording when you release the shortcut. When enabled, transcribe on pauses: plain voice inserts each segment; AI mode optimizes and inserts the full text after release.";
 "silence.detection.duration" = "Pause threshold";
 "voice.input.release.tail.buffer" = "Release tail buffer";
-"voice.input.release.tail.buffer.description" = "Continue recording briefly after releasing shortcut to reduce tail content loss (0 to disable)";
+"voice.input.release.tail.buffer.description" = "Maximum extra recording time after release to catch trailing words; confirmed trailing silence reduces the wait (0 to disable)";
 "direct.text.insertion" = "Direct Keyboard Input (Recommended)";
 "direct.text.insertion.description" = "Type through keyboard events without changing clipboard content";
 "clipboard.text.insertion.description" = "Paste through the clipboard, which may overwrite clipboard content";

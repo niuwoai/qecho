@@ -1,0 +1,72 @@
+{
+  "date": "2026-12-08",
+  "source_baseline_commit": "8aa2eb3c6962f9e2e39e4862d1e337a5c555a3ca",
+  "working_version": "2.6.0-rc8",
+  "build": 67,
+  "report_scope": "Unpublished tail-buffer refinement and public model selection research",
+  "tests": {
+    "configuration": "Release",
+    "architecture": "arm64",
+    "test_count": 61,
+    "execution_count": 69,
+    "failed": 0,
+    "skipped": 0,
+    "result_bundle": ".derivedData/ASRLatency-Final-Results.xcresult",
+    "synthetic_speech_fixture_count": 6,
+    "controlled_clock_tail_tests": true,
+    "real_microphone_tested": false,
+    "cross_app_release_to_text_latency_measured": false
+  },
+  "tail_buffer_policy": {
+    "default_configured_seconds": 0.3,
+    "maximum_avoidable_seconds_with_default_configuration": 0.3,
+    "benefit_is_conditional_not_measured_end_to_end": true,
+    "requires_fresh_contiguous_absolute_low_levels": true,
+    "maximum_accepted_callback_gap_seconds": 0.1,
+    "default_recent_window_frames": 10,
+    "relative_silence_does_not_count": true,
+    "gaps_clock_rollback_voice_and_invalid_levels_reset_credit": true,
+    "disabling_incremental_transcription_keeps_passive_observation_only": true,
+    "incremental_transcription_default_enabled": false,
+    "observer_cleanup_checks_identity": true
+  },
+  "apple_capability_probe": {
+    "compiled_and_executed_locally": true,
+    "speech_transcriber_available": true,
+    "equivalent_chinese_locale": "zh_CN",
+    "chinese_speech_transcriber_assets_installed": true,
+    "chinese_dictation_transcriber_assets_installed": true,
+    "microphone_permission_requested": false,
+    "audio_captured_or_transcribed": false,
+    "assets_downloaded": false,
+    "latency_and_total_memory_unknown": true
+  },
+  "recommended_followup": {
+    "first_candidate": "Apple SpeechAnalyzer + SpeechTranscriber",
+    "second_candidate": "sherpa-onnx streaming bilingual Zipformer",
+    "baseline": "SenseVoice int8",
+    "keep_pause_segmentation_optional_and_default_off": true,
+    "finish_on_explicit_stop_rather_than_waiting_for_automatic_endpoint": true,
+    "implementation_status": "not implemented",
+    "memory_budget_requires_runtime_validation": true,
+    "sherpa_weights_downloaded": false,
+    "whisper_weights_downloaded": false
+  },
+  "local_trial_install": {
+    "version": "2.6.0-rc8",
+    "build": 67,
+    "universal_developer_id_signed": true,
+    "main_and_dmg_notarized": true,
+    "main_and_ime_installed": true,
+    "main_launched": true,
+    "public_release_performed": false,
+    "local_report": ".derivedData/LocalTrial/installation-report.md"
+  },
+  "limitations": [
+    "No replacement speech backend integrated",
+    "No guarantee of zero finalization latency or a 1GB peak",
+    "Public file sizes and third-party throughput are not local latency benchmarks",
+    "The daily installed app was still 2.6.0 build 64 at the earlier check",
+    "Local trial installation completed; no public app release was performed. Git status is recorded by the repository."
+  ]
+}

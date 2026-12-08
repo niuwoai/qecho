@@ -139,7 +139,7 @@
 "incremental.transcription.description" = "默认关闭，松开快捷键后整段识别。开启后按停顿分段识别：普通语音逐段插入，AI 模式松开后统一优化输出。";
 "silence.detection.duration" = "停顿阈值";
 "voice.input.release.tail.buffer" = "松开后尾缓冲";
-"voice.input.release.tail.buffer.description" = "松开快捷键后继续录音一小段时间，减少末尾内容丢失（0 为关闭）";
+"voice.input.release.tail.buffer.description" = "松键后最多补录这段时间以保留尾字；已确认的尾部静音可抵扣等待（0 为关闭）";
 "direct.text.insertion" = "直接键盘输入（推荐）";
 "direct.text.insertion.description" = "使用键盘事件直接输入文字，不会影响剪贴板内容";
 "clipboard.text.insertion.description" = "使用剪贴板粘贴方式，可能会覆盖剪贴板内容";

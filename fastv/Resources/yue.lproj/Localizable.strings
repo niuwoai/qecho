@@ -167,7 +167,7 @@
 "incremental.transcription.description" = "預設關閉，鬆開快捷鍵後整段識別。開啟後按停頓分段識別：一般語音逐段插入，AI 模式鬆開後統一優化輸出。";
 "silence.detection.duration" = "停頓閾值";
 "voice.input.release.tail.buffer" = "鬆開後尾緩衝";
-"voice.input.release.tail.buffer.description" = "鬆開快捷鍵後繼續錄音一小段時間，減少末尾內容丟失（0 為關閉）";
+"voice.input.release.tail.buffer.description" = "鬆鍵後最多補錄呢段時間以保留尾字；已確認嘅尾部靜音可以抵扣等待（0 為關閉）";
 "direct.text.insertion" = "直接鍵盤輸入（推薦）";
 "direct.text.insertion.description" = "使用鍵盤事件直接輸入文字，不會影響剪貼簿內容";
 "clipboard.text.insertion.description" = "使用剪貼簿貼上方式，可能會覆蓋剪貼簿內容";

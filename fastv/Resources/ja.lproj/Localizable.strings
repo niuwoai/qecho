@@ -139,7 +139,7 @@
 "incremental.transcription.description" = "初期設定はオフです。ショートカットを離すと録音全体を認識します。オンにすると無音区間で分割認識し、通常の音声入力は順次挿入、AIモードは離した後に全体を最適化して挿入します。";
 "silence.detection.duration" = "ポーズ閾値";
 "voice.input.release.tail.buffer" = "リリース後テールバッファ";
-"voice.input.release.tail.buffer.description" = "ショートカットを離した後、少し録音を続けて末尾の内容の欠落を減らす（0で無効）";
+"voice.input.release.tail.buffer.description" = "キーを離した後、末尾を補うため最大この時間だけ録音を続けます。確認済みの末尾の無音時間は待機時間から差し引きます（0で無効）";
 "direct.text.insertion" = "直接キーボード入力（推奨）";
 "direct.text.insertion.description" = "キーボードイベントで直接入力し、クリップボード内容を変更しません";
 "clipboard.text.insertion.description" = "クリップボード貼り付けを使用するため、クリップボード内容が上書きされる場合があります";

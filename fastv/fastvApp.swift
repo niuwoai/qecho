@@ -1035,9 +1035,15 @@ struct fastvApp: App {
                 }
                 print("✅ [fastvApp] 智能分段已启用，停顿阈值: \(silenceDetector.minimumSilenceDuration)秒，实时插入: \(currentSessionUsesLiveInsertion)")
             } else {
-                currentSessionSilenceDetector = nil
+                // 不做分段也持续观察电平：松键时可用已静音时长抵扣尾缓冲。
+                let silenceDetector = SilenceDetector()
+                silenceDetector.silenceThreshold = preferences.silenceThreshold
+                silenceDetector.relativeThreshold = preferences.silenceRelativeThreshold
+                silenceDetector.minimumSilenceDuration = .infinity
+                currentSessionSilenceDetector = silenceDetector
                 voiceService.onAudioData = { level in
                     waveformManager.updateAudioLevel(level)
+                    silenceDetector.processAudioLevel(level)
                 }
             }
             print("✅ [fastvApp] 音频数据回调已连接")
@@ -1121,9 +1127,15 @@ struct fastvApp: App {
                 }
                 print("✅ [fastvApp] 智能分段已启用，停顿阈值: \(silenceDetector.minimumSilenceDuration)秒，实时插入: \(currentSessionUsesLiveInsertion)")
             } else {
-                currentSessionSilenceDetector = nil
+                // 不做分段也持续观察电平：松键时可用已静音时长抵扣尾缓冲。
+                let silenceDetector = SilenceDetector()
+                silenceDetector.silenceThreshold = preferences.silenceThreshold
+                silenceDetector.relativeThreshold = preferences.silenceRelativeThreshold
+                silenceDetector.minimumSilenceDuration = .infinity
+                currentSessionSilenceDetector = silenceDetector
                 voiceService.onAudioData = { level in
                     waveformManager.updateAudioLevel(level)
+                    silenceDetector.processAudioLevel(level)
                 }
             }
             print("✅ [fastvApp] 音频数据回调已连接")
@@ -1189,10 +1201,15 @@ struct fastvApp: App {
         let needsAI = currentVoiceInputNeedsAI
         let evaluation = currentEvaluationSession
         let aiConfiguration = currentVoiceAIConfiguration
+        let silenceDetector = currentSessionSilenceDetector
         defer {
             evaluation?.finish()
             currentEvaluationSession = nil
             currentVoiceAIConfiguration = nil
+            silenceDetector?.onSilenceDetected = nil
+            if currentSessionSilenceDetector === silenceDetector {
+                currentSessionSilenceDetector = nil
+            }
         }
         print("🎤 [fastvApp] handleShortcutReleased: 開始處理快捷鍵釋放事件（類型: \(shortcutType), 需要AI: \(needsAI)）")
         
@@ -1217,8 +1234,14 @@ struct fastvApp: App {
         
         let preferences = UserPreferences.shared
         
-        // 松开后尾缓冲：继续录音一小段时间，减少末尾内容丢失（用户可能还在说最后几个字）
-        let tailBuffer = max(0, min(1.0, preferences.voiceInputReleaseTailBufferSeconds))
+        // 尾缓冲只补末尾仍可能说出的字：已持续的静音可直接抵扣，说完停顿后再松键不必白等。
+        let configuredTailBuffer = max(0, min(1.0, preferences.voiceInputReleaseTailBufferSeconds))
+        let releaseTailBuffer = silenceDetector?
+            .remainingReleaseBuffer(configuredTailBuffer) ?? configuredTailBuffer
+        if releaseTailBuffer < configuredTailBuffer {
+            print(String(format: "⚡️ [fastvApp] 已确认静音抵扣 %.2fs，尾缓冲 %.2fs → %.2fs",
+                         configuredTailBuffer - releaseTailBuffer, configuredTailBuffer, releaseTailBuffer))
+        }
 
         // 智能分段模式：先提取剩余段落（須在 stopRecording 之前，因 extract 要求 isRecording）
         var remainingSegmentResult: VoiceInputService.SegmentResult?
@@ -1226,16 +1249,18 @@ struct fastvApp: App {
             // 尾缓冲和「等上一段转写算完」都是纯等待，而且互不依赖：前者在等麦克风多收 0.3 秒，
             // 后者在等 CPU 算完上一段。旧实现串行做，两段等待时间直接相加；这里并发，
             // 只花两者中较长的那一个。
-            async let tailBufferElapsed: Void = waitReleaseTailBuffer(seconds: tailBuffer)
+            async let tailBufferElapsed: Void = waitReleaseTailBuffer(seconds: releaseTailBuffer)
             await incrementalTranscriptionTask?.value
             await tailBufferElapsed
             incrementalTranscriptionTask = nil
             remainingSegmentResult = try? await voiceService.extractCurrentSegmentWithTiming()
-            currentSessionSilenceDetector?.reset()
-            currentSessionSilenceDetector?.onSilenceDetected = nil
-            currentSessionSilenceDetector = nil
+            silenceDetector?.reset()
+            silenceDetector?.onSilenceDetected = nil
+            if currentSessionSilenceDetector === silenceDetector {
+                currentSessionSilenceDetector = nil
+            }
         } else {
-            await waitReleaseTailBuffer(seconds: tailBuffer)
+            await waitReleaseTailBuffer(seconds: releaseTailBuffer)
         }
 
         // 停止录音。
