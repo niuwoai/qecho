@@ -14,6 +14,7 @@
 ### Changed
 
 - 校正记录与二次拼接完成的日志不再打印原文片段，只保留字数，避免 Release 日志泄露用户文本。
+- 「Sign ONNX Runtime Library」改为直接使用证书指纹签名，不再按证书名称匹配；本机存在两张同名同 Team 的 Developer ID 证书时，名称匹配会报 ambiguous 并回退 ad-hoc 导致归档失败。
 
 ### Engineering
 
