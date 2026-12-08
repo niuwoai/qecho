@@ -33,11 +33,11 @@ class DirectTextInsertionService {
     // 每批发送的最大字符数（macOS CGEvent 限制）
     private let maxCharsPerEvent = 20
     
-    // 字符间延迟（毫秒）
+    // 批次间微延迟（毫秒），保留给单批内按下/抬起之间
     private let charDelay: UInt32 = 1000 // 1ms
-    
-    // 批次间延迟（毫秒）
-    private let batchDelay: UInt32 = 5000 // 5ms
+
+    /// 批次之间让出主线程的间隔，避免网页编辑器合并或丢弃连续合成按键。
+    private let interBatchDelay: TimeInterval = 0.012
     
     /// 将文本直接插入到当前激活的输入框
     /// - Parameter text: 要插入的文本
@@ -76,54 +76,50 @@ class DirectTextInsertionService {
     
     /// 执行直接文本插入
     private func performDirectInsertion(_ text: String, operationId: Int) {
-        let startTime = Date()
-        
         // 创建事件源
         guard let source = CGEventSource(stateID: .hidSystemState) else {
             print("❌ [DirectTextInsertionService] 无法创建事件源")
             finishInsertion(operationId: operationId)
             return
         }
-        
-        // 将文本转换为 Unicode 字符数组
+
         let characters = Array(text.utf16)
-        let totalChars = characters.count
-        var insertedChars = 0
-        
-        print("⌨️ [#\(operationId)] 开始发送 \(totalChars) 个字符...")
-        
-        // 分批发送字符
-        var offset = 0
-        while offset < totalChars {
-            let endIndex = min(offset + maxCharsPerEvent, totalChars)
-            let batch = Array(characters[offset..<endIndex])
-            
-            // 发送这一批字符；事件创建失败时重试一次，仍失败则停止并保留剩余文本
-            var sent = sendCharacterBatch(batch, source: source, operationId: operationId)
-            if !sent {
-                usleep(5_000)
-                sent = sendCharacterBatch(batch, source: source, operationId: operationId)
-            }
-            if !sent {
-                let remaining = String(decoding: characters[offset..<totalChars], as: UTF16.self)
-                print("❌ [#\(operationId)] 发送字符批次失败，已发送 \(insertedChars)/\(totalChars) 字符；剩余 \(remaining.count) 字符重新排队")
-                if !remaining.isEmpty { insertText(remaining) }
-                break
-            }
-            
-            insertedChars += batch.count
-            offset = endIndex
-            
-            // 批次间延迟
-            if offset < totalChars {
-                usleep(batchDelay)
-            }
+        print("⌨️ [#\(operationId)] 开始发送 \(characters.count) 个字符...")
+        sendBatch(characters: characters, offset: 0, inserted: 0,
+                  source: source, operationId: operationId, startTime: Date())
+    }
+
+    /// 每批之间让出主线程，给浏览器/编辑器处理输入事件的机会。
+    /// 原先在一个同步循环里 50ms 内连发多批，网页编辑器会丢掉前面大部分事件，
+    /// 表现为“只收到最后一句”。
+    private func sendBatch(characters: [UInt16], offset: Int, inserted: Int,
+                           source: CGEventSource, operationId: Int, startTime: Date) {
+        guard offset < characters.count else {
+            let duration = Date().timeIntervalSince(startTime) * 1000
+            print("✅ [#\(operationId)] 完成发送 \(inserted)/\(characters.count) 字符，耗时 \(String(format: "%.2f", duration))ms")
+            finishInsertion(operationId: operationId)
+            return
         }
-        
-        let duration = Date().timeIntervalSince(startTime) * 1000 // 转换为毫秒
-        print("✅ [#\(operationId)] 完成发送 \(insertedChars)/\(totalChars) 字符，耗时 \(String(format: "%.2f", duration))ms")
-        
-        finishInsertion(operationId: operationId)
+
+        let endIndex = min(offset + maxCharsPerEvent, characters.count)
+        let batch = Array(characters[offset..<endIndex])
+        var sent = sendCharacterBatch(batch, source: source, operationId: operationId)
+        if !sent {
+            usleep(5_000)
+            sent = sendCharacterBatch(batch, source: source, operationId: operationId)
+        }
+        guard sent else {
+            let remaining = String(decoding: characters[offset...], as: UTF16.self)
+            print("❌ [#\(operationId)] 发送字符批次失败，已发送 \(inserted)/\(characters.count) 字符；剩余 \(remaining.count) 字符重新排队")
+            if !remaining.isEmpty { insertText(remaining) }
+            finishInsertion(operationId: operationId)
+            return
+        }
+
+        DispatchQueue.main.asyncAfter(deadline: .now() + interBatchDelay) { [weak self] in
+            self?.sendBatch(characters: characters, offset: endIndex, inserted: inserted + batch.count,
+                            source: source, operationId: operationId, startTime: startTime)
+        }
     }
     
     /// 发送一批字符
