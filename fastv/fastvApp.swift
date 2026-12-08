@@ -124,7 +124,9 @@ private func performIncrementalSegmentTranscription() async {
         }
     } catch {
         evaluation?.record.status = "recognitionFailed"
-        print("❌ [fastvApp] 智能分段轉寫失敗: \(error)")
+        // 已提取的音频不能在失败时直接丢弃：结转到下一段或松键末段再识别
+        incrementalCarryOverRecording = mergeWithIncrementalCarryOver(merged)
+        print("❌ [fastvApp] 智能分段轉寫失敗，音频已结转到下一段: \(error)")
     }
 
     // 轉寫完成，恢復錄音狀態（用戶可繼續說話）
@@ -1338,7 +1340,23 @@ struct fastvApp: App {
                     }
                 } catch {
                     evaluation?.record.status = "recognitionFailed"
-                    print("❌ [fastvApp] 智能分段剩餘轉寫失敗: \(error)")
+                    print("❌ [fastvApp] 智能分段剩餘轉寫失敗，重试一次: \(error)")
+                    // 已停止录音的末段重试一次，避免长口述的最后一段静默丢失
+                    if let retried = try? await SpeechTranscriber.transcribe(
+                        recording: remaining,
+                        language: TranscriptLanguage(rawValue: preferences.voiceInputLanguage) ?? .zh
+                    ), !retried.isEmpty {
+                        var retriedText = retried
+                        if CommonMistakeManager.shared.enableAutoCorrection {
+                            retriedText = TextCorrectionService.shared.correctText(retriedText)
+                        }
+                        fullText += retriedText
+                        if currentSessionUsesLiveInsertion {
+                            insertVoiceText(retriedText, preferences: preferences)
+                            currentSessionLiveInsertedText += retriedText
+                        }
+                        evaluation?.record.status = "recognized"
+                    }
                 }
             }
             

@@ -25,8 +25,8 @@ class DirectTextInsertionService {
     
     private init() {}
     
-    // 用于防止重入 - 使用 os_unfair_lock 替代 NSLock，性能更好
-    private var isInserting = false
+    // 串行上屏队列：忙时排队，避免整段文字被静默丢弃
+    private var queue = TextInsertionQueue()
     private var lock = os_unfair_lock()
     private var insertionCount = 0
     
@@ -48,17 +48,16 @@ class DirectTextInsertionService {
             return
         }
         
-        // 防止重入
+        // 忙时排队而不是丢弃；正在发送的文本结束后按顺序继续
         os_unfair_lock_lock(&lock)
-        if isInserting {
-            os_unfair_lock_unlock(&lock)
-            print("⚠️ [DirectTextInsertionService] 正在插入中，跳过本次请求")
-            return
-        }
-        isInserting = true
-        insertionCount += 1
+        let startNow = queue.enqueue(text)
+        if startNow { insertionCount += 1 }
         let currentCount = insertionCount
         os_unfair_lock_unlock(&lock)
+        guard startNow else {
+            print("⏳ [DirectTextInsertionService] 上一次上屏未结束，已排队 \(text.count) 个字符")
+            return
+        }
         
         print("═══════════════════════════════════════════════════════")
         print("📝 [DirectTextInsertionService] 开始插入操作 #\(currentCount)")
@@ -99,9 +98,16 @@ class DirectTextInsertionService {
             let endIndex = min(offset + maxCharsPerEvent, totalChars)
             let batch = Array(characters[offset..<endIndex])
             
-            // 发送这一批字符
-            if !sendCharacterBatch(batch, source: source, operationId: operationId) {
-                print("❌ [#\(operationId)] 发送字符批次失败，已发送 \(insertedChars)/\(totalChars) 字符")
+            // 发送这一批字符；事件创建失败时重试一次，仍失败则停止并保留剩余文本
+            var sent = sendCharacterBatch(batch, source: source, operationId: operationId)
+            if !sent {
+                usleep(5_000)
+                sent = sendCharacterBatch(batch, source: source, operationId: operationId)
+            }
+            if !sent {
+                let remaining = String(decoding: characters[offset..<totalChars], as: UTF16.self)
+                print("❌ [#\(operationId)] 发送字符批次失败，已发送 \(insertedChars)/\(totalChars) 字符；剩余 \(remaining.count) 字符重新排队")
+                if !remaining.isEmpty { insertText(remaining) }
                 break
             }
             
@@ -145,14 +151,20 @@ class DirectTextInsertionService {
     
     /// 完成插入操作
     private func finishInsertion(operationId: Int) {
-        // 延迟重置状态
+        // 延迟重置状态，确保键盘事件全部完成
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self] in
             guard let self = self else { return }
             os_unfair_lock_lock(&self.lock)
-            self.isInserting = false
+            let next = self.queue.finish()
+            if next != nil { self.insertionCount += 1 }
+            let nextCount = self.insertionCount
             os_unfair_lock_unlock(&self.lock)
             print("✅ [DirectTextInsertionService] 插入操作 #\(operationId) 完成")
             print("═══════════════════════════════════════════════════════")
+            if let next {
+                print("▶️ [DirectTextInsertionService] 继续发送排队文本 #\(nextCount)，长度 \(next.count)")
+                self.performDirectInsertion(next, operationId: nextCount)
+            }
         }
     }
     

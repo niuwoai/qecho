@@ -26,8 +26,8 @@ class TextInsertionService {
     // 记录最后一次插入的文本，用于调试
     private var lastInsertedText: String?
     private var insertionCount = 0
-    // 用于防止重入 - 使用 os_unfair_lock 替代 NSLock，性能更好
-    private var isInserting = false
+    // 串行上屏队列：忙时排队，避免整段文字被静默丢弃
+    private var queue = TextInsertionQueue()
     private var lock = os_unfair_lock()
     
     /// 将文本插入到当前激活的输入框
@@ -39,17 +39,16 @@ class TextInsertionService {
             return
         }
         
-        // 防止重入
+        // 忙时排队而不是丢弃
         os_unfair_lock_lock(&lock)
-        if isInserting {
-            os_unfair_lock_unlock(&lock)
-            print("⚠️ [TextInsertionService] 正在插入中，跳过本次请求")
-            return
-        }
-        isInserting = true
-        insertionCount += 1
+        let startNow = queue.enqueue(text)
+        if startNow { insertionCount += 1 }
         let currentCount = insertionCount
         os_unfair_lock_unlock(&lock)
+        guard startNow else {
+            print("⏳ [TextInsertionService] 上一次上屏未结束，已排队 \(text.count) 个字符")
+            return
+        }
         
         print("═══════════════════════════════════════════════════════")
         print("📝 [TextInsertionService] 开始插入操作 #\(currentCount)")
@@ -75,10 +74,17 @@ class TextInsertionService {
             guard let self = self else { return }
             os_unfair_lock_lock(&self.lock)
             self.lastInsertedText = text
-            self.isInserting = false
+            let next = self.queue.finish()
+            if next != nil { self.insertionCount += 1 }
+            let nextCount = self.insertionCount
             os_unfair_lock_unlock(&self.lock)
             print("✅ [TextInsertionService] 插入操作 #\(operationId) 完成")
             print("═══════════════════════════════════════════════════════")
+            if let next {
+                print("▶️ [TextInsertionService] 继续发送排队文本 #\(nextCount)，长度 \(next.count)")
+                self.performTextInsertionSafely(next, operationId: nextCount)
+                self.finishInsertion(text: next, operationId: nextCount)
+            }
         }
     }
     
