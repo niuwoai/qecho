@@ -2,7 +2,7 @@ import SwiftUI
 import AVFoundation
 
 struct HistoryEvaluationSettingsView: View {
-    @State private var audio = true
+    @State private var audio = false
     var body: some View {
         VStack {
             Picker("experience.nav.history", selection: $audio) {
