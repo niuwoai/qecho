@@ -671,3 +671,18 @@
 "settings.voice.output" = "テキスト出力";
 "settings.voice.diagnostics" = "権限と診断";
 "settings.appearance.layout" = "レイアウトとフォント";
+
+"shortcut.capture.prompt" = "ショートカットを押してください…";
+"shortcut.capture.supported" = "FN、Control+FN、Option+V などに対応";
+"shortcut.capture.reset.help" = "既定のショートカットに戻す";
+"key.generic" = "キー";
+"permission.microphone" = "マイク権限";
+"permission.accessibility" = "アクセシビリティ権限";
+"permission.request" = "権限をリクエスト";
+"permission.openSettings" = "設定を開く";
+"permission.granted" = "許可済み";
+"permission.notAuthorized" = "未許可";
+"permission.notRequested" = "未リクエスト";
+"permission.denied" = "拒否済み";
+"permission.restricted" = "制限付き";
+"permission.unknown" = "不明";

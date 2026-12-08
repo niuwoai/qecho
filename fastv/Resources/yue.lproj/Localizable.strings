@@ -667,3 +667,18 @@
 "settings.voice.output" = "文字輸出";
 "settings.voice.diagnostics" = "權限與診斷";
 "settings.appearance.layout" = "排列與字體";
+
+"shortcut.capture.prompt" = "請按下快捷鍵組合…";
+"shortcut.capture.supported" = "支援：FN、Control+FN、Option+V 等組合";
+"shortcut.capture.reset.help" = "還原預設快捷鍵";
+"key.generic" = "鍵";
+"permission.microphone" = "麥克風權限";
+"permission.accessibility" = "輔助功能權限";
+"permission.request" = "申請權限";
+"permission.openSettings" = "開啟設定";
+"permission.granted" = "已授權";
+"permission.notAuthorized" = "未授權";
+"permission.notRequested" = "未請求";
+"permission.denied" = "已拒絕";
+"permission.restricted" = "受限";
+"permission.unknown" = "未知";

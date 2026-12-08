@@ -129,7 +129,7 @@ struct SettingsView: View {
         case .appearance:
             Form { CandidateAppearanceView() }.settingsFormStyle()
         case .voice:
-            VoiceInputTab(showsSubtabs: false)
+            VoiceInputTab()
         case .aiModel:
             AITextProcessingView()
         case .history:

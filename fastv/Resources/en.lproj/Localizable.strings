@@ -818,3 +818,18 @@
 "settings.voice.output" = "Text output";
 "settings.voice.diagnostics" = "Permissions & diagnostics";
 "settings.appearance.layout" = "Layout & type";
+
+"shortcut.capture.prompt" = "Press a shortcut combination…";
+"shortcut.capture.supported" = "Supports FN, Control+FN, Option+V and more";
+"shortcut.capture.reset.help" = "Restore default shortcut";
+"key.generic" = "Key ";
+"permission.microphone" = "Microphone permission";
+"permission.accessibility" = "Accessibility permission";
+"permission.request" = "Request Permission";
+"permission.openSettings" = "Open Settings";
+"permission.granted" = "Granted";
+"permission.notAuthorized" = "Not granted";
+"permission.notRequested" = "Not requested";
+"permission.denied" = "Denied";
+"permission.restricted" = "Restricted";
+"permission.unknown" = "Unknown";

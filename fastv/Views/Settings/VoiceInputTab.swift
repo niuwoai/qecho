@@ -25,57 +25,30 @@ private extension EnvironmentValues {
 /// 设置 - 语音输入：快捷键、触发方式、识别语言、智能分段、悬浮工具条、文本插入、权限测试，
 /// 以及测试输入框、语音输入统计、语音输入历史（原主窗口内容并入此 tab）。
 struct VoiceInputTab: View {
-    let showsSubtabs: Bool
     @ObservedObject var preferences = UserPreferences.shared
     @ObservedObject private var mistakes = CommonMistakeManager.shared
     @ObservedObject private var historyManager = VoiceInputHistoryManager.shared
-    @ObservedObject private var contextProfileManager = ContextProfileManager.shared
     @State private var testInputText: String = ""
     @FocusState private var isTestInputFocused: Bool
     @State private var showClearHistoryConfirm = false
     @State private var copiedRecordId: UUID?
     @State private var subtab: VoiceSubtab
 
-    init(initialSubtab: VoiceSubtab = .general, showsSubtabs: Bool = true) {
-        self.showsSubtabs = showsSubtabs
+    init(initialSubtab: VoiceSubtab = .general) {
         _subtab = State(initialValue: initialSubtab)
     }
 
     /// 语音输入的二级子 tab
-    enum VoiceSubtab: String, CaseIterable, Identifiable {
+    enum VoiceSubtab: String, Identifiable {
         case general    // 杂项设置 + 测试框
         case stats      // 统计与历史
-        case powerMode  // Power Mode 场景感知
         var id: String { rawValue }
-        var titleKey: String {
-            switch self {
-            case .general: return "voice.subtab.general"
-            case .stats: return "voice.subtab.stats"
-            case .powerMode: return "voice.subtab.powerMode"
-            }
-        }
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            if showsSubtabs {
-                Picker("settings.tab.voice", selection: $subtab) {
-                    ForEach(VoiceSubtab.allCases) { tab in
-                        Text(NSLocalizedString(tab.titleKey, comment: "")).tag(tab)
-                    }
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .fixedSize()
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, SettingsLayout.gutter)
-                .padding(.top, 16)
-            }
-            switch subtab {
-            case .general: generalForm
-            case .stats: statsForm
-            case .powerMode: powerModeForm
-            }
+        switch subtab {
+        case .general: generalForm
+        case .stats: statsForm
         }
     }
 
@@ -271,11 +244,6 @@ struct VoiceInputTab: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
 
-                Toggle(NSLocalizedString("ai.contextual.rewrite", comment: ""), isOn: $preferences.enableAIContextualRewrite)
-
-                Text(NSLocalizedString("ai.contextual.rewrite.description", comment: ""))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
             }
 
             Section("settings.voice.diagnostics") {
@@ -387,40 +355,6 @@ struct VoiceInputTab: View {
         } message: {
             Text(NSLocalizedString("clear.all.confirm.message", comment: ""))
         }
-    }
-
-    // MARK: - 子 tab：Power Mode（场景感知 prompt 模板）
-
-    private var powerModeForm: some View {
-        Form {
-            Section {
-                Toggle(
-                    NSLocalizedString("context.profile.enable.power.mode", comment: ""),
-                    isOn: $contextProfileManager.enablePowerMode
-                )
-
-                NavigationLink {
-                    ContextProfileEditorView()
-                        .navigationTitle(NSLocalizedString("context.profile.title", comment: ""))
-                        .frame(minWidth: 780, minHeight: 580)
-                } label: {
-                    HStack {
-                        Image(systemName: "rectangle.and.text.magnifyingglass")
-                        Text(NSLocalizedString("context.profile.title", comment: ""))
-                        Spacer()
-                        Text("\(contextProfileManager.profiles.count) " + NSLocalizedString("context.profile.count.suffix", comment: ""))
-                            .foregroundStyle(.secondary)
-                            .font(.caption)
-                    }
-                }
-                .disabled(!contextProfileManager.enablePowerMode)
-            } header: {
-                Text(NSLocalizedString("context.profile.section.header", comment: ""))
-            } footer: {
-                Text(NSLocalizedString("context.profile.section.footer", comment: ""))
-            }
-        }
-        .settingsFormStyle()
     }
 
     // MARK: - 历史记录复制

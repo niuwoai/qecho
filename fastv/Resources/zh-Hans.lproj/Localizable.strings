@@ -818,3 +818,18 @@
 "settings.voice.output" = "文本输出";
 "settings.voice.diagnostics" = "权限与诊断";
 "settings.appearance.layout" = "排列与字体";
+
+"shortcut.capture.prompt" = "请按下快捷键组合…";
+"shortcut.capture.supported" = "支持：FN、Control+FN、Option+V 等组合";
+"shortcut.capture.reset.help" = "恢复默认快捷键";
+"key.generic" = "键";
+"permission.microphone" = "麦克风权限";
+"permission.accessibility" = "辅助功能权限";
+"permission.request" = "申请权限";
+"permission.openSettings" = "打开设置";
+"permission.granted" = "已授权";
+"permission.notAuthorized" = "未授权";
+"permission.notRequested" = "未请求";
+"permission.denied" = "已拒绝";
+"permission.restricted" = "受限";
+"permission.unknown" = "未知";

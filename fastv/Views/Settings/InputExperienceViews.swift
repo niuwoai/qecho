@@ -20,7 +20,7 @@ struct HistoryEvaluationSettingsView: View {
 
     var body: some View {
         switch tab {
-        case .text: VoiceInputTab(initialSubtab: .stats, showsSubtabs: false)
+        case .text: VoiceInputTab(initialSubtab: .stats)
         case .audio: EvaluationLibraryView()
         }
     }
@@ -178,6 +178,15 @@ struct AITextProcessingView: View {
             AITriggerSection()
             if workflow.aiTrigger != .off {
                 Section("experience.ai.prompt") {
+                    HStack {
+                        Spacer()
+                        Button("ai.system.prompt.reset") {
+                            preferences.aiSystemPrompt = UserPreferences.defaultAISystemPrompt
+                        }
+                        .buttonStyle(.borderless)
+                        .controlSize(.small)
+                        .help(Text("ai.system.prompt.reset.help"))
+                    }
                     TextEditor(text: $preferences.aiSystemPrompt)
                         .font(.callout)
                         .frame(minHeight: 108)
