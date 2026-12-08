@@ -1,0 +1,146 @@
+import Foundation
+import Testing
+@testable import musetype
+
+@MainActor
+private final class FakeCaptureSource: VoiceCaptureSource {
+    var onFirstAudioBuffer: ((UUID) -> Void)?
+    var onSessionAudioData: ((UUID, Float) -> Void)?
+    var onCaptureFailure: ((UUID, VoiceCaptureError) -> Void)?
+
+    var activeID: UUID?
+    var beginCalls: [(UUID, UUID?)] = []
+    var cancelCalls: [UUID] = []
+    var sealedCount = 0
+
+    func beginCapture(sessionID: UUID, replacing previous: UUID?, retainsCompleteRecording: Bool) throws -> VoiceCaptureSnapshot? {
+        beginCalls.append((sessionID, previous))
+        if let previous, previous != activeID { throw VoiceCaptureError.ownershipMismatch }
+        if previous == nil, activeID != nil { throw VoiceCaptureError.alreadyRecording }
+        let old = activeID
+        activeID = sessionID
+        guard let old, old != sessionID else { return nil }
+        sealedCount += 1
+        return VoiceCaptureSnapshot(sessionID: old, engineID: UUID(), buffers: [Data([1, 2])],
+                                    sampleRate: 16000, startFrame: 0, endFrame: 1600, wasHandedOff: true)
+    }
+
+    func sealCapture(sessionID: UUID) -> VoiceCaptureSnapshot? {
+        guard sessionID == activeID else { return nil }
+        activeID = nil
+        return VoiceCaptureSnapshot(sessionID: sessionID, engineID: UUID(), buffers: [Data([1, 2])],
+                                    sampleRate: 16000, startFrame: 0, endFrame: 1600, wasHandedOff: false)
+    }
+
+    func takeSegment(sessionID: UUID) -> VoiceCaptureSnapshot? { nil }
+
+    func cancelCapture(sessionID: UUID) {
+        cancelCalls.append(sessionID)
+        if activeID == sessionID { activeID = nil }
+    }
+}
+
+@MainActor
+private final class ManualGate {
+    private var opened = false
+    private var waiters: [CheckedContinuation<Void, Never>] = []
+    func wait() async {
+        if opened { return }
+        await withCheckedContinuation { waiters.append($0) }
+    }
+    func openGate() {
+        opened = true
+        let pending = waiters
+        waiters = []
+        pending.forEach { $0.resume() }
+    }
+}
+
+@Suite("录音会话交接")
+@MainActor
+struct VoiceInputSessionCoordinatorTests {
+
+    private func makeCoordinator(_ source: FakeCaptureSource, timeout: TimeInterval = 2) -> VoiceInputSessionCoordinator {
+        VoiceInputSessionCoordinator(source: source, firstFrameTimeout: timeout,
+                                     waitForTail: { _ in }, waitForFirstFrame: { _ in })
+    }
+
+    @Test("上一轮尾缓冲期间开始下一轮：旧会话被封存，新会话立即取得采集")
+    func handoffKeepsOldSnapshotAndStartsNewCapture() async throws {
+        let source = FakeCaptureSource()
+        let coordinator = makeCoordinator(source)
+        let a = VoiceCaptureSession(retainsCompleteRecording: true)
+        try coordinator.start(a)
+        source.onFirstAudioBuffer?(a.id)
+        #expect(coordinator.ownsCapture(a))
+
+        let released = coordinator.releaseActive(tailBuffer: 10)
+        #expect(released === a)
+        #expect(a.phase == .tail)
+
+        let b = VoiceCaptureSession(retainsCompleteRecording: true)
+        try coordinator.start(b)
+        #expect(coordinator.active === b)
+        #expect(a.phase == .processing)
+        #expect(a.snapshot?.wasHandedOff == true)
+        #expect(source.activeID == b.id)
+        #expect(source.cancelCalls.isEmpty)
+        #expect(!coordinator.ownsPresentation(a))
+        #expect(coordinator.ownsPresentation(b))
+    }
+
+    @Test("旧会话的尾缓冲被交接后，旧停止不会作用于新会话")
+    func staleSessionCannotStopLatest() async throws {
+        let source = FakeCaptureSource()
+        let gate = ManualGate()
+        let coordinator = VoiceInputSessionCoordinator(source: source, firstFrameTimeout: 2,
+                                                       waitForTail: { _ in await gate.wait() },
+                                                       waitForFirstFrame: { _ in })
+        let a = VoiceCaptureSession(retainsCompleteRecording: true)
+        try coordinator.start(a)
+        source.onFirstAudioBuffer?(a.id)
+        _ = coordinator.releaseActive(tailBuffer: 10)
+        let b = VoiceCaptureSession(retainsCompleteRecording: true)
+        try coordinator.start(b)
+        source.onFirstAudioBuffer?(b.id)
+        #expect(source.activeID == b.id)
+
+        await gate.openGate()
+        await a.captureTask?.value
+        #expect(source.activeID == b.id)
+        #expect(coordinator.active === b)
+        #expect(b.phase != .cancelled)
+    }
+
+    @Test("首帧超时会结束会话并释放采集")
+    func firstFrameTimeoutFailsSession() async throws {
+        let source = FakeCaptureSource()
+        let coordinator = makeCoordinator(source, timeout: 0.01)
+        var failures: [(UUID, Error)] = []
+        coordinator.onFailure = { session, error in failures.append((session.id, error)) }
+        let a = VoiceCaptureSession(retainsCompleteRecording: true)
+        try coordinator.start(a)
+        for _ in 0..<20 where a.phase == .starting {
+            await Task.yield()
+            try? await Task.sleep(nanoseconds: 5_000_000)
+        }
+        #expect(a.phase == .failed)
+        #expect(coordinator.active == nil)
+        #expect(source.cancelCalls.contains(a.id))
+        #expect(failures.first?.0 == a.id)
+    }
+
+    @Test("首帧到达后进入录音态并只回调一次")
+    func firstBufferMarksReadyOnce() throws {
+        let source = FakeCaptureSource()
+        let coordinator = makeCoordinator(source)
+        var readyCount = 0
+        coordinator.onReady = { _ in readyCount += 1 }
+        let a = VoiceCaptureSession(retainsCompleteRecording: true)
+        try coordinator.start(a)
+        source.onFirstAudioBuffer?(a.id)
+        source.onFirstAudioBuffer?(a.id)
+        #expect(a.phase == .recording)
+        #expect(readyCount == 1)
+    }
+}

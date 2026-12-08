@@ -29,6 +29,16 @@ class TextInsertionService {
     // 串行上屏队列：忙时排队，避免整段文字被静默丢弃
     private var queue = TextInsertionQueue()
     private var lock = os_unfair_lock()
+    private var originalItems: [NSPasteboardItem] = []
+    private var pendingRestores: [Int: ([NSPasteboardItem], Int)] = [:]
+
+    /// 粘贴前快照、内容不符则不粘贴；粘贴后仅在剪贴板仍未被他人修改时恢复。
+    static let restoreDelay: TimeInterval = 0.6
+    static let maximumSetAttempts = 3
+
+    static func shouldRestore(changeCount: Int, ownedChangeCount: Int) -> Bool {
+        changeCount == ownedChangeCount
+    }
     
     /// 将文本插入到当前激活的输入框
     /// - Parameter text: 要插入的文本
@@ -69,8 +79,8 @@ class TextInsertionService {
     }
     
     private func finishInsertion(text: String, operationId: Int) {
-        // 延迟重置状态，确保粘贴完成
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
+        // 等剪贴板恢复完成后再开始下一笔，避免把上一笔的语音文本当成“原始剪贴板”。
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.restoreDelay + 0.05) { [weak self] in
             guard let self = self else { return }
             os_unfair_lock_lock(&self.lock)
             self.lastInsertedText = text
@@ -91,74 +101,64 @@ class TextInsertionService {
     /// 安全地执行文本插入（必须在主线程调用）
     private func performTextInsertionSafely(_ text: String, operationId: Int) {
         let pasteboard = NSPasteboard.general
-        
-        // 记录操作前的剪贴板状态
-        let oldContentLength = pasteboard.string(forType: .string)?.count ?? 0
-        let changeCountBefore = pasteboard.changeCount
-        print("📋 [#\(operationId)] 操作前剪贴板: changeCount=\(changeCountBefore), 文本长度=\(oldContentLength)")
-        
-        // ========== 第一步：清空剪贴板 ==========
-        pasteboard.clearContents()
-        Thread.sleep(forTimeInterval: 0.05) // 50ms
-        
-        let afterClear = pasteboard.string(forType: .string)
-        print("📋 [#\(operationId)] 清空后剪贴板状态: \(afterClear == nil ? "nil (正确)" : "仍有文本，长度=\(afterClear?.count ?? 0)")")
-        
-        // ========== 第二步：设置新内容 ==========
-        let success = pasteboard.setString(text, forType: .string)
-        if !success {
-            print("❌ [#\(operationId)] setString 返回 false!")
+
+        // 保存完整剪贴板项，而不只是文本长度；恢复时不能破坏图片、文件等其他类型。
+        let saved: [NSPasteboardItem] = pasteboard.pasteboardItems?.map { item -> NSPasteboardItem in
+            let copy = NSPasteboardItem()
+            for type in item.types {
+                if let data = item.data(forType: type) { copy.setData(data, forType: type) }
+            }
+            return copy
+        } ?? []
+        originalItems = saved
+
+        var ownedChangeCount = pasteboard.changeCount
+        var verified = false
+        for attempt in 1...Self.maximumSetAttempts {
+            pasteboard.clearContents()
+            guard pasteboard.setString(text, forType: .string) else {
+                Thread.sleep(forTimeInterval: 0.03)
+                continue
+            }
+            Thread.sleep(forTimeInterval: 0.03)
+            ownedChangeCount = pasteboard.changeCount
+            if pasteboard.string(forType: .string) == text {
+                verified = true
+                break
+            }
+            print("⚠️ [#\(operationId)] 剪贴板校验失败，第 \(attempt)/\(Self.maximumSetAttempts) 次")
+            Thread.sleep(forTimeInterval: 0.03)
         }
-        
-        Thread.sleep(forTimeInterval: 0.05) // 50ms
-        
-        // ========== 第三步：验证剪贴板内容 ==========
-        let changeCountAfter = pasteboard.changeCount
-        guard let currentContent = pasteboard.string(forType: .string) else {
-            print("❌ [#\(operationId)] 无法读取剪贴板内容!")
+        guard verified else {
+            print("❌ [#\(operationId)] 剪贴板无法稳定写入本次文本，已取消粘贴并恢复原内容")
+            pasteboard.clearContents()
+            if !saved.isEmpty { pasteboard.writeObjects(saved as [NSPasteboardWriting]) }
             return
         }
-        
-        print("📋 [#\(operationId)] 设置后剪贴板: changeCount=\(changeCountAfter), 文本长度=\(currentContent.count)")
-        
-        if currentContent != text {
-            print("❌ [#\(operationId)] 剪贴板内容不匹配!")
-            print("   预期长度: \(text.count)")
-            print("   实际长度: \(currentContent.count)")
-            print("   这可能是因为其他程序修改了剪贴板!")
-            
-            // 强制重试
-            for retry in 1...3 {
-                print("🔄 [#\(operationId)] 重试 \(retry)/3...")
-                pasteboard.clearContents()
-                Thread.sleep(forTimeInterval: 0.03)
-                pasteboard.setString(text, forType: .string)
-                Thread.sleep(forTimeInterval: 0.03)
-                
-                if let retryContent = pasteboard.string(forType: .string), retryContent == text {
-                    print("✅ [#\(operationId)] 重试 \(retry) 成功")
-                    break
-                }
-            }
-        } else {
-            print("✅ [#\(operationId)] 剪贴板内容验证通过")
-        }
-        
-        // ========== 第四步：最终等待 ==========
-        Thread.sleep(forTimeInterval: 0.05) // 50ms
-        
-        // 最终验证
-        if let finalContent = pasteboard.string(forType: .string) {
-            print("📋 [#\(operationId)] 发送粘贴前最终验证: 文本长度=\(finalContent.count)")
-            if finalContent != text {
-                print("⚠️ [#\(operationId)] 警告: 剪贴板在最终验证时内容不匹配!")
-            }
-        }
-        
-        // ========== 第五步：发送粘贴快捷键 ==========
-        print("⌨️ [#\(operationId)] 发送 Cmd+V...")
+
+        print("⌨️ [#\(operationId)] 发送 Cmd+V（一次粘贴提交 \(text.count) 个字符）...")
         sendPasteCommand()
-        print("⌨️ [#\(operationId)] Cmd+V 已发送")
+        lastInsertedText = text
+        // 按操作号保存恢复内容，短时间连续插入也不会互相覆盖。
+        pendingRestores[operationId] = (originalItems, ownedChangeCount)
+        originalItems = []
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.restoreDelay) { [weak self] in
+            self?.restoreOriginalItems(operationId: operationId)
+        }
+    }
+
+    /// 只有剪贴板仍归本次操作时才恢复；用户在这期间复制了新内容就不覆盖。
+    private func restoreOriginalItems(operationId: Int) {
+        guard let (saved, expectedChangeCount) = pendingRestores.removeValue(forKey: operationId) else { return }
+        let pasteboard = NSPasteboard.general
+        guard Self.shouldRestore(changeCount: pasteboard.changeCount, ownedChangeCount: expectedChangeCount) else {
+            print("ℹ️ [TextInsertionService] 剪贴板已被其他操作更新，跳过恢复")
+            return
+        }
+        pasteboard.clearContents()
+        if !saved.isEmpty {
+            pasteboard.writeObjects(saved as [NSPasteboardWriting])
+        }
     }
     
     /// 发送粘贴命令 (Cmd+V)

@@ -32,12 +32,26 @@ class DirectTextInsertionService {
     
     // 每批发送的最大字符数（macOS CGEvent 限制）
     private let maxCharsPerEvent = 20
+
+    /// 批次之间让出主线程，避免网页编辑器合并或丢弃连续合成按键。
+    private let interBatchDelay: TimeInterval = 0.012
     
     // 批次间微延迟（毫秒），保留给单批内按下/抬起之间
     private let charDelay: UInt32 = 1000 // 1ms
 
-    /// 批次之间让出主线程的间隔，避免网页编辑器合并或丢弃连续合成按键。
-    private let interBatchDelay: TimeInterval = 0.012
+    /// 批次边界不能把 UTF-16 代理对拆给两个键盘事件，否则 emoji 等字符会损坏。
+    static func batchEnd(characters: [UInt16], offset: Int, limit: Int) -> Int {
+        guard offset < characters.count else { return characters.count }
+        var end = min(offset + limit, characters.count)
+        if end < characters.count, end > offset {
+            let previous = characters[end - 1]
+            let next = characters[end]
+            if (0xD800...0xDBFF).contains(previous) && (0xDC00...0xDFFF).contains(next) {
+                end -= 1
+            }
+        }
+        return max(end, offset + 1)
+    }
     
     /// 将文本直接插入到当前激活的输入框
     /// - Parameter text: 要插入的文本
@@ -101,7 +115,7 @@ class DirectTextInsertionService {
             return
         }
 
-        let endIndex = min(offset + maxCharsPerEvent, characters.count)
+        let endIndex = Self.batchEnd(characters: characters, offset: offset, limit: maxCharsPerEvent)
         let batch = Array(characters[offset..<endIndex])
         var sent = sendCharacterBatch(batch, source: source, operationId: operationId)
         if !sent {
