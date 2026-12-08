@@ -10,6 +10,19 @@ enum VoiceAITrigger: String, CaseIterable, Identifiable {
     }
 }
 
+/// 每次录音开始时固定转写策略，普通语音和 AI 语音都必须尊重分段开关。
+nonisolated struct VoiceTranscriptionPolicy: Equatable, Sendable {
+    static let defaultIncrementalEnabled = false
+
+    let usesIncremental: Bool
+    let usesLiveInsertion: Bool
+
+    init(incrementalEnabled: Bool, needsAI: Bool) {
+        usesIncremental = incrementalEnabled
+        usesLiveInsertion = incrementalEnabled && !needsAI
+    }
+}
+
 nonisolated enum AudioRetentionPolicy: String, CaseIterable, Identifiable, Codable, Sendable {
     case recent500, fiveGB
     var id: String { rawValue }

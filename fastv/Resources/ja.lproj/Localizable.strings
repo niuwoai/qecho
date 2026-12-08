@@ -134,8 +134,9 @@
 "voice.input.section" = "音声入力";
 "voice.input.description" = "ショートカットを押して音声入力を開始し、離すと自動的に認識してテキストを挿入します。マイクとアクセシビリティの権限が必要です。";
 "fn.key.hint" = "ヒント：FNキーのみで音声入力のみ。FN+Ctrlで音声入力後にAI最適化（フィラー語の削除、句読点の追加、誤字修正）が行われます。";
+"correction.rules.description" = "内蔵ルールは用語と句読点を修正し、意味・繰り返し・数字を保持します。独自の修正ルールも追加できます。無効なルールはローカル修正やAI辞書に使用しません。";
 "enable.incremental.transcription" = "スマートセグメント転写";
-"incremental.transcription.description" = "ポーズでバックグラウンド転写、ショートカット解放時に一括出力。AI最適化対応";
+"incremental.transcription.description" = "初期設定はオフです。ショートカットを離すと録音全体を認識します。オンにすると無音区間で分割認識し、通常の音声入力は順次挿入、AIモードは離した後に全体を最適化して挿入します。";
 "silence.detection.duration" = "ポーズ閾値";
 "voice.input.release.tail.buffer" = "リリース後テールバッファ";
 "voice.input.release.tail.buffer.description" = "ショートカットを離した後、少し録音を続けて末尾の内容の欠落を減らす（0で無効）";

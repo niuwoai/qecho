@@ -26,19 +26,6 @@ struct AIModelSettingsTab: View {
         Form {
             // 文本纠错配置
             Section {
-                // CTC 去重开关（保守实现：标准 CTC 流程会尽量保留 blank 分隔的正常叠词）
-                VStack(alignment: .leading, spacing: 8) {
-                    Toggle("CTC 标准去重（实验，保守处理叠词）", isOn: $preferences.enableCTCDeduplication)
-
-                    Text(preferences.enableCTCDeduplication
-                        ? "⚠️ 已启用：先合并连续帧再移除空白，尽量保留\"谢谢\"、\"我看看\"、\"100\"；如仍误删叠词请关闭"
-                        : "✓ 已禁用：保留叠词（谢谢、看看）和连续数字（100），推荐")
-                        .font(.caption)
-                        .foregroundStyle(preferences.enableCTCDeduplication ? .orange : .secondary)
-                }
-
-                Divider()
-
                 // 纠错规则管理入口
                 NavigationLink {
                     CommonMistakeManagementView()
@@ -62,7 +49,7 @@ struct AIModelSettingsTab: View {
             } header: {
                 Text("文本纠错")
             } footer: {
-                Text("纠错规则包含内置规则（重复词、填充词等）和自定义规则。在纠错规则管理界面可以启用/禁用内置规则，或添加个人常错词。纠错速度极快（毫秒级），无需等待。")
+                Text("correction.rules.description")
             }
 
             // AI 服务管理

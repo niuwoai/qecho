@@ -162,8 +162,9 @@
 "voice.input.section" = "음성 입력";
 "voice.input.description" = "단축키를 눌러 음성 입력을 시작하고, 놓으면 자동으로 인식하여 텍스트를 삽입합니다. 마이크 및 접근성 권한이 필요합니다.";
 "fn.key.hint" = "팁: FN 키만 누르면 음성 입력만 수행하고, FN+Ctrl 조합은 음성 입력 후 자동으로 AI 최적화를 수행합니다(말버릇 제거, 구두점 추가, 오타 수정).";
+"correction.rules.description" = "기본 규칙은 용어와 문장 부호만 교정하고 의미, 반복 표현, 숫자를 보존합니다. 개인 교정 규칙을 추가할 수 있습니다. 비활성화한 규칙은 로컬 교정이나 AI 사전에 사용하지 않습니다.";
 "enable.incremental.transcription" = "스마트 세그먼트 전사";
-"incremental.transcription.description" = "일시 정지 시 백그라운드 전사, 단축키 해제 시 한 번에 출력. AI 최적화 지원";
+"incremental.transcription.description" = "기본값은 꺼짐이며 단축키를 놓으면 전체 녹음을 인식합니다. 켜면 멈출 때마다 구간별로 인식합니다. 일반 음성은 각 구간을 바로 입력하고, AI 모드는 단축키를 놓은 후 전체 텍스트를 최적화하여 입력합니다.";
 "silence.detection.duration" = "일시 정지 임계값";
 "voice.input.release.tail.buffer" = "해제 후 테일 버퍼";
 "voice.input.release.tail.buffer.description" = "단축키를 놓은 후 잠시 녹음을 계속하여 끝부분 내용 손실을 줄임 (0으로 비활성화)";

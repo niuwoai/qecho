@@ -162,8 +162,9 @@
 "voice.input.section" = "語音輸入法";
 "voice.input.description" = "按下快捷鍵開始語音輸入，鬆開時自動識別並插入文字。需要麥克風和輔助功能權限。";
 "fn.key.hint" = "提示：單獨按FN鍵僅進行語音輸入，FN+Ctrl組合會在語音輸入後自動進行AI優化（去除語氣詞、添加標點、修正錯別字）。";
+"correction.rules.description" = "內置規則只校正術語同標點，保留語氣、疊詞同數字。你可以加入個人糾錯規則；停用嘅規則唔會用於本地糾錯或 AI 詞典。";
 "enable.incremental.transcription" = "智能分段轉文字";
-"incremental.transcription.description" = "檢測停頓時後台轉寫，鬆開快捷鍵時一次性輸出，支援 AI 優化整段";
+"incremental.transcription.description" = "預設關閉，鬆開快捷鍵後整段識別。開啟後按停頓分段識別：一般語音逐段插入，AI 模式鬆開後統一優化輸出。";
 "silence.detection.duration" = "停頓閾值";
 "voice.input.release.tail.buffer" = "鬆開後尾緩衝";
 "voice.input.release.tail.buffer.description" = "鬆開快捷鍵後繼續錄音一小段時間，減少末尾內容丟失（0 為關閉）";

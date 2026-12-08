@@ -284,6 +284,14 @@ class OllamaService {
     ///   - useMistakes: 是否使用常错词
     ///   - useHighFrequencyWords: 是否使用高频词
     /// - Returns: 优化后的文本
+    static func correctionHintSection(text: String, manager: CommonMistakeManager, enabled: Bool) -> String {
+        guard enabled else { return "" }
+        let rules = manager.matchingCorrections(in: text, limit: CommonMistakeManager.maximumAIHints)
+        guard !rules.isEmpty else { return "" }
+        let mappings = rules.map { "\($0.wrong) -> \($0.correct)" }.joined(separator: ", ")
+        return "\n\n用户常错词映射（语音识别错误 -> 正确词）：\(mappings)"
+    }
+
     func optimizeTranscriptLegacy(
         text: String,
         endpoint: String,
@@ -302,14 +310,9 @@ class OllamaService {
         // 构建增强的系统提示词
         var enhancedSystemPrompt = systemPrompt
         
-        if useMistakes {
-            let mistakeManager = CommonMistakeManager.shared
-            if !mistakeManager.mistakes.isEmpty {
-                let mistakesList = mistakeManager.mistakes.prefix(20).map { "\($0.wrong) -> \($0.correct)" }.joined(separator: ", ")
-                enhancedSystemPrompt += "\n\n用户常错词映射（语音识别错误 -> 正确词）：\(mistakesList)"
-                print("📝 [OllamaService] 已加载 \(min(20, mistakeManager.mistakes.count)) 个常错词")
-            }
-        }
+        enhancedSystemPrompt += Self.correctionHintSection(
+            text: text, manager: CommonMistakeManager.shared, enabled: useMistakes
+        )
         
         if useHighFrequencyWords {
             let wordExtractor = HighFrequencyWordExtractor.shared

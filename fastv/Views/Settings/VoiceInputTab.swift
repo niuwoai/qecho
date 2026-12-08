@@ -85,9 +85,7 @@ struct VoiceInputTab: View {
             Section("experience.voice.correction") {
                 Toggle("experience.voice.correctLocally", isOn: $mistakes.enableAutoCorrection)
                 NavigationLink("experience.voice.correctionRules") { CommonMistakeManagementView() }
-                DisclosureGroup("experience.voice.advanced") {
-                    Toggle("experience.voice.ctc", isOn: $preferences.enableCTCDeduplication)
-                }
+                Text("correction.rules.description").font(.caption).foregroundStyle(.secondary)
             }
             // 语音输入配置
             Section {

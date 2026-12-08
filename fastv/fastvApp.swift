@@ -101,7 +101,7 @@ private func performIncrementalSegmentTranscription() async {
     let transcribeStart = CFAbsoluteTimeGetCurrent()
     evaluation?.append(merged)
     do {
-        var text = try await SpeechTranscriber.transcribe(recording: merged, language: language, enableCTCDeduplication: nil)
+        var text = try await SpeechTranscriber.transcribe(recording: merged, language: language)
         evaluation?.record.rawText += text
         currentSessionIncrementalTranscriptionSeconds += CFAbsoluteTimeGetCurrent() - transcribeStart
         if CommonMistakeManager.shared.enableAutoCorrection {
@@ -239,7 +239,6 @@ private func runBatchRefinementTranscription(segments: [IncrementalSegmentInfo],
         var text = try await SpeechTranscriber.transcribe(
             recording: combined,
             language: language,
-            enableCTCDeduplication: nil,
             cancellationCheck: { Task.isCancelled }
         )
         if CommonMistakeManager.shared.enableAutoCorrection {
@@ -981,8 +980,11 @@ struct fastvApp: App {
         currentEvaluationSession?.record.aiModel = currentVoiceAIConfiguration?.model
 
         let preferences = UserPreferences.shared
-        currentSessionUsesLiveInsertion = !needsAI
-        currentSessionUsesIncremental = currentSessionUsesLiveInsertion || preferences.enableIncrementalTranscription
+        let transcriptionPolicy = VoiceTranscriptionPolicy(
+            incrementalEnabled: preferences.enableIncrementalTranscription, needsAI: needsAI
+        )
+        currentSessionUsesLiveInsertion = transcriptionPolicy.usesLiveInsertion
+        currentSessionUsesIncremental = transcriptionPolicy.usesIncremental
         incrementalTranscriptionResults = []
         incrementalCarryOverRecording = nil
         currentSessionLiveInsertedText = ""
@@ -1010,7 +1012,7 @@ struct fastvApp: App {
         // 关键操作2: 立即开始录音（这是最关键的操作，必须同步执行）
         do {
             print("🎤 [fastvApp] 尝试开始录音...")
-            try voiceService.startRecording()
+            try voiceService.startRecording(retainsCompleteRecording: !currentSessionUsesIncremental)
             print("✅ [fastvApp] 录音已开始")
 
             // 连接音频数据回调
@@ -1070,8 +1072,11 @@ struct fastvApp: App {
         currentEvaluationSession?.record.aiModel = currentVoiceAIConfiguration?.model
         
         let preferences = UserPreferences.shared
-        currentSessionUsesLiveInsertion = !needsAI
-        currentSessionUsesIncremental = currentSessionUsesLiveInsertion || preferences.enableIncrementalTranscription
+        let transcriptionPolicy = VoiceTranscriptionPolicy(
+            incrementalEnabled: preferences.enableIncrementalTranscription, needsAI: needsAI
+        )
+        currentSessionUsesLiveInsertion = transcriptionPolicy.usesLiveInsertion
+        currentSessionUsesIncremental = transcriptionPolicy.usesIncremental
         incrementalTranscriptionResults = []
         incrementalCarryOverRecording = nil
         currentSessionLiveInsertedText = ""
@@ -1093,7 +1098,7 @@ struct fastvApp: App {
         // 开始录音
         do {
             print("🎤 [fastvApp] 尝试开始录音...")
-            try voiceService.startRecording()
+            try voiceService.startRecording(retainsCompleteRecording: !currentSessionUsesIncremental)
             print("✅ [fastvApp] 录音已开始")
             
             // 连接音频数据回调
@@ -1292,7 +1297,7 @@ struct fastvApp: App {
                 currentSessionIncrementalAudioSeconds += remaining.durationSeconds
                 let transcribeStart = CFAbsoluteTimeGetCurrent()
                 do {
-                    var remainingText = try await SpeechTranscriber.transcribe(recording: remaining, language: TranscriptLanguage(rawValue: preferences.voiceInputLanguage) ?? .zh, enableCTCDeduplication: nil)
+                    var remainingText = try await SpeechTranscriber.transcribe(recording: remaining, language: TranscriptLanguage(rawValue: preferences.voiceInputLanguage) ?? .zh)
                     evaluation?.record.rawText += remainingText
                     currentSessionIncrementalTranscriptionSeconds += CFAbsoluteTimeGetCurrent() - transcribeStart
                     if CommonMistakeManager.shared.enableAutoCorrection {
@@ -1430,7 +1435,7 @@ struct fastvApp: App {
 
             let audioDuration = recording.durationSeconds
             let transcribeStart = CFAbsoluteTimeGetCurrent()
-            var text = try await SpeechTranscriber.transcribe(recording: recording, language: language, enableCTCDeduplication: nil)
+            var text = try await SpeechTranscriber.transcribe(recording: recording, language: language)
             evaluation?.record.rawText = text
             let transcriptionDuration = CFAbsoluteTimeGetCurrent() - transcribeStart
             evaluation?.record.recognitionSeconds = transcriptionDuration

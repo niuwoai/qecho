@@ -3,6 +3,28 @@ import XCTest
 
 @MainActor
 final class InputExperienceTests: XCTestCase {
+    func testSmartSegmentationDefaultsToOff() {
+        XCTAssertFalse(VoiceTranscriptionPolicy.defaultIncrementalEnabled)
+    }
+
+    func testTranscriptionPolicyRespectsSegmentationForBothAIAndPlainVoice() {
+        let cases: [(incremental: Bool, needsAI: Bool, liveInsertion: Bool)] = [
+            (false, false, false),
+            (false, true, false),
+            (true, false, true),
+            (true, true, false)
+        ]
+        for testCase in cases {
+            let policy = VoiceTranscriptionPolicy(
+                incrementalEnabled: testCase.incremental, needsAI: testCase.needsAI
+            )
+            XCTAssertEqual(policy.usesIncremental, testCase.incremental,
+                           "incremental=\(testCase.incremental), needsAI=\(testCase.needsAI)")
+            XCTAssertEqual(policy.usesLiveInsertion, testCase.liveInsertion,
+                           "incremental=\(testCase.incremental), needsAI=\(testCase.needsAI)")
+        }
+    }
+
     func testAITriggersRespectOffAndShortcutModes() {
         XCTAssertFalse(VoiceAITrigger.off.shouldProcess(isAIShortcut: true))
         XCTAssertFalse(VoiceAITrigger.off.shouldProcess(isAIShortcut: false))

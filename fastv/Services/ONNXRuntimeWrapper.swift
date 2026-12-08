@@ -308,7 +308,7 @@ class ONNXRuntimeWrapper {
         return Array(UnsafeBufferPointer(start: outputBuffer, count: count))
     }
     
-    func runInference(input: [[[Float]]], language: TranscriptLanguage = .auto, enableCTCDeduplication: Bool = false) throws -> [Int] {
+    func runInference(input: [[[Float]]], language: TranscriptLanguage = .auto) throws -> [Int] {
         guard let api = api else {
             throw VideoProcessingError.modelLoadFailed("API 未初始化")
         }
@@ -704,7 +704,7 @@ class ONNXRuntimeWrapper {
         }
 
         // 从 CTC logits 解码 token IDs
-        let tokenIDs = try decodeCTCLogits(from: ctcLogits, actualLength: actualSequenceLength, api: api, enableDeduplication: enableCTCDeduplication)
+        let tokenIDs = try decodeCTCLogits(from: ctcLogits, actualLength: actualSequenceLength, api: api)
 
         #if DEBUG
         print("ONNX Runtime CTC 解码后的 token IDs: \(tokenIDs.prefix(20))... (共 \(tokenIDs.count) 个)")
@@ -799,9 +799,8 @@ class ONNXRuntimeWrapper {
     /// CTC 解码：从 CTC logits 解码 token IDs
     /// CTC 解码步骤：
     /// 1. 对每个时间步执行 argmax 获取最可能的 token
-    /// 2. 启用去重时按标准 CTC 流程先合并连续重复帧，再移除 blank token（通常是 0）
-    /// 3. 禁用去重时仅移除 blank，保留原始非 blank token
-    private func decodeCTCLogits(from outputValue: OpaquePointer, actualLength: Int?, api: UnsafePointer<OrtApi>, enableDeduplication: Bool = false) throws -> [Int] {
+    /// 2. 固定按标准 CTC 流程先合并连续重复帧，再移除 blank token（通常是 0）
+    private func decodeCTCLogits(from outputValue: OpaquePointer, actualLength: Int?, api: UnsafePointer<OrtApi>) throws -> [Int] {
         // 获取张量信息
         var tensorInfo: OpaquePointer?
         var status = api.pointee.GetTensorTypeAndShape(outputValue, &tensorInfo)
@@ -881,8 +880,8 @@ class ONNXRuntimeWrapper {
         // CTC Greedy Decoding
         // 注意：blank token 可能是 0（<unk>），也可能是其他值
         // 在 SenseVoice 中，blank token 通常是 0，但我们需要验证
-        var tokenIDs: [Int] = []
-        var allArgmaxResults: [Int] = []  // 用于调试：记录所有时间步的 argmax
+        var allArgmaxResults: [Int] = []
+        allArgmaxResults.reserveCapacity(sequenceLength)
         
         // 先收集所有时间步的 argmax 结果
         for t in 0..<sequenceLength {
@@ -903,11 +902,6 @@ class ONNXRuntimeWrapper {
             
             allArgmaxResults.append(maxIndex)
             
-            // 先添加所有非 0 的 token（0 可能是 blank 或 <unk>）
-            // 注意：如果 0 是 blank，我们需要过滤它；如果 0 是 <unk>，我们也应该过滤它
-            if maxIndex != 0 {
-                tokenIDs.append(maxIndex)
-            }
         }
         
         #if DEBUG
@@ -921,26 +915,10 @@ class ONNXRuntimeWrapper {
         for (tokenID, count) in topTokens {
             print("  Token \(tokenID): \(count) 次")
         }
-        print("非 0 token 数量: \(tokenIDs.count)")
         #endif
         
-        // CTC 去重：按标准流程先合并连续重复帧，再移除 blank（可选）
-        // 注意：不要在移除 blank 后再合并重复 token，否则会误删 blank 分隔的正常叠词。
-        if enableDeduplication {
-            let deduplicatedTokens = Self.deduplicatedCTCTokens(from: allArgmaxResults)
-            
-            #if DEBUG
-            print("CTC 去重后 token 数量: \(deduplicatedTokens.count)")
-            #endif
-            
-            return deduplicatedTokens
-        } else {
-            #if DEBUG
-            print("CTC 去重已禁用，保留所有 token")
-            #endif
-            
-            return tokenIDs
-        }
+        // 正确解码必须合并连续重复帧，blank 分隔的真实叠词和连续数字会被保留。
+        return Self.deduplicatedCTCTokens(from: allArgmaxResults)
     }
     
     private func extractTokenIDs(from outputValue: OpaquePointer, api: UnsafePointer<OrtApi>) throws -> [Int] {

@@ -80,14 +80,12 @@ struct SpeechTranscriber {
     static func transcribe(
         recording: VoiceRecording,
         language: TranscriptLanguage = .auto,
-        enableCTCDeduplication: Bool? = nil,
         cancellationCheck: (() -> Bool)? = nil
     ) async throws -> String {
         return try await Task.detached(priority: .userInitiated) {
             try await transcribeImpl(
                 recording: recording,
                 language: language,
-                enableCTCDeduplication: enableCTCDeduplication,
                 cancellationCheck: cancellationCheck
             )
         }.value
@@ -97,7 +95,6 @@ struct SpeechTranscriber {
     private static func transcribeImpl(
         recording: VoiceRecording,
         language: TranscriptLanguage = .auto,
-        enableCTCDeduplication: Bool? = nil,
         cancellationCheck: (() -> Bool)? = nil
     ) async throws -> String {
         // 检查取消
@@ -110,14 +107,6 @@ struct SpeechTranscriber {
         }
         guard abs(recording.sampleRate - 16000) < 1 else {
             throw VideoProcessingError.transcriptionFailed("录音采样率需为16kHz")
-        }
-
-        // 获取 CTC 去重设置（如果未指定，从用户偏好设置中获取）
-        let ctcDedup: Bool
-        if let enableCTCDeduplication = enableCTCDeduplication {
-            ctcDedup = enableCTCDeduplication
-        } else {
-            ctcDedup = await MainActor.run { UserPreferences.shared.enableCTCDeduplication }
         }
 
         // 检查取消
@@ -142,7 +131,6 @@ struct SpeechTranscriber {
                 samples: samples,
                 sampleRate: recording.sampleRate,
                 language: language,
-                enableCTCDeduplication: ctcDedup,
                 cancellationCheck: cancellationCheck
             )
         }
@@ -150,7 +138,7 @@ struct SpeechTranscriber {
         // 短录音：直接处理
         let cmvnURL = resolveCMVNURL()
         let features = try await AudioFeatureExtractor.extractMelFeatures(from: recording, cmvnURL: cmvnURL)
-        let transcript = try await performTranscription(features: features, language: language, enableCTCDeduplication: ctcDedup)
+        let transcript = try await performTranscription(features: features, language: language)
         // 短录音单次处理完成后回收
         autoreleasepool { }
         return transcript
@@ -161,7 +149,6 @@ struct SpeechTranscriber {
         samples: [Float],
         sampleRate: Double,
         language: TranscriptLanguage,
-        enableCTCDeduplication: Bool,
         cancellationCheck: (() -> Bool)? = nil
     ) async throws -> String {
         // 使用实时配置进行分段
@@ -201,7 +188,6 @@ struct SpeechTranscriber {
             let segmentTranscript = try await performTranscription(
                 features: features,
                 language: language,
-                enableCTCDeduplication: enableCTCDeduplication,
                 cancellationCheck: cancellationCheck
             )
 
@@ -231,14 +217,12 @@ struct SpeechTranscriber {
     /// - Parameters:
     ///   - audioURL: 音频文件 URL
     ///   - language: 语言类型，默认为自动检测
-    ///   - enableCTCDeduplication: 是否启用 CTC 去重，nil 则使用用户设置
     /// - Returns: 转录的文本
-    static func transcribe(audioURL: URL, language: TranscriptLanguage = .auto, enableCTCDeduplication: Bool? = nil) async throws -> String {
+    static func transcribe(audioURL: URL, language: TranscriptLanguage = .auto) async throws -> String {
         // 使用分段转录，但不显示进度
         return try await transcribeWithSegmentation(
             audioURL: audioURL,
             language: language,
-            enableCTCDeduplication: enableCTCDeduplication,
             progressHandler: { _, _ in }
         )
     }
@@ -247,13 +231,11 @@ struct SpeechTranscriber {
     /// - Parameters:
     ///   - audioURL: 音频文件 URL
     ///   - language: 语言类型，默认为自动检测
-    ///   - enableCTCDeduplication: 是否启用 CTC 去重，nil 则使用用户设置
     ///   - progressHandler: 进度回调 (进度 0.0-1.0, 状态消息)
     /// - Returns: 转录的文本
     static func transcribeWithSegmentation(
         audioURL: URL,
         language: TranscriptLanguage = .auto,
-        enableCTCDeduplication: Bool? = nil,
         progressHandler: @escaping (Double, String) -> Void
     ) async throws -> String {
         // 1. 预处理音频：转换为 16kHz 单声道 WAV
@@ -263,14 +245,6 @@ struct SpeechTranscriber {
         defer {
             // 清理临时文件
             try? FileManager.default.removeItem(at: processedAudioURL)
-        }
-        
-        // 获取 CTC 去重设置
-        let ctcDedup: Bool
-        if let enableCTCDeduplication = enableCTCDeduplication {
-            ctcDedup = enableCTCDeduplication
-        } else {
-            ctcDedup = await MainActor.run { UserPreferences.shared.enableCTCDeduplication }
         }
         
         // 2. 加载音频数据
@@ -290,7 +264,7 @@ struct SpeechTranscriber {
             let features = try await AudioFeatureExtractor.extractMelFeatures(from: processedAudioURL, cmvnURL: cmvnURL)
             
             await MainActor.run { progressHandler(0.4, "正在转录...") }
-            let transcript = try await performTranscription(features: features, language: language, enableCTCDeduplication: ctcDedup)
+            let transcript = try await performTranscription(features: features, language: language)
             
             await MainActor.run { progressHandler(1.0, "转录完成") }
             return transcript
@@ -330,8 +304,7 @@ struct SpeechTranscriber {
             // 推理
             let segmentTranscript = try await performTranscription(
                 features: features,
-                language: language,
-                enableCTCDeduplication: ctcDedup
+                language: language
             )
             
             if !segmentTranscript.isEmpty {
@@ -621,13 +594,11 @@ struct SpeechTranscriber {
     /// - Parameters:
     ///   - features: 音频特征
     ///   - language: 语言类型
-    ///   - enableCTCDeduplication: 是否启用 CTC 去重
     ///   - cancellationCheck: 取消检查函数
     /// - Returns: 转录的文本
     private static func performTranscription(
         features: [[Float]],
         language: TranscriptLanguage,
-        enableCTCDeduplication: Bool = false,
         cancellationCheck: (() -> Bool)? = nil
     ) async throws -> String {
         // 检查取消
@@ -646,12 +617,11 @@ struct SpeechTranscriber {
         // 使用缓存的模型运行推理（首次调用时加载，后续复用）
         let tokenIDs = try await SpeechTranscriptionModel.shared.runInference(
             features: features,
-            language: language,
-            enableCTCDeduplication: enableCTCDeduplication
+            language: language
         )
         
         // 后处理：token 解码和文本规范化
-        let text = postprocessTokens(tokenIDs: tokenIDs, tokenMap: tokenMap, enableCTCDeduplication: enableCTCDeduplication)
+        let text = postprocessTokens(tokenIDs: tokenIDs, tokenMap: tokenMap)
         
         return text
     }
@@ -692,8 +662,7 @@ struct SpeechTranscriber {
     }
     
     /// 后处理：将 token IDs 转换为文本
-    /// - Parameter enableCTCDeduplication: 启用时额外清理连续不同标点（。，、，。），分段边界常见
-    private static func postprocessTokens(tokenIDs: [Int], tokenMap: [Int: String], enableCTCDeduplication: Bool = false) -> String {
+    private static func postprocessTokens(tokenIDs: [Int], tokenMap: [Int: String]) -> String {
         // 调试：打印原始 token IDs
         #if DEBUG
         print("原始 token IDs: \(tokenIDs.prefix(20))... (共 \(tokenIDs.count) 个)")
@@ -748,14 +717,8 @@ struct SpeechTranscriber {
         text = text.replacingOccurrences(of: "  ", with: " ")
         text = text.trimmingCharacters(in: .whitespaces)
         
-        // 7. 启用 CTC 去重时，清理分段边界常见的连续不同标点（。，、，。等）
-        if enableCTCDeduplication {
-            let crossPunctuationPatterns = [("。，", "。"), ("，。", "。"), ("、，", "、"), ("，、", "，")]
-            for (pattern, replacement) in crossPunctuationPatterns {
-                text = text.replacingOccurrences(of: pattern, with: replacement)
-            }
-        }
-        
+        // 文本标点清理由可选的 TextCorrectionService 处理，不与声学解码语义绑定。
+
         #if DEBUG
         print("最终文本: '\(text)'")
         #endif

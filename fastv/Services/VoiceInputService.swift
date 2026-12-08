@@ -29,7 +29,7 @@ class VoiceInputService: ObservableObject {
     // 跟踪 tap 安装状态，确保正确清理
     private var isMicTapInstalled = false
     private var isSystemAudioTapInstalled = false
-    nonisolated(unsafe) private var recordedBuffers: [Data] = []
+    nonisolated(unsafe) private var recordingBuffer = VoiceRecordingBuffer()
     private var recordingOriginalFormat: AVAudioFormat?
     private let recordingSampleRate: Double = 16000
     private let recordingChannels: AVAudioChannelCount = 1
@@ -54,10 +54,6 @@ class VoiceInputService: ObservableObject {
     // 参数：转换后的 PCM 数据（Int16 格式，16kHz 单声道）
     var onConvertedAudioData: ((Data) -> Void)?
     
-    // 缓冲区大小限制（防止内存泄漏）
-    // 按照 48kHz * 4字节/样本 * 30秒 ≈ 5.8MB，限制为 10MB（降低内存占用）
-    private let maxBufferSizeBytes = 10 * 1024 * 1024
-    private var currentBufferSizeBytes = 0
     private var currentSegmentSizeBytes = 0
 
     // 系统音频缓冲区限制（防止内存问题）
@@ -317,7 +313,7 @@ class VoiceInputService: ObservableObject {
     }
 
     /// 开始录音（同时录制麦克风和系统音频）
-    func startRecording() throws {
+    func startRecording(retainsCompleteRecording: Bool = true) throws {
         print("🎤 [VoiceInputService] startRecording() 被调用，当前 isRecording=\(isRecording)")
 
         guard !isRecording else {
@@ -349,7 +345,7 @@ class VoiceInputService: ObservableObject {
                 Task { @MainActor in
                     if granted {
                         // 权限已授权，重新尝试录音
-                        try? self.startRecording()
+                        try? self.startRecording(retainsCompleteRecording: retainsCompleteRecording)
                     } else {
                         print("❌ [VoiceInputService] 用户拒绝了麦克风权限")
                         print("💡 [VoiceInputService] 请在'系统设置 > 隐私与安全性 > 麦克风'中授权应用")
@@ -367,11 +363,10 @@ class VoiceInputService: ObservableObject {
             throw VoiceInputError.microphonePermissionDenied
         }
         
-        // 重置录音数据容器和大小计数器
+        // 整段模式不能滚动丢弃尚未识别的开头；增量模式仅限制未使用的整段备份。
         recordingDataQueue.sync {
-            self.recordedBuffers = []
+            self.recordingBuffer = VoiceRecordingBuffer(retainsCompleteRecording: retainsCompleteRecording)
             self.segmentBuffers = []
-            self.currentBufferSizeBytes = 0
             self.currentSegmentSizeBytes = 0
         }
         systemAudioQueue.sync {
@@ -522,19 +517,8 @@ class VoiceInputService: ObservableObject {
             recordingDataQueue.async {
                 let dataSize = micData.count
                 
-                // 檢查緩衝區大小限制，防止內存泄漏
-                if self.currentBufferSizeBytes + dataSize > self.maxBufferSizeBytes {
-                    // 達到限制時，移除最舊的數據
-                    while self.currentBufferSizeBytes + dataSize > self.maxBufferSizeBytes && !self.recordedBuffers.isEmpty {
-                        let removed = self.recordedBuffers.removeFirst()
-                        self.currentBufferSizeBytes -= removed.count
-                    }
-                    print("⚠️ [VoiceInputService] 緩衝區達到上限，移除舊數據以防止內存泄漏")
-                }
-                
-                self.recordedBuffers.append(micData)
+                self.recordingBuffer.append(micData)
                 self.segmentBuffers.append(micData)
-                self.currentBufferSizeBytes += dataSize
                 self.currentSegmentSizeBytes += dataSize
             }
         }
@@ -840,11 +824,10 @@ class VoiceInputService: ObservableObject {
         audioLevel = 0.0
         
         let buffers: [Data] = recordingDataQueue.sync {
-            let result = self.recordedBuffers
+            let result = self.recordingBuffer.buffers
             // 彻底清理所有录音相关缓冲，防止内存累积
-            self.recordedBuffers = []
+            self.recordingBuffer = VoiceRecordingBuffer()
             self.segmentBuffers = []
-            self.currentBufferSizeBytes = 0
             self.currentSegmentSizeBytes = 0
             return result
         }
@@ -870,9 +853,8 @@ class VoiceInputService: ObservableObject {
             systemAudioEngine = nil
 
             recordingDataQueue.sync {
-                self.recordedBuffers = []
+                self.recordingBuffer = VoiceRecordingBuffer()
                 self.segmentBuffers = []
-                self.currentBufferSizeBytes = 0
                 self.currentSegmentSizeBytes = 0
             }
 
@@ -913,9 +895,8 @@ class VoiceInputService: ObservableObject {
         
         // 清空所有緩衝區
         recordingDataQueue.sync {
-            self.recordedBuffers = []
+            self.recordingBuffer = VoiceRecordingBuffer()
             self.segmentBuffers = []
-            self.currentBufferSizeBytes = 0
             self.currentSegmentSizeBytes = 0
         }
         

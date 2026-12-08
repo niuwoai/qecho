@@ -84,9 +84,6 @@ class UserPreferences: ObservableObject {
         static let aiAPIToken = "aiAPIToken"
         static let aiTimeout = "aiTimeout"
         static let aiSystemPrompt = "aiSystemPrompt"
-        // CTC 去重相关
-        static let enableCTCDeduplication = "enableCTCDeduplication"
-        static let hasMigratedCTCForceDisabled = "hasMigratedCTCForceDisabled_v1"
         // 文本插入方式
         static let useDirectTextInsertion = "useDirectTextInsertion"
         // AI错误检测相关
@@ -464,11 +461,6 @@ class UserPreferences: ObservableObject {
     
     @Published var aiSystemPrompt: String {
         willSet { defaults.set(newValue, forKey: Keys.aiSystemPrompt) }
-    }
-    
-    // CTC 去重相关（禁用可以保留叠词如"谢谢"、连续数字如"100"）
-    @Published var enableCTCDeduplication: Bool {
-        willSet { defaults.set(newValue, forKey: Keys.enableCTCDeduplication) }
     }
     
     // 文本插入方式（true: 直接键盘输入，false: 剪贴板粘贴）
@@ -884,19 +876,8 @@ class UserPreferences: ObservableObject {
         // 安全规则原封不动（反 prompt injection）。
         aiSystemPrompt = Self.resolvedAISystemPrompt(from: defaults.string(forKey: Keys.aiSystemPrompt))
         
-        // CTC 去重设置，默认禁用（保留叠词和连续数字）
-        var ctcValue = defaults.object(forKey: Keys.enableCTCDeduplication) as? Bool ?? false
-        // 一次性迁移：CTC 会误删"谢谢""100"等，强制关闭以修复用户反馈
-        if !defaults.bool(forKey: Keys.hasMigratedCTCForceDisabled) {
-            if ctcValue {
-                ctcValue = false
-                defaults.set(false, forKey: Keys.enableCTCDeduplication)
-                print("🔄 [UserPreferences] CTC 去重已强制关闭（会误删谢谢、100 等）")
-            }
-            defaults.set(true, forKey: Keys.hasMigratedCTCForceDisabled)
-        }
-        enableCTCDeduplication = ctcValue
-        
+        // 标准 CTC 解码始终执行；旧版去重偏好和强制关闭标记不再参与识别。
+
         // 文本插入方式，默认使用直接键盘输入（不使用剪贴板）
         useDirectTextInsertion = defaults.object(forKey: Keys.useDirectTextInsertion) as? Bool ?? true
         
@@ -951,7 +932,8 @@ class UserPreferences: ObservableObject {
         silenceDetectionDuration = defaults.object(forKey: Keys.silenceDetectionDuration) as? Double ?? 0.8 // 默认0.8秒
         silenceThreshold = defaults.object(forKey: Keys.silenceThreshold) as? Float ?? 0.01 // 默认0.01
         silenceRelativeThreshold = defaults.object(forKey: Keys.silenceRelativeThreshold) as? Float ?? 0.25 // 默认25%，更敏感
-        enableIncrementalTranscription = defaults.object(forKey: Keys.enableIncrementalTranscription) as? Bool ?? false
+        enableIncrementalTranscription = defaults.object(forKey: Keys.enableIncrementalTranscription) as? Bool
+            ?? VoiceTranscriptionPolicy.defaultIncrementalEnabled
         voiceInputReleaseTailBufferSeconds = defaults.object(forKey: Keys.voiceInputReleaseTailBufferSeconds) as? Double ?? 0.3
         
         // 引导流程设置，默认为未完成

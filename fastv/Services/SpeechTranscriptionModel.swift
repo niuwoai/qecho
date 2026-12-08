@@ -117,7 +117,7 @@ actor SpeechTranscriptionModel {
         let dimension = 560
         let silence: [[Float]] = Array(repeating: [Float](repeating: 0, count: dimension), count: frames)
         do {
-            _ = try w.runInference(input: [silence], language: .auto, enableCTCDeduplication: false)
+            _ = try w.runInference(input: [silence], language: .auto)
             print("🔥 [SpeechTranscriptionModel] 模型预热完成，耗时 \(String(format: "%.2f", CFAbsoluteTimeGetCurrent() - warmUpStart)) 秒")
         } catch {
             // 预热失败不影响正常识别，下一次真实推理会照常触发惰性分配。
@@ -194,19 +194,16 @@ actor SpeechTranscriptionModel {
     /// - Parameters:
     ///   - features: 音频特征 [sequence_length, feature_dim]
     ///   - language: 语言类型
-    ///   - enableCTCDeduplication: 是否启用 CTC 去重
     /// - Returns: token IDs
     func runInference(
         features: [[Float]],
-        language: TranscriptLanguage,
-        enableCTCDeduplication: Bool
+        language: TranscriptLanguage
     ) throws -> [Int] {
         let w = try getOrLoadWrapper()
         let inputFeatures: [[[Float]]] = [features]
         return try w.runInference(
             input: inputFeatures,
-            language: language,
-            enableCTCDeduplication: enableCTCDeduplication
+            language: language
         )
     }
 }
