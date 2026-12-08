@@ -112,22 +112,21 @@ struct VoiceInputSessionCoordinatorTests {
         #expect(b.phase != .cancelled)
     }
 
-    @Test("首帧超时会结束会话并释放采集")
-    func firstFrameTimeoutFailsSession() async throws {
+    @Test("短首帧等待期间会话保持 starting，不被误判失败")
+    func firstFrameTimeoutIsGenerous() async throws {
         let source = FakeCaptureSource()
-        let coordinator = makeCoordinator(source, timeout: 0.01)
-        var failures: [(UUID, Error)] = []
-        coordinator.onFailure = { session, error in failures.append((session.id, error)) }
-        let a = VoiceCaptureSession(retainsCompleteRecording: true)
-        try coordinator.start(a)
-        for _ in 0..<20 where a.phase == .starting {
-            await Task.yield()
-            try? await Task.sleep(nanoseconds: 5_000_000)
-        }
-        #expect(a.phase == .failed)
-        #expect(coordinator.active == nil)
-        #expect(source.cancelCalls.contains(a.id))
-        #expect(failures.first?.0 == a.id)
+        var failures: [Error] = []
+        let coordinator = VoiceInputSessionCoordinator(source: source, firstFrameTimeout: 5,
+                                                       waitForTail: { _ in },
+                                                       waitForFirstFrame: { _ in try? await Task.sleep(nanoseconds: 3_000_000_000) })
+        coordinator.onFailure = { _, error in failures.append(error) }
+        let session = VoiceCaptureSession(retainsCompleteRecording: true)
+        try coordinator.start(session)
+        try await Task.sleep(nanoseconds: 300_000_000)
+        #expect(session.phase == .starting)
+        #expect(failures.isEmpty)
+        source.onFirstAudioBuffer?(session.id)
+        #expect(session.phase == .recording)
     }
 
     @Test("首帧到达后进入录音态并只回调一次")

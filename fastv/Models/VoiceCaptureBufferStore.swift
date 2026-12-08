@@ -15,6 +15,7 @@ nonisolated final class VoiceCaptureBufferStore: @unchecked Sendable {
         let rms: Float
         let durationSeconds: TimeInterval
         let blockSeconds: TimeInterval
+        let captureStart: ContinuousClock.Instant
     }
 
     enum Event: Sendable {
@@ -27,17 +28,19 @@ nonisolated final class VoiceCaptureBufferStore: @unchecked Sendable {
         let engineID: UUID
         let sampleRate: Double
         let retainsCompleteRecording: Bool
+        let captureStart: ContinuousClock.Instant
         var buffers: [Data] = []
         var bytes = 0
         var segmentBuffers: [Data] = []
         var segmentStart: Int64 = 0
         var endFrame: Int64 = 0
 
-        init(sessionID: UUID, engineID: UUID, sampleRate: Double, retainsCompleteRecording: Bool) {
+        init(sessionID: UUID, engineID: UUID, sampleRate: Double, retainsCompleteRecording: Bool, captureStart: ContinuousClock.Instant) {
             self.sessionID = sessionID
             self.engineID = engineID
             self.sampleRate = sampleRate
             self.retainsCompleteRecording = retainsCompleteRecording
+            self.captureStart = captureStart
         }
     }
 
@@ -71,7 +74,7 @@ nonisolated final class VoiceCaptureBufferStore: @unchecked Sendable {
                 throw VoiceCaptureError.ownershipMismatch
             }
             capture = Capture(sessionID: sessionID, engineID: engineID, sampleRate: sampleRate,
-                              retainsCompleteRecording: retainsCompleteRecording)
+                              retainsCompleteRecording: retainsCompleteRecording, captureStart: ContinuousClock.now)
             self.systemToken = systemToken
             clearSystemBuffers()
             return previous
@@ -111,7 +114,7 @@ nonisolated final class VoiceCaptureBufferStore: @unchecked Sendable {
             return .audio(AudioEvent(sessionID: current.sessionID, engineID: engineID,
                                     isFirst: isFirst, rms: VoiceCapturePCM.rms(mixed),
                                     durationSeconds: Double(current.endFrame) / current.sampleRate,
-                                    blockSeconds: blockSeconds))
+                                    blockSeconds: blockSeconds, captureStart: current.captureStart))
         }
     }
 

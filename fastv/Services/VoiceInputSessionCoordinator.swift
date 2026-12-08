@@ -55,7 +55,8 @@ final class VoiceInputSessionCoordinator {
     private let waitForTail: (TimeInterval) async -> Void
     private let waitForFirstFrame: (TimeInterval) async -> Void
 
-    init(source: any VoiceCaptureSource, firstFrameTimeout: TimeInterval = 2,
+    /// 首帧等待放宽到 10 秒：蓝牙麦克风或系统音频路由慢时，宁可多等也不整次无输出。
+    init(source: any VoiceCaptureSource, firstFrameTimeout: TimeInterval = 10,
          waitForTail: @escaping (TimeInterval) async -> Void = VoiceInputSessionCoordinator.sleep,
          waitForFirstFrame: @escaping (TimeInterval) async -> Void = VoiceInputSessionCoordinator.sleep) {
         self.source = source

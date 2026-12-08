@@ -161,7 +161,7 @@ class TextCorrectionTracker {
             // 检查是否是有效的修改（不是完全替换）
             if isBasedOnOriginal(original: insertedText, current: currentText) {
                 // 文本还在变化中，继续监听
-                print("📝 [TextCorrectionTracker] 检测到文本变化: \(currentText.prefix(50))...")
+                print("📝 [TextCorrectionTracker] 检测到文本变化（当前 \(currentText.count) 字）")
             } else {
                 // 文本被完全替换，不是基于原始文本的修改
                 print("⚠️ [TextCorrectionTracker] 文本被完全替换，不记录为校正")
@@ -246,7 +246,7 @@ class TextCorrectionTracker {
         )
         
         TextCorrectionManager.shared.add(record)
-        print("✅ [TextCorrectionTracker] 已记录校正: \"\(originalText.prefix(30))...\" -> \"\(correctedText.prefix(30))...\"")
+        print("✅ [TextCorrectionTracker] 已记录校正（原文 \(originalText.count) 字，修正 \(correctedText.count) 字）")
     }
 }
 

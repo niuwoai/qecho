@@ -142,7 +142,7 @@ class DirectTextInsertionService {
                 }
                 return (false, state.queue.prepend(remaining))
             }
-            print("❌ [#\(operationId)] 发送字符批次失败，已发送 \(inserted)/\(characters.count) 字符")
+            print("[VoiceDelivery] event=batch_failed op=\(operationId) sent=\(inserted) total=\(characters.count) remaining=\(remaining.count) fallback=\(retry.clipboardFallback)")
             if retry.clipboardFallback {
                 print("📋 [#\(operationId)] 纯键盘连续失败，剩余 \(remaining.count) 字符改用一次剪贴板粘贴")
                 if !remaining.isEmpty {
@@ -176,11 +176,13 @@ class DirectTextInsertionService {
             return false
         }
         
-        // 设置 Unicode 字符串
+        // 键盘事件必须显式清空修饰键，否则物理修饰键状态会渗入合成按键，宿主可能丢字。
         var buffer = chars
         keyDown.keyboardSetUnicodeString(stringLength: chars.count, unicodeString: &buffer)
         keyUp.keyboardSetUnicodeString(stringLength: chars.count, unicodeString: &buffer)
-        
+        keyDown.flags = []
+        keyUp.flags = []
+
         // 发送事件
         keyDown.post(tap: .cghidEventTap)
         usleep(charDelay)

@@ -9,7 +9,8 @@ import OSLog
 class VoiceInputService: ObservableObject, VoiceCaptureSource {
     static let shared = VoiceInputService()
     private nonisolated static let logger = Logger(subsystem: "im.qecho.capture", category: "VoiceInput")
-    private static let firstBufferTimeout: Duration = .seconds(3)
+    /// 首帧等待与协调器保持一致：慢设备（蓝牙唤醒、系统音频路由）宁可多等，也不整次无输出。
+    private static let firstBufferTimeout: Duration = .seconds(10)
 
     @Published private(set) var isRecording = false
     @Published private(set) var audioLevel: Float = 0
@@ -192,6 +193,8 @@ class VoiceInputService: ObservableObject, VoiceCaptureSource {
             if audio.isFirst {
                 firstBufferWatch?.cancel()
                 firstBufferWatch = nil
+                let elapsed = ContinuousClock().now.duration(to: audio.captureStart).components.attoseconds / 1_000_000_000_000
+                print("[VoiceCapture] event=first_frame session_id=\(audio.sessionID) sample_rate=\(self.sampleRate) frames=\(Int(audio.blockSeconds * self.sampleRate)) latency_ms=\(Int(elapsed))")
                 onFirstAudioBuffer?(audio.sessionID)
             }
             // 上方回调可同步触发交接，后续旧事件必须再次验证归属。

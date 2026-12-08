@@ -83,7 +83,7 @@ private func performIncrementalSegmentTranscription(session: VoiceInputSession, 
         if session.usesLiveInsertion {
             insertVoiceText(text, preferences: UserPreferences.shared)
             session.insertedText += text
-            print("⚡️ [fastvApp] 實時插入分段完成，累計文本长度: \(session.insertedText.count)")
+            print("[VoiceDelivery] event=segment_insert session_id=\(session.capture.id) chars=\(text.count) audio_ms=\(Int(merged.durationSeconds * 1000))")
         } else if enableBatchRefinementTranscription && session.segments.count >= incrementalBatchMinSegments {
             // 二次拼接轉寫：動態規劃分批，每批至少3段、至少2秒。
             // 實時插入模式不做二次替換，避免回改已插入內容時干擾用戶輸入。
@@ -214,7 +214,7 @@ private func runBatchRefinementTranscription(segments: [IncrementalSegmentInfo],
             text = TextCorrectionService.shared.correctText(text)
         }
         guard !text.isEmpty else { return nil }
-        print("✅ [fastvApp] 二次拼接轉寫完成(\(segments.count)段合併): \(text.prefix(40))...")
+        print("✅ [fastvApp] 二次拼接轉寫完成(\(segments.count)段合併，\(text.count) 字)")
         return text
     } catch {
         print("⚠️ [fastvApp] 二次拼接轉寫失敗: \(error)")
