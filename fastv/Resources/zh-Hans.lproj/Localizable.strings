@@ -361,13 +361,13 @@
 
 "help.section.install" = "输入法安装与排障";
 "help.install.steps.title" = "如何安装并启用";
-"help.install.steps.body" = "在「输入法·打字」页点「安装并启用」，把轻语输入法装到 ~/Library/Input Methods 并注册。随后在菜单栏输入法菜单（或 系统设置 → 键盘 → 输入法）里选择「轻语输入法」。";
+"help.install.steps.body" = "在「输入法与词库」页点「安装并启用」，把轻语输入法装到 ~/Library/Input Methods 并注册。随后在菜单栏输入法菜单（或 系统设置 → 键盘 → 输入法）里选择「轻语输入法」。";
 "help.install.notShown.title" = "列表里看不到输入法";
 "help.install.notShown.body" = "macOS 有时不会立即刷新输入源列表。请注销并重新登录一次；登录后若仍未出现，去 系统设置 → 键盘 → 输入法 → 「+」→ 简体中文 里手动添加「轻语输入法」。";
 "help.install.icon.title" = "菜单栏图标没更新";
 "help.install.icon.body" = "系统会缓存输入源图标。更新版本后若仍显示旧图标，注销重新登录即可刷新；或在终端执行 killall com.apple.TextInputMenuAgent 后重新选择一次输入法。";
 "help.install.schemes.title" = "切换五笔 / 拼音 / 混打";
-"help.install.schemes.body" = "在「输入法·打字」页用分段选择，或直接点菜单栏输入法菜单里的方案项切换。混打（默认）下五笔码和全拼可在同一输入串里混着打，不用切模式。";
+"help.install.schemes.body" = "在「输入法与词库」页用分段选择，或直接点菜单栏输入法菜单里的方案项切换。混打（默认）下五笔码和全拼可在同一输入串里混着打，不用切模式。";
 
 "help.section.faq" = "常见问题";
 "help.faq.password.title" = "密码框里为什么用不了？";

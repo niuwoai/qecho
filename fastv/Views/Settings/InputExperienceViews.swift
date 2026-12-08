@@ -42,6 +42,8 @@ struct PrivacyStorageSettingsView: View {
                 NavigationLink("experience.onboarding.restart") { OnboardingView() }
             }
         }.settingsFormStyle()
+        // 输入法菜单可能已改过方案；进入本页以磁盘为准，避免旧快照覆盖。
+        .task { store.reload() }
     }
 }
 

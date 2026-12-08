@@ -389,13 +389,13 @@
 
 "help.section.install" = "輸入法安裝同排障";
 "help.install.steps.title" = "點樣安裝同啟用";
-"help.install.steps.body" = "喺「輸入法·打字」頁撳「安裝並啟用」，將輕語輸入法裝去 ~/Library/Input Methods 並註冊。跟住喺選單列輸入法選單（或 系統設定 → 鍵盤 → 輸入法）度揀「輕語輸入法」。";
+"help.install.steps.body" = "喺「輸入法與詞庫」頁撳「安裝並啟用」，將輕語輸入法裝去 ~/Library/Input Methods 並註冊。跟住喺選單列輸入法選單（或 系統設定 → 鍵盤 → 輸入法）度揀「輕語輸入法」。";
 "help.install.notShown.title" = "列表度見唔到輸入法";
 "help.install.notShown.body" = "macOS 有時唔會即刻刷新輸入源列表。請登出再重新登入一次；登入後如果仲係冇出現，去 系統設定 → 鍵盤 → 輸入法 → 「+」→ 簡體中文 度手動加返「輕語輸入法」。";
 "help.install.icon.title" = "選單列圖標冇更新";
 "help.install.icon.body" = "系統會快取輸入源圖標。更新版本後如果仲係顯示舊圖標，登出重新登入就會刷新；或者喺終端機執行 killall com.apple.TextInputMenuAgent 之後重新揀一次輸入法。";
 "help.install.schemes.title" = "切換五筆 / 拼音 / 混打";
-"help.install.schemes.body" = "喺「輸入法·打字」頁用分段選擇，或者直接撳選單列輸入法選單入面嘅方案項切換。混打（預設）之下五筆碼同全拼可以喺同一個輸入串度撈埋一齊打，唔使切模式。";
+"help.install.schemes.body" = "喺「輸入法與詞庫」頁用分段選擇，或者直接撳選單列輸入法選單入面嘅方案項切換。混打（預設）之下五筆碼同全拼可以喺同一個輸入串度撈埋一齊打，唔使切模式。";
 
 "help.section.faq" = "常見問題";
 "help.faq.password.title" = "密碼框入面點解用唔到？";

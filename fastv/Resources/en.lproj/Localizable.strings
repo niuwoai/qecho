@@ -361,13 +361,13 @@
 
 "help.section.install" = "IME Install & Troubleshooting";
 "help.install.steps.title" = "How to Install & Enable";
-"help.install.steps.body" = "On the \"IME & Typing\" page, tap \"Install & Enable\" to install Qecho IME to ~/Library/Input Methods and register it. Then pick \"Qecho IME\" from the input menu in the menu bar (or System Settings → Keyboard → Input Sources).";
+"help.install.steps.body" = "On the \"Typing & Dictionary\" page, tap \"Install & Enable\" to install Qecho IME to ~/Library/Input Methods and register it. Then pick \"Qecho IME\" from the input menu in the menu bar (or System Settings → Keyboard → Input Sources).";
 "help.install.notShown.title" = "IME Not Showing in the List";
 "help.install.notShown.body" = "macOS sometimes does not refresh the input source list immediately. Log out and back in once; if it still doesn't appear after logging in, go to System Settings → Keyboard → Input Sources → \"+\" → Simplified Chinese and add \"Qecho IME\" manually.";
 "help.install.icon.title" = "Menu Bar Icon Not Updated";
 "help.install.icon.body" = "The system caches input source icons. If the old icon still shows after an update, log out and back in to refresh it; or run killall com.apple.TextInputMenuAgent in Terminal and reselect the input method.";
 "help.install.schemes.title" = "Switching Wubi / Pinyin / Mixed";
-"help.install.schemes.body" = "Use the segmented control on the \"IME & Typing\" page, or pick a scheme directly from the input menu in the menu bar. In mixed mode (default), Wubi codes and full Pinyin can be typed in the same input string without switching modes.";
+"help.install.schemes.body" = "Use the segmented control on the \"Typing & Dictionary\" page, or pick a scheme directly from the input menu in the menu bar. In mixed mode (default), Wubi codes and full Pinyin can be typed in the same input string without switching modes.";
 
 "help.section.faq" = "FAQ";
 "help.faq.password.title" = "Why doesn't it work in password fields?";

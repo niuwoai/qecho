@@ -25,28 +25,20 @@ final class InputMethodSettingsStore: ObservableObject {
     }
 
     func setCandidateUsageRecording(_ enabled: Bool) {
-        var updated = settings
-        updated.recordCandidateUsage = enabled
-        persist(updated)
+        update { $0.recordCandidateUsage = enabled }
     }
 
     func setSchema(_ schema: IMESchema) {
-        var updated = settings
-        updated.schemaId = schema.rawValue
-        persist(updated)
+        update { $0.schemaId = schema.rawValue }
     }
 
     func setUserDictEnabled(_ enabled: Bool) {
-        var updated = settings
-        updated.enableUserDict = enabled
-        persist(updated)
+        update { $0.enableUserDict = enabled }
     }
 
     /// 候选窗外观整体更新（设置面板绑定用）
     func setAppearance(_ appearance: CandidateAppearance) {
-        var updated = settings
-        updated.candidateAppearance = appearance
-        persist(updated)
+        update { $0.candidateAppearance = appearance }
     }
 
     /// 恢复候选窗外观默认值
@@ -56,17 +48,25 @@ final class InputMethodSettingsStore: ObservableObject {
 
     /// 每页候选个数（5~9）
     func setPageSize(_ size: Int) {
-        var updated = settings
-        updated.candidatePageSize = min(max(size, IMESettings.pageSizeRange.lowerBound),
+        update {
+            $0.candidatePageSize = min(max(size, IMESettings.pageSizeRange.lowerBound),
                                         IMESettings.pageSizeRange.upperBound)
-        persist(updated)
+        }
     }
 
-    private func persist(_ updated: IMESettings) {
-        guard updated != settings else { return }
+    /// 以磁盘最新设置为基线，只改调用方拥有的字段，避免覆盖输入法菜单刚写入的方案等。
+    private func update(_ mutate: (inout IMESettings) -> Void) {
+        var baseline = IMESettings.load()
+        var updated = baseline
+        mutate(&updated)
+        persist(updated, baseline: baseline)
+    }
+
+    private func persist(_ updated: IMESettings, baseline: IMESettings) {
+        guard updated != baseline else { settings = updated; return }
         // 词频开关或候选个数变化都要重写 custom 补丁并触发 Rime 重部署（外观/方案变更不涉及）
-        let patchChanged = updated.enableUserDict != settings.enableUserDict
-            || updated.pageSize != settings.pageSize
+        let patchChanged = updated.enableUserDict != baseline.enableUserDict
+            || updated.pageSize != baseline.pageSize
         do {
             // 先写补丁再写设置文件：IME 收到通知重启部署时补丁必须已就位
             if patchChanged {

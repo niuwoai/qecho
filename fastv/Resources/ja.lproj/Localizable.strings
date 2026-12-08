@@ -361,13 +361,13 @@
 
 "help.section.install" = "入力メソッドのインストールとトラブルシューティング";
 "help.install.steps.title" = "インストールと有効化の方法";
-"help.install.steps.body" = "「入力方式・タイピング」ページで「インストールして有効化」を押すと、Qecho IME が ~/Library/Input Methods にインストールされ登録されます。その後、メニューバーの入力メニュー（または システム設定 → キーボード → 入力ソース）で「Qecho IME」を選択してください。";
+"help.install.steps.body" = "「入力と辞書」ページで「インストールして有効化」を押すと、Qecho IME が ~/Library/Input Methods にインストールされ登録されます。その後、メニューバーの入力メニュー（または システム設定 → キーボード → 入力ソース）で「Qecho IME」を選択してください。";
 "help.install.notShown.title" = "一覧に入力メソッドが表示されない";
 "help.install.notShown.body" = "macOS は入力ソース一覧をすぐに更新しないことがあります。一度ログアウトして再ログインしてください。ログイン後も表示されない場合は、システム設定 → キーボード → 入力ソース → 「+」→ 簡体字中国語 で「Qecho IME」を手動で追加してください。";
 "help.install.icon.title" = "メニューバーのアイコンが更新されない";
 "help.install.icon.body" = "システムは入力ソースのアイコンをキャッシュします。更新後も古いアイコンが表示される場合は、ログアウトして再ログインすると更新されます。またはターミナルで killall com.apple.TextInputMenuAgent を実行してから入力メソッドを選び直してください。";
 "help.install.schemes.title" = "五筆 / 拼音 / 混打の切り替え";
-"help.install.schemes.body" = "「入力方式・タイピング」ページのセグメント選択を使うか、メニューバーの入力メニューで方式を直接選びます。混打（デフォルト）では、五筆コードと全拼音を同じ入力文字列に混ぜて打てるので、モードを切り替える必要はありません。";
+"help.install.schemes.body" = "「入力と辞書」ページのセグメント選択を使うか、メニューバーの入力メニューで方式を直接選びます。混打（デフォルト）では、五筆コードと全拼音を同じ入力文字列に混ぜて打てるので、モードを切り替える必要はありません。";
 
 "help.section.faq" = "よくある質問";
 "help.faq.password.title" = "パスワード欄でなぜ使えないのですか？";
