@@ -29,41 +29,9 @@ private enum VoiceInputDurationThreshold {
     static let minimumRemainingWhenHasCache: TimeInterval = 0.8
 }
 
-// 全局变量：记录语音输入开始时间
-private var voiceInputStartTime: Date?
-// 記錄當前語音輸入是否需要 AI 校正
-private var currentVoiceInputNeedsAI: Bool = false
-private var currentVoiceAIConfiguration: VoiceAIConfiguration?
-private var currentEvaluationSession: VoiceEvaluationSession?
-// 本次錄音會話是否啟用智能分段
-private var currentSessionUsesIncremental: Bool = false
-// 普通語音輸入下邊轉邊插入；AI 模式仍保留鬆鍵後整段優化
-private var currentSessionUsesLiveInsertion: Bool = false
-// 本次錄音會話的靜音檢測器（智能分段時使用）
-private var currentSessionSilenceDetector: SilenceDetector?
-// 智能分段轉寫串行隊列：確保按時間順序插入，避免並發導致順序錯亂
-private var incrementalTranscriptionTask: Task<Void, Never>?
-/// 智能分段單條結果：含音頻與轉寫文本，用於二次拼接轉寫（長音頻準確率更高）
-private struct IncrementalSegmentInfo {
-    let audio: VoiceRecording
-    let transcript: String
-}
+private var voiceSessions: [UUID: VoiceInputSession] = [:]
+private let captureCoordinator = VoiceInputSessionCoordinator(source: VoiceInputService.shared)
 
-// 智能分段轉寫結果緩存：邊說邊轉但不插入，鬆鍵時一次性合併輸出（利於 AI 優化整段）
-private var incrementalTranscriptionResults: [IncrementalSegmentInfo] = []
-/// 過短分段的音頻結轉緩衝：extractCurrentSegmentWithTiming 會無條件清空段落緩衝，
-/// 若此處因時長不足直接丟棄，這段音頻將永久丟失（表現為句子中間吞字）。
-/// 改為結轉到下一段開頭一起轉寫，保證任何錄進來的音頻都不會被扔掉。
-private var incrementalCarryOverRecording: VoiceRecording?
-private var currentSessionLiveInsertedText = ""
-// 智能分段本輪累計：語音時長、識別耗時（用於統計）
-private var currentSessionIncrementalAudioSeconds: TimeInterval = 0
-private var currentSessionIncrementalTranscriptionSeconds: TimeInterval = 0
-
-/// 二次拼接轉寫：動態規劃分批，每批至少3段、至少3秒，避免過短片段。鬆鍵時若某批已完成則替換該批零碎結果。
-private var incrementalBatchRefinementTasks: [Task<Void, Never>] = []
-private var incrementalBatchPartition: [Range<Int>] = []       // 動態規劃分批方案，如 [0..<4, 4..<7]
-private var incrementalBatchRefinedTexts: [String?] = []       // 每批的轉寫結果，nil 表示未完成
 private let incrementalBatchMinSegments = 3  // 至少 3 段才觸發（2 段拼接效果提升有限）
 private let incrementalBatchMinDuration: TimeInterval = 3.0     // 每批至少 3 秒，避免過短
 private let incrementalBatchMaxDuration: TimeInterval = 6.0     // 每批最多 6 秒，避免過度合併導致效率下降
@@ -75,56 +43,57 @@ private let enableBatchRefinementTranscription = false
 /// 智能分段：靜音觸發時提取當前段落、轉寫並緩存（串行執行，不插入，鬆鍵時一次性輸出）
 /// 同時啟動二次拼接轉寫：多段音頻合併後再轉寫，準確率更高；鬆鍵時若已完成則替換零碎結果
 @MainActor
-private func performIncrementalSegmentTranscription() async {
-    let evaluation = currentEvaluationSession
-    let voiceService = VoiceInputService.shared
-    let waveformManager = WaveformWindowManager.shared
-    let language = TranscriptLanguage(rawValue: UserPreferences.shared.voiceInputLanguage) ?? .zh
-
-    guard let result = try? await voiceService.extractCurrentSegmentWithTiming() else { return }
+private func performIncrementalSegmentTranscription(session: VoiceInputSession, snapshot: VoiceCaptureSnapshot) async {
+    let evaluation = session.evaluation
+    let waveformManager = VoiceInputSessionPresentation(capture: session.capture, coordinator: captureCoordinator)
+    let language = session.language
+    guard let recording = try? await VoiceInputService.recording(from: snapshot) else { return }
 
     // 先併入上一輪結轉的過短音頻，再判斷時長
-    let merged = mergeWithIncrementalCarryOver(result.recording)
+    let merged = mergeWithIncrementalCarryOver(recording, session: session)
     guard merged.durationSeconds >= VoiceInputDurationThreshold.minimumIncrementalSegment else {
         // 不丟棄：結轉到下一段一起轉寫，避免吞字
-        incrementalCarryOverRecording = merged
+        session.carryOver = merged
         print("⚠️ [fastvApp] 智能分段：段落過短(\(String(format: "%.1f", merged.durationSeconds))s)，結轉至下一段")
         return
     }
-    incrementalCarryOverRecording = nil
-
-    currentSessionIncrementalAudioSeconds += merged.durationSeconds
+    session.carryOver = nil
 
     // 檢測到停頓、開始轉寫時，立即切換為轉文字中的轉圈樣式
     waveformManager.setTranscribing()
 
     let transcribeStart = CFAbsoluteTimeGetCurrent()
-    evaluation?.append(merged)
     do {
-        var text = try await SpeechTranscriber.transcribe(recording: merged, language: language, enableCTCDeduplication: nil)
+        var text = try await SpeechTranscriber.transcribe(recording: merged, language: language)
         evaluation?.record.rawText += text
-        currentSessionIncrementalTranscriptionSeconds += CFAbsoluteTimeGetCurrent() - transcribeStart
-        if CommonMistakeManager.shared.enableAutoCorrection {
+        session.transcriptionSeconds += CFAbsoluteTimeGetCurrent() - transcribeStart
+        // 只有识别成功才计入评估音频，失败结转后重试不会重复写音频、重复累计时长。
+        evaluation?.append(merged)
+        session.audioSeconds += merged.durationSeconds
+        // AI 模式稍后对合并文本统一纠错一次；实时插入需要逐段纠错后立即上屏。
+        if session.usesLiveInsertion && CommonMistakeManager.shared.enableAutoCorrection {
             text = TextCorrectionService.shared.correctText(text)
         }
         guard !text.isEmpty else { return }
 
         let segmentInfo = IncrementalSegmentInfo(audio: merged, transcript: text)
-        incrementalTranscriptionResults.append(segmentInfo)
-        print("✅ [fastvApp] 智能分段轉寫緩存: \(text.count)... (共\(incrementalTranscriptionResults.count)段)")
+        session.segments.append(segmentInfo)
+        print("✅ [fastvApp] 智能分段轉寫緩存: \(text.count)... (共\(session.segments.count)段)")
 
-        if currentSessionUsesLiveInsertion {
+        if session.usesLiveInsertion {
             insertVoiceText(text, preferences: UserPreferences.shared)
-            currentSessionLiveInsertedText += text
-            print("⚡️ [fastvApp] 實時插入分段完成，累計文本长度: \(currentSessionLiveInsertedText.count)")
-        } else if enableBatchRefinementTranscription && incrementalTranscriptionResults.count >= incrementalBatchMinSegments {
+            session.insertedText += text
+            print("⚡️ [fastvApp] 實時插入分段完成，累計文本长度: \(session.insertedText.count)")
+        } else if enableBatchRefinementTranscription && session.segments.count >= incrementalBatchMinSegments {
             // 二次拼接轉寫：動態規劃分批，每批至少3段、至少2秒。
             // 實時插入模式不做二次替換，避免回改已插入內容時干擾用戶輸入。
-            scheduleBatchRefinementTranscription(language: language)
+            scheduleBatchRefinementTranscription(language: language, session: session)
         }
     } catch {
         evaluation?.record.status = "recognitionFailed"
-        print("❌ [fastvApp] 智能分段轉寫失敗: \(error)")
+        // 已提取的音频不能在失败时直接丢弃：结转到下一段或松键末段再识别
+        session.carryOver = mergeWithIncrementalCarryOver(merged, session: session)
+        print("❌ [fastvApp] 智能分段轉寫失敗，音频已结转到下一段: \(error)")
     }
 
     // 轉寫完成，恢復錄音狀態（用戶可繼續說話）
@@ -133,14 +102,14 @@ private func performIncrementalSegmentTranscription() async {
 
 /// 將結轉緩衝中的過短音頻拼到本段前面，返回合併後的錄音。
 /// 採樣率/聲道不一致時（正常不會發生，錄音會話中格式固定）放棄結轉，只返回本段，避免拼出雜音。
-private func mergeWithIncrementalCarryOver(_ recording: VoiceRecording) -> VoiceRecording {
-    guard let carry = incrementalCarryOverRecording, !carry.pcmData.isEmpty else {
+private func mergeWithIncrementalCarryOver(_ recording: VoiceRecording, session: VoiceInputSession) -> VoiceRecording {
+    guard let carry = session.carryOver, !carry.pcmData.isEmpty else {
         return recording
     }
     guard carry.sampleRate == recording.sampleRate,
           carry.channelCount == recording.channelCount else {
         print("⚠️ [fastvApp] 結轉音頻格式不一致，放棄結轉")
-        incrementalCarryOverRecording = nil
+        session.carryOver = nil
         return recording
     }
     print("🔗 [fastvApp] 併入結轉音頻 \(String(format: "%.2f", carry.durationSeconds))s")
@@ -202,34 +171,34 @@ private func partitionSegmentsForBatchRefinement(_ segments: [IncrementalSegment
 
 /// 調度二次拼接轉寫：按動態規劃分批，並行轉寫各批
 @MainActor
-private func scheduleBatchRefinementTranscription(language: TranscriptLanguage) {
-    incrementalBatchRefinementTasks.forEach { $0.cancel() }
-    incrementalBatchRefinementTasks = []
-    let segments = incrementalTranscriptionResults
+private func scheduleBatchRefinementTranscription(language: TranscriptLanguage, session: VoiceInputSession) {
+    session.batchTasks.forEach { $0.cancel() }
+    session.batchTasks = []
+    let segments = session.segments
     let partition = partitionSegmentsForBatchRefinement(segments)
     guard !partition.isEmpty else { return }
-    incrementalBatchPartition = partition
-    incrementalBatchRefinedTexts = [String?](repeating: nil, count: partition.count)
+    session.batchPartition = partition
+    session.batchTexts = [String?](repeating: nil, count: partition.count)
     let partDesc = partition.map { "\($0.count)段" }.joined(separator: "+")
     print("📐 [fastvApp] 動態規劃分批: \(partDesc)")
     for (index, range) in partition.enumerated() {
         let batchSegments = Array(segments[range])
         let task = Task { @MainActor in
-            let refined = await runBatchRefinementTranscription(segments: batchSegments, language: language)
+            let refined = await runBatchRefinementTranscription(segments: batchSegments, language: language, session: session)
             guard !Task.isCancelled, let r = refined else { return }
-            if index < incrementalBatchRefinedTexts.count {
-                incrementalBatchRefinedTexts[index] = r
+            if index < session.batchTexts.count {
+                session.batchTexts[index] = r
                 let duration = batchSegments.reduce(0.0) { $0 + $1.audio.durationSeconds }
                 print("✅ [fastvApp] 批次\(index+1)/\(partition.count) 二次轉寫完成(\(range.count)段, \(String(format: "%.1f", duration))s)")
             }
         }
-        incrementalBatchRefinementTasks.append(task)
+        session.batchTasks.append(task)
     }
 }
 
 /// 將多段音頻拼接後進行二次轉寫，長音頻準確率通常更高
 @MainActor
-private func runBatchRefinementTranscription(segments: [IncrementalSegmentInfo], language: TranscriptLanguage) async -> String? {
+private func runBatchRefinementTranscription(segments: [IncrementalSegmentInfo], language: TranscriptLanguage, session: VoiceInputSession) async -> String? {
     guard segments.count >= incrementalBatchMinSegments else { return nil }
     let combinedPCM = segments.map { $0.audio.pcmData }.reduce(Data(), +)
     guard !combinedPCM.isEmpty else { return nil }
@@ -239,7 +208,6 @@ private func runBatchRefinementTranscription(segments: [IncrementalSegmentInfo],
         var text = try await SpeechTranscriber.transcribe(
             recording: combined,
             language: language,
-            enableCTCDeduplication: nil,
             cancellationCheck: { Task.isCancelled }
         )
         if CommonMistakeManager.shared.enableAutoCorrection {
@@ -266,9 +234,14 @@ private func insertVoiceText(_ text: String, preferences: UserPreferences) {
         print("✅ [fastvApp] 文本经输入法通道上屏")
         return
     }
-    if preferences.useDirectTextInsertion {
+    // 网页与 Electron 对连续的合成键盘事件兼容性不一致；长文本改用一次粘贴提交。
+    let clipboardCompatibilityThreshold = 40
+    if preferences.useDirectTextInsertion && text.count < clipboardCompatibilityThreshold {
         DirectTextInsertionService.shared.insertText(text)
     } else {
+        if preferences.useDirectTextInsertion {
+            print("📋 [fastvApp] 长文本改用一次粘贴提交（\(text.count) 字符），避免宿主丢弃连续按键")
+        }
         TextInsertionService.shared.insertText(text)
     }
 }
@@ -283,7 +256,7 @@ private func hasConfiguredAIService() -> Bool {
 private func performContextualRewriteIfNeeded(
     spokenText: String,
     preferences: UserPreferences,
-    waveformManager: WaveformWindowManager,
+    waveformManager: VoiceInputSessionPresentation,
     configuration: VoiceAIConfiguration?
 ) async -> ContextualRewriteOutcome {
     guard preferences.enableAIContextualRewrite, let configuration else {
@@ -912,9 +885,7 @@ struct fastvApp: App {
 
         GlobalShortcutMonitor.shared.onShortcutReleasedWithType = { shortcutType in
             print("🎯 [fastvApp] onShortcutReleased 回調被觸發（類型: \(shortcutType)）")
-            Task { @MainActor in
-                await handleShortcutReleased(shortcutType: shortcutType)
-            }
+            handleShortcutReleased(shortcutType: shortcutType)
         }
         
         applyShortcutConfigIfNeeded(reason: "initial setup")
@@ -959,187 +930,83 @@ struct fastvApp: App {
         }
     }
 
-    /// 快捷键按下立即响应（同步路径，最小化延迟）
-    /// 执行关键操作：显示波形窗口、启动录音
-    private static func handleShortcutPressedImmediate(shortcutType: ShortcutType = .voiceInput) {
-        // 确保在主线程执行
-        guard Thread.isMainThread else {
-            DispatchQueue.main.async {
-                handleShortcutPressedImmediate(shortcutType: shortcutType)
-            }
-            return
+/// 先取得采集，再做可延后的上下文工作；窗口由有效首帧回调显示。
+private static func handleShortcutPressedImmediate(shortcutType: ShortcutType = .voiceInput) {
+    guard Thread.isMainThread else {
+        DispatchQueue.main.async { handleShortcutPressedImmediate(shortcutType: shortcutType) }
+        return
+    }
+    let preferences = UserPreferences.shared
+    let needsAI = InputExperiencePreferences.shared.aiTrigger.shouldProcess(isAIShortcut: shortcutType == .voiceInputWithAI)
+    let session = VoiceInputSession(shortcutType: shortcutType, needsAI: needsAI,
+        language: TranscriptLanguage(rawValue: preferences.voiceInputLanguage) ?? .zh,
+        policy: VoiceTranscriptionPolicy(incrementalEnabled: preferences.enableIncrementalTranscription, needsAI: needsAI))
+    voiceSessions[session.capture.id] = session
+    session.silenceDetector.silenceThreshold = preferences.silenceThreshold
+    session.silenceDetector.relativeThreshold = preferences.silenceRelativeThreshold
+    session.silenceDetector.minimumSilenceDuration = session.usesIncremental
+        ? (session.usesLiveInsertion ? min(preferences.silenceDetectionDuration, 0.5) : preferences.silenceDetectionDuration)
+        : .infinity
+    captureCoordinator.onReady = { capture in
+        guard voiceSessions[capture.id] != nil, captureCoordinator.ownsPresentation(capture) else { return }
+        WaveformWindowManager.shared.show()
+        WaveformWindowManager.shared.setRecording()
+        print("[VoiceCapture] event=ready session_id=\(capture.id)")
+    }
+    captureCoordinator.onLevel = { capture, level, blockSeconds in
+        guard let owner = voiceSessions[capture.id] else { return }
+        if captureCoordinator.ownsPresentation(capture) && capture.phase == .recording {
+            WaveformWindowManager.shared.updateAudioLevel(level)
         }
-
-        let needsAI = InputExperiencePreferences.shared.aiTrigger.shouldProcess(isAIShortcut: shortcutType == .voiceInputWithAI)
-        print("🎤 [fastvApp] handleShortcutPressedImmediate: 立即响应快捷鍵（類型: \(shortcutType), 需要AI: \(needsAI)）")
-
-        // 記錄開始時間和是否需要 AI
-        voiceInputStartTime = Date()
-        currentVoiceInputNeedsAI = needsAI
-        currentVoiceAIConfiguration = needsAI ? VoiceAIConfiguration.resolve() : nil
-        currentEvaluationSession = InputExperiencePreferences.shared.retainAudio ? VoiceEvaluationSession() : nil
-        currentEvaluationSession?.record.aiModel = currentVoiceAIConfiguration?.model
-
-        let preferences = UserPreferences.shared
-        currentSessionUsesLiveInsertion = !needsAI
-        currentSessionUsesIncremental = currentSessionUsesLiveInsertion || preferences.enableIncrementalTranscription
-        incrementalTranscriptionResults = []
-        incrementalCarryOverRecording = nil
-        currentSessionLiveInsertedText = ""
-        currentSessionIncrementalAudioSeconds = 0
-        currentSessionIncrementalTranscriptionSeconds = 0
-        incrementalBatchRefinementTasks.forEach { $0.cancel() }
-        incrementalBatchRefinementTasks = []
-        incrementalBatchPartition = []
-        incrementalBatchRefinedTexts = []
+        // 蓝牙等大缓冲设备按实际回调时长放宽断档判定，避免主线程抖动打断累计。
+        if blockSeconds > 0 {
+            owner.silenceDetector.maximumAudioGap = max(0.12, min(0.5, blockSeconds * 3))
+        }
+        owner.silenceDetector.processAudioLevel(level)
+    }
+    captureCoordinator.onFailure = { capture, error in
+        guard let owner = voiceSessions[capture.id] else { return }
+        owner.silenceDetector.onSilenceDetected = nil
+        if captureCoordinator.ownsPresentation(capture) { WaveformWindowManager.shared.hide() }
+        print("[VoiceCapture] event=failed session_id=\(capture.id) reason=\(error.localizedDescription)")
+        voiceSessions.removeValue(forKey: capture.id)
+    }
+    session.silenceDetector.onSilenceDetected = { _ in
+        guard session.usesIncremental, let snapshot = captureCoordinator.takeSegment(for: session.capture) else { return }
+        let previous = session.incrementalTask
+        session.incrementalTask = Task { @MainActor in
+            await previous?.value
+            await performIncrementalSegmentTranscription(session: session, snapshot: snapshot)
+        }
+    }
+    do {
+        try captureCoordinator.start(session.capture)
+        // 到这里，麦克风已开始；这些工作再慢也不延迟首段采集。
+        session.evaluation = InputExperiencePreferences.shared.retainAudio ? VoiceEvaluationSession() : nil
+        session.aiConfiguration = needsAI ? VoiceAIConfiguration.resolve() : nil
+        session.evaluation?.record.aiModel = session.aiConfiguration?.model
         SpeechModelPreloadManager.shared.warmUpForImmediateVoiceInput()
-        if needsAI {
-            // AI 校正走本地 Ollama 时，模型冷加载要 6~8 秒。趁着现在开始录音，并行把它拉进内存，
-            // 松手时直接进生成，不用盯着转圈等加载。非本地服务不做任何事。
-            warmUpLocalAIModelIfNeeded()
-        }
-
-        let voiceService = VoiceInputService.shared
-        let waveformManager = WaveformWindowManager.shared
-
-        // 关键操作1: 立即显示波形窗口
-        print("📊 [fastvApp] 顯示波形窗口...")
-        waveformManager.show()
-        print("✅ [fastvApp] 波形窗口已显示")
-
-        // 关键操作2: 立即开始录音（这是最关键的操作，必须同步执行）
-        do {
-            print("🎤 [fastvApp] 尝试开始录音...")
-            try voiceService.startRecording()
-            print("✅ [fastvApp] 录音已开始")
-
-            // 连接音频数据回调
-            if currentSessionUsesIncremental {
-                let silenceDetector = SilenceDetector()
-                silenceDetector.silenceThreshold = preferences.silenceThreshold
-                silenceDetector.relativeThreshold = preferences.silenceRelativeThreshold
-                silenceDetector.minimumSilenceDuration = currentSessionUsesLiveInsertion ? min(preferences.silenceDetectionDuration, 0.5) : preferences.silenceDetectionDuration
-                silenceDetector.onSilenceDetected = { _ in
-                    let previousTask = incrementalTranscriptionTask
-                    incrementalTranscriptionTask = Task { @MainActor in
-                        await previousTask?.value
-                        await performIncrementalSegmentTranscription()
-                    }
-                }
-                currentSessionSilenceDetector = silenceDetector
-                voiceService.onAudioData = { level in
-                    waveformManager.updateAudioLevel(level)
-                    silenceDetector.processAudioLevel(level)
-                }
-                print("✅ [fastvApp] 智能分段已启用，停顿阈值: \(silenceDetector.minimumSilenceDuration)秒，实时插入: \(currentSessionUsesLiveInsertion)")
-            } else {
-                currentSessionSilenceDetector = nil
-                voiceService.onAudioData = { level in
-                    waveformManager.updateAudioLevel(level)
-                }
+        if needsAI { warmUpLocalAIModelIfNeeded() }
+    } catch {
+        voiceSessions.removeValue(forKey: session.capture.id)
+        print("[VoiceCapture] event=start_failed reason=\(error.localizedDescription)")
+        if let voiceError = error as? VoiceInputError {
+            switch voiceError {
+            case .microphoneInUse: showMicrophoneInUseAlert()
+            case .microphonePermissionDenied: showMicrophonePermissionAlert()
+            default: break
             }
-            print("✅ [fastvApp] 音频数据回调已连接")
-        } catch VoiceInputError.microphoneInUse {
-            print("❌ [fastvApp] 麦克风被占用（可能是闪电说或其他应用）")
-            waveformManager.hide()
-            Task { @MainActor in
-                showMicrophoneInUseAlert()
-            }
-        } catch VoiceInputError.microphonePermissionDenied {
-            print("❌ [fastvApp] 麦克风权限被拒绝")
-            waveformManager.hide()
-            Task { @MainActor in
+        } else if let captureError = error as? VoiceCaptureError {
+            switch captureError {
+            case .permissionPending, .firstBufferTimedOut:
                 showMicrophonePermissionAlert()
+            default:
+                break
             }
-        } catch {
-            print("❌ [fastvApp] 开始录音失败: \(error)")
-            waveformManager.hide()
         }
     }
+}
 
-    @MainActor
-    private static func handleShortcutPressed(shortcutType: ShortcutType = .voiceInput) async {
-        let needsAI = InputExperiencePreferences.shared.aiTrigger.shouldProcess(isAIShortcut: shortcutType == .voiceInputWithAI)
-        print("🎤 [fastvApp] handleShortcutPressed: 開始處理快捷鍵按下事件（類型: \(shortcutType), 需要AI: \(needsAI)）")
-        
-        // 記錄開始時間和是否需要 AI
-        voiceInputStartTime = Date()
-        currentVoiceInputNeedsAI = needsAI
-        currentVoiceAIConfiguration = needsAI ? VoiceAIConfiguration.resolve() : nil
-        currentEvaluationSession = InputExperiencePreferences.shared.retainAudio ? VoiceEvaluationSession() : nil
-        currentEvaluationSession?.record.aiModel = currentVoiceAIConfiguration?.model
-        
-        let preferences = UserPreferences.shared
-        currentSessionUsesLiveInsertion = !needsAI
-        currentSessionUsesIncremental = currentSessionUsesLiveInsertion || preferences.enableIncrementalTranscription
-        incrementalTranscriptionResults = []
-        incrementalCarryOverRecording = nil
-        currentSessionLiveInsertedText = ""
-        currentSessionIncrementalAudioSeconds = 0
-        currentSessionIncrementalTranscriptionSeconds = 0
-        incrementalBatchRefinementTasks.forEach { $0.cancel() }
-        incrementalBatchRefinementTasks = []
-        incrementalBatchPartition = []
-        incrementalBatchRefinedTexts = []
-        
-        let voiceService = VoiceInputService.shared
-        let waveformManager = WaveformWindowManager.shared
-        
-        // 先显示波形窗口（即使录音失败也要显示）
-        print("📊 [fastvApp] 顯示波形窗口...")
-        waveformManager.show()
-        print("✅ [fastvApp] 波形窗口已显示")
-        
-        // 开始录音
-        do {
-            print("🎤 [fastvApp] 尝试开始录音...")
-            try voiceService.startRecording()
-            print("✅ [fastvApp] 录音已开始")
-            
-            // 连接音频数据回调
-            if currentSessionUsesIncremental {
-                let silenceDetector = SilenceDetector()
-                silenceDetector.silenceThreshold = preferences.silenceThreshold
-                silenceDetector.relativeThreshold = preferences.silenceRelativeThreshold
-                silenceDetector.minimumSilenceDuration = currentSessionUsesLiveInsertion ? min(preferences.silenceDetectionDuration, 0.5) : preferences.silenceDetectionDuration
-                silenceDetector.onSilenceDetected = { _ in
-                    let previousTask = incrementalTranscriptionTask
-                    incrementalTranscriptionTask = Task { @MainActor in
-                        await previousTask?.value  // 等待上一段完成，保證按時間順序插入
-                        await performIncrementalSegmentTranscription()
-                    }
-                }
-                currentSessionSilenceDetector = silenceDetector
-                voiceService.onAudioData = { level in
-                    waveformManager.updateAudioLevel(level)
-                    silenceDetector.processAudioLevel(level)
-                }
-                print("✅ [fastvApp] 智能分段已启用，停顿阈值: \(silenceDetector.minimumSilenceDuration)秒，实时插入: \(currentSessionUsesLiveInsertion)")
-            } else {
-                currentSessionSilenceDetector = nil
-                voiceService.onAudioData = { level in
-                    waveformManager.updateAudioLevel(level)
-                }
-            }
-            print("✅ [fastvApp] 音频数据回调已连接")
-        } catch VoiceInputError.microphoneInUse {
-            print("❌ [fastvApp] 麦克风被占用（可能是闪电说或其他应用）")
-            // 显示错误提示
-            waveformManager.hide()
-            showMicrophoneInUseAlert()
-        } catch VoiceInputError.microphonePermissionDenied {
-            print("❌ [fastvApp] 麦克风权限被拒绝")
-            // 隐藏窗口并显示权限提示
-            waveformManager.hide()
-            showMicrophonePermissionAlert()
-        } catch {
-            print("❌ [fastvApp] 开始录音失败: \(error)")
-            // 即使录音失败，也保持窗口显示，让用户知道快捷键已触发
-            // 但如果是权限问题，应该隐藏窗口并提示
-            waveformManager.hide()
-        }
-    }
-    
     /// 显示麦克风被占用的提示
     @MainActor
     private static func showMicrophoneInUseAlert() {
@@ -1179,160 +1046,146 @@ struct fastvApp: App {
         print("✅ [fastvApp] 尾缓冲结束")
     }
 
-    @MainActor
-    private static func handleShortcutReleased(shortcutType: ShortcutType = .voiceInput) async {
-        let needsAI = currentVoiceInputNeedsAI
-        let evaluation = currentEvaluationSession
-        let aiConfiguration = currentVoiceAIConfiguration
-        defer {
-            evaluation?.finish()
-            currentEvaluationSession = nil
-            currentVoiceAIConfiguration = nil
-        }
-        print("🎤 [fastvApp] handleShortcutReleased: 開始處理快捷鍵釋放事件（類型: \(shortcutType), 需要AI: \(needsAI)）")
-        
-        // 计算持续时间
-        let duration: Double
-        if let startTime = voiceInputStartTime {
-            duration = Date().timeIntervalSince(startTime)
-            print("⏱️ [fastvApp] 输入时长: \(String(format: "%.2f", duration))秒")
-        } else {
-            duration = 0
-            print("⚠️ [fastvApp] 未找到开始时间，使用默认时长 0")
-        }
-        voiceInputStartTime = nil
-        
-        let voiceService = VoiceInputService.shared
-        let waveformManager = WaveformWindowManager.shared
-        
-        // 立即切换到转文字状态（在停止录音之前），不使用延迟
-        print("📊 [fastvApp] 立即切换到转文字状态...")
-        waveformManager.setTranscribing()
-        print("✅ [fastvApp] 已切换到转文字状态")
-        
-        let preferences = UserPreferences.shared
-        
-        // 松开后尾缓冲：继续录音一小段时间，减少末尾内容丢失（用户可能还在说最后几个字）
-        let tailBuffer = max(0, min(1.0, preferences.voiceInputReleaseTailBufferSeconds))
+@MainActor
+private static func handleShortcutReleased(shortcutType: ShortcutType = .voiceInput) {
+    guard let active = captureCoordinator.active, let session = voiceSessions[active.id],
+          session.shortcutType == shortcutType else { return }
+    let configured = max(0, min(1, UserPreferences.shared.voiceInputReleaseTailBufferSeconds))
+    let tail = session.silenceDetector.remainingReleaseBuffer(configured)
+    session.silenceDetector.onSilenceDetected = nil
+    guard captureCoordinator.releaseActive(tailBuffer: tail) === active else { return }
+    Task { @MainActor in await finishVoiceInputSession(session) }
+}
 
-        // 智能分段模式：先提取剩余段落（須在 stopRecording 之前，因 extract 要求 isRecording）
-        var remainingSegmentResult: VoiceInputService.SegmentResult?
-        if currentSessionUsesIncremental {
-            // 尾缓冲和「等上一段转写算完」都是纯等待，而且互不依赖：前者在等麦克风多收 0.3 秒，
-            // 后者在等 CPU 算完上一段。旧实现串行做，两段等待时间直接相加；这里并发，
-            // 只花两者中较长的那一个。
-            async let tailBufferElapsed: Void = waitReleaseTailBuffer(seconds: tailBuffer)
-            await incrementalTranscriptionTask?.value
-            await tailBufferElapsed
-            incrementalTranscriptionTask = nil
-            remainingSegmentResult = try? await voiceService.extractCurrentSegmentWithTiming()
-            currentSessionSilenceDetector?.reset()
-            currentSessionSilenceDetector?.onSilenceDetected = nil
-            currentSessionSilenceDetector = nil
-        } else {
-            await waitReleaseTailBuffer(seconds: tailBuffer)
-        }
-
-        // 停止录音。
-        // 智能分段模式下整段录音根本用不到（最终文本来自各分段 + 末段），旧实现却照样把整段 PCM
-        // 拼起来再重采样一遍：说得越久这一步越贵，纯属让用户白等。
-        print("🎤 [fastvApp] 停止录音...")
-        var fullRecording: VoiceRecording?
-        if currentSessionUsesIncremental {
-            await voiceService.stopRecordingDiscardingAudio()
-            print("✅ [fastvApp] 录音已停止（智能分段模式，跳过整段重采样）")
-        } else {
-            guard let stopped = try? await voiceService.stopRecording() else {
-                print("❌ [fastvApp] 停止录音失败或返回空录音数据")
-                waveformManager.hide()
-                return
-            }
-            fullRecording = stopped
-            print("✅ [fastvApp] 录音已停止，PCM字节数: \(stopped.pcmData.count)")
-        }
+@MainActor
+private static func finishVoiceInputSession(_ session: VoiceInputSession) async {
+    let needsAI = session.needsAI
+    let evaluation = session.evaluation
+    let aiConfiguration = session.aiConfiguration
+    let waveformManager = VoiceInputSessionPresentation(capture: session.capture, coordinator: captureCoordinator)
+    let preferences = UserPreferences.shared
+    defer {
+        evaluation?.finish()
+        session.silenceDetector.onSilenceDetected = nil
+        captureCoordinator.complete(session.capture)
+        voiceSessions.removeValue(forKey: session.capture.id)
+    }
+    waveformManager.setTranscribing()
+    // 先结束/封存采集，再等旧分段ASR；不让旧CPU任务占住下一轮麦克风。
+    guard let snapshot = await session.capture.captureTask?.value else {
+        waveformManager.hide()
+        return
+    }
+    await session.incrementalTask?.value
+    session.incrementalTask = nil
+    var fullRecording: VoiceRecording?
+    var remainingSegmentResult: VoiceRecording?
+    do {
+        let recording = try await VoiceInputService.recording(from: snapshot)
+        if session.usesIncremental { remainingSegmentResult = recording }
+        else { fullRecording = recording }
+    } catch {
+        evaluation?.record.status = "recognitionFailed"
+        print("[VoiceCapture] event=conversion_failed session_id=\(session.capture.id) reason=\(error.localizedDescription)")
+        waveformManager.hide()
+        return
+    }
 
         // 智能分段模式：合併緩存分段 + 剩餘段落，一次性輸出（支持 AI 優化整段）
-        if currentSessionUsesIncremental {
+        if session.usesIncremental {
             // 按動態規劃分批：若某批二次轉寫已完成則替換該批零碎結果，否則用零碎結果
             var fullText = ""
-            let segments = incrementalTranscriptionResults
-            if currentSessionUsesLiveInsertion {
-                fullText = currentSessionLiveInsertedText
-            } else if !incrementalBatchPartition.isEmpty && incrementalBatchPartition.count == incrementalBatchRefinedTexts.count {
-                for (i, range) in incrementalBatchPartition.enumerated() {
+            let segments = session.segments
+            if session.usesLiveInsertion {
+                fullText = session.insertedText
+            } else if !session.batchPartition.isEmpty && session.batchPartition.count == session.batchTexts.count {
+                for (i, range) in session.batchPartition.enumerated() {
                     let lo = max(0, min(range.lowerBound, segments.count))
                     let hi = max(lo, min(range.upperBound, segments.count))
-                    if let batchText = incrementalBatchRefinedTexts[i], hi > lo {
+                    if let batchText = session.batchTexts[i], hi > lo {
                         fullText += batchText
                     } else if hi > lo {
                         fullText += segments[lo..<hi].map { $0.transcript }.joined()
                     }
                 }
-                let usedBatchCount = incrementalBatchRefinedTexts.compactMap { $0 }.count
+                let usedBatchCount = session.batchTexts.compactMap { $0 }.count
                 if usedBatchCount > 0 {
-                    print("✅ [fastvApp] 使用二次拼接轉寫替換 \(usedBatchCount)/\(incrementalBatchPartition.count) 批零碎結果")
+                    print("✅ [fastvApp] 使用二次拼接轉寫替換 \(usedBatchCount)/\(session.batchPartition.count) 批零碎結果")
                 }
             } else {
                 fullText = segments.map { $0.transcript }.joined()
             }
-            incrementalTranscriptionResults = []
-            incrementalBatchRefinementTasks.forEach { $0.cancel() }
-            incrementalBatchRefinementTasks = []
-            incrementalBatchPartition = []
-            incrementalBatchRefinedTexts = []
+            session.segments = []
+            session.batchTasks.forEach { $0.cancel() }
+            session.batchTasks = []
+            session.batchPartition = []
+            session.batchTexts = []
             
             // 轉寫剩餘段落並合併
             let minRemainingDuration = fullText.isEmpty ? VoiceInputDurationThreshold.minimumIncrementalSegment : VoiceInputDurationThreshold.minimumRemainingWhenHasCache
             // 末段同樣要併入結轉緩衝，否則錄音末尾被切出的過短片段會連同結轉音頻一起丟失
-            let remainingRecording = remainingSegmentResult.map { mergeWithIncrementalCarryOver($0.recording) }
-                ?? incrementalCarryOverRecording
-            incrementalCarryOverRecording = nil
+            let remainingRecording = remainingSegmentResult.map { mergeWithIncrementalCarryOver($0, session: session) }
+                ?? session.carryOver
+            session.carryOver = nil
             if let remaining = remainingRecording, remaining.durationSeconds >= minRemainingDuration {
                 evaluation?.append(remaining)
-                currentSessionIncrementalAudioSeconds += remaining.durationSeconds
+                session.audioSeconds += remaining.durationSeconds
                 let transcribeStart = CFAbsoluteTimeGetCurrent()
                 do {
-                    var remainingText = try await SpeechTranscriber.transcribe(recording: remaining, language: TranscriptLanguage(rawValue: preferences.voiceInputLanguage) ?? .zh, enableCTCDeduplication: nil)
+                    var remainingText = try await SpeechTranscriber.transcribe(recording: remaining, language: session.language)
                     evaluation?.record.rawText += remainingText
-                    currentSessionIncrementalTranscriptionSeconds += CFAbsoluteTimeGetCurrent() - transcribeStart
+                    session.transcriptionSeconds += CFAbsoluteTimeGetCurrent() - transcribeStart
                     if CommonMistakeManager.shared.enableAutoCorrection {
                         remainingText = TextCorrectionService.shared.correctText(remainingText)
                     }
                     if !remainingText.isEmpty {
                         fullText += remainingText
-                        if currentSessionUsesLiveInsertion {
+                        if session.usesLiveInsertion {
                             insertVoiceText(remainingText, preferences: preferences)
-                            currentSessionLiveInsertedText += remainingText
+                            session.insertedText += remainingText
                             print("⚡️ [fastvApp] 松键后插入末段，末段长度: \(remainingText.count)")
                         }
                     }
                 } catch {
                     evaluation?.record.status = "recognitionFailed"
-                    print("❌ [fastvApp] 智能分段剩餘轉寫失敗: \(error)")
+                    print("❌ [fastvApp] 智能分段剩餘轉寫失敗，重试一次: \(error)")
+                    // 已停止录音的末段重试一次，避免长口述的最后一段静默丢失
+                    let retryStart = CFAbsoluteTimeGetCurrent()
+                    if let retried = try? await SpeechTranscriber.transcribe(
+                        recording: remaining,
+                        language: session.language
+                    ), !retried.isEmpty {
+                        evaluation?.record.rawText += retried
+                        session.transcriptionSeconds += CFAbsoluteTimeGetCurrent() - retryStart
+                        var retriedText = retried
+                        if session.usesLiveInsertion && CommonMistakeManager.shared.enableAutoCorrection {
+                            retriedText = TextCorrectionService.shared.correctText(retriedText)
+                        }
+                        fullText += retriedText
+                        if session.usesLiveInsertion {
+                            insertVoiceText(retriedText, preferences: preferences)
+                            session.insertedText += retriedText
+                        }
+                        evaluation?.record.status = "recognized"
+                    }
                 }
             }
             
             evaluation?.record.correctedText = fullText
             evaluation?.record.finalText = fullText
-            evaluation?.record.recognitionSeconds = currentSessionIncrementalTranscriptionSeconds
+            evaluation?.record.recognitionSeconds = session.transcriptionSeconds
             guard !fullText.isEmpty else {
                 waveformManager.finishWithoutAICorrection()
-                currentSessionUsesIncremental = false
-                currentSessionUsesLiveInsertion = false
-                currentVoiceInputNeedsAI = false
                 return
             }
 
-            if currentSessionUsesLiveInsertion {
+            if session.usesLiveInsertion {
                 // 实时插入模式必然是纯语音输入（没走 AI），不该显示 AI 未启用图标
                 waveformManager.finishWithoutAICorrection()
-                let audioSec = currentSessionIncrementalAudioSeconds > 0 ? currentSessionIncrementalAudioSeconds : nil
-                let transSec = currentSessionIncrementalTranscriptionSeconds > 0 ? currentSessionIncrementalTranscriptionSeconds : nil
+                let audioSec = session.audioSeconds > 0 ? session.audioSeconds : nil
+                let transSec = session.transcriptionSeconds > 0 ? session.transcriptionSeconds : nil
                 VoiceInputHistoryManager.shared.add(text: fullText, audioDurationSeconds: audioSec, transcriptionDurationSeconds: transSec)
                 print("✅ [fastvApp] 实时语音输入完成，文本长度: \(fullText.count)")
-                currentSessionUsesIncremental = false
-                currentSessionUsesLiveInsertion = false
-                currentVoiceInputNeedsAI = false
                 return
             }
             
@@ -1344,7 +1197,7 @@ struct fastvApp: App {
             }
             
             let shouldDoAI = needsAI && aiConfiguration != nil
-            if shouldDoAI && shortcutType == .voiceInputWithAI {
+            if shouldDoAI && session.shortcutType == .voiceInputWithAI {
                 let rewriteOutcome = await performContextualRewriteIfNeeded(
                     spokenText: text,
                     preferences: preferences,
@@ -1354,13 +1207,10 @@ struct fastvApp: App {
                     if let rewrittenText = rewriteOutcome.rewrittenText {
                         evaluation?.record.finalText = rewrittenText
                         evaluation?.record.status = "rewritten"
-                        let audioSec = currentSessionIncrementalAudioSeconds > 0 ? currentSessionIncrementalAudioSeconds : nil
-                        let transSec = currentSessionIncrementalTranscriptionSeconds > 0 ? currentSessionIncrementalTranscriptionSeconds : nil
+                        let audioSec = session.audioSeconds > 0 ? session.audioSeconds : nil
+                        let transSec = session.transcriptionSeconds > 0 ? session.transcriptionSeconds : nil
                         VoiceInputHistoryManager.shared.add(text: rewrittenText, audioDurationSeconds: audioSec, transcriptionDurationSeconds: transSec)
                     }
-                    currentSessionUsesIncremental = false
-                    currentSessionUsesLiveInsertion = false
-                    currentVoiceInputNeedsAI = false
                     return
                 }
             }
@@ -1387,13 +1237,10 @@ struct fastvApp: App {
             
             evaluation?.record.finalText = text
             insertVoiceText(text, preferences: preferences)
-            let audioSec = currentSessionIncrementalAudioSeconds > 0 ? currentSessionIncrementalAudioSeconds : nil
-            let transSec = currentSessionIncrementalTranscriptionSeconds > 0 ? currentSessionIncrementalTranscriptionSeconds : nil
+            let audioSec = session.audioSeconds > 0 ? session.audioSeconds : nil
+            let transSec = session.transcriptionSeconds > 0 ? session.transcriptionSeconds : nil
             VoiceInputHistoryManager.shared.add(text: text, audioDurationSeconds: audioSec, transcriptionDurationSeconds: transSec)
             print("✅ [fastvApp] 智能分段一次性插入完成，文本长度: \(text.count)")
-            currentSessionUsesIncremental = false
-            currentSessionUsesLiveInsertion = false
-            currentVoiceInputNeedsAI = false
             return
         }
         
@@ -1401,7 +1248,6 @@ struct fastvApp: App {
         guard let recording = fullRecording else {
             print("❌ [fastvApp] 缺少整段录音数据")
             waveformManager.hide()
-            currentVoiceInputNeedsAI = false
             return
         }
 
@@ -1418,19 +1264,18 @@ struct fastvApp: App {
             alert.addButton(withTitle: NSLocalizedString("got.it", comment: ""))
             alert.runModal()
             waveformManager.hide()
-            currentVoiceInputNeedsAI = false
             return
         }
 
         print("🔊 [fastvApp] 开始语音转文字...")
         do {
-            let languageString = preferences.voiceInputLanguage
-            let language = TranscriptLanguage(rawValue: languageString) ?? .zh // 如果无效，默认使用中文
+            let languageString = session.language.rawValue
+            let language = session.language
             print("🌐 [fastvApp] 使用识别语言: \(languageString) (languageID: \(language.languageID))")
 
             let audioDuration = recording.durationSeconds
             let transcribeStart = CFAbsoluteTimeGetCurrent()
-            var text = try await SpeechTranscriber.transcribe(recording: recording, language: language, enableCTCDeduplication: nil)
+            var text = try await SpeechTranscriber.transcribe(recording: recording, language: language)
             evaluation?.record.rawText = text
             let transcriptionDuration = CFAbsoluteTimeGetCurrent() - transcribeStart
             evaluation?.record.recognitionSeconds = transcriptionDuration
@@ -1461,7 +1306,7 @@ struct fastvApp: App {
                 print("⚠️ [fastvApp] 用戶按下了 AI 校正快捷鍵，但 AI 服務未配置，跳過 AI 校正")
             }
 
-            if shouldDoAI && shortcutType == .voiceInputWithAI {
+            if shouldDoAI && session.shortcutType == .voiceInputWithAI {
                 let rewriteOutcome = await performContextualRewriteIfNeeded(
                     spokenText: text,
                     preferences: preferences,
@@ -1477,7 +1322,6 @@ struct fastvApp: App {
                             transcriptionDurationSeconds: transcriptionDuration > 0 ? transcriptionDuration : nil
                         )
                     }
-                    currentVoiceInputNeedsAI = false
                     return
                 }
             }
@@ -1552,7 +1396,6 @@ struct fastvApp: App {
         }
         
         // 重置狀態
-        currentVoiceInputNeedsAI = false
     }
     
     /// 檢查 AI 服務是否已配置

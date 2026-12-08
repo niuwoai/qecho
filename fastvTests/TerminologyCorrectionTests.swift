@@ -12,19 +12,40 @@ import Foundation
 
 @Suite("TerminologyCorrection")
 @MainActor
-struct TerminologyCorrectionTests {
+final class TerminologyCorrectionTests {
+    private let suiteName: String
+    private let manager: CommonMistakeManager
 
-    // CommonMistakeManager 是单例，不便重建。
-    // 我们只清掉用户自定义规则，保留内置规则不动（避免污染其它测试套件）。
+    init() {
+        let suiteName = "TerminologyCorrectionTests-" + UUID().uuidString
+        self.suiteName = suiteName
+        manager = CommonMistakeManager(defaults: UserDefaults(suiteName: suiteName)!)
+    }
+
+    deinit {
+        UserDefaults.standard.removePersistentDomain(forName: suiteName)
+    }
+
+    // 只清理当前测试独立数据域中的规则，不访问真实用户词库。
     private func resetManager(_ m: CommonMistakeManager) {
         let custom = m.mistakes.filter { !$0.isBuiltIn }
         m.remove(custom)
         m.enableAutoCorrection = true
     }
 
+    @Test("术语写入与重新加载只使用注入的独立偏好域")
+    func isolatedRulesPersistInInjectedDefaults() {
+        let m = manager
+        resetManager(m)
+        m.addOrUpdate(wrong: "qecho_test_term", correct: "QECHO_TEST_TERM", category: .terminology)
+        let reloaded = CommonMistakeManager(defaults: UserDefaults(suiteName: suiteName)!)
+        #expect(reloaded.enableAutoCorrection)
+        #expect(reloaded.mistakes.contains { $0.wrong == "qecho_test_term" && $0.correct == "QECHO_TEST_TERM" })
+    }
+
     @Test("术语条目大小写不敏感命中：'open ai' → 'OpenAI'")
     func terminologyCaseInsensitiveMatch() {
-        let m = CommonMistakeManager.shared
+        let m = manager
         resetManager(m)
         m.addOrUpdate(wrong: "open ai", correct: "OpenAI", category: .terminology)
 
@@ -34,7 +55,7 @@ struct TerminologyCorrectionTests {
 
     @Test("术语条目同样命中大写变体：'OPEN AI' → 'OpenAI'")
     func terminologyMatchesUppercase() {
-        let m = CommonMistakeManager.shared
+        let m = manager
         resetManager(m)
         m.addOrUpdate(wrong: "open ai", correct: "OpenAI", category: .terminology)
 
@@ -44,7 +65,7 @@ struct TerminologyCorrectionTests {
 
     @Test("非术语条目仍走大小写敏感（保留历史行为）")
     func nonTerminologyKeepsCaseSensitive() {
-        let m = CommonMistakeManager.shared
+        let m = manager
         resetManager(m)
         m.addOrUpdate(wrong: "foo", correct: "bar", category: .other)
 
@@ -58,7 +79,7 @@ struct TerminologyCorrectionTests {
 
     @Test("术语优先于普通错字：同 wrong 时术语先替换，普通规则被旁路")
     func terminologyTakesPrecedence() {
-        let m = CommonMistakeManager.shared
+        let m = manager
         resetManager(m)
         // 两条规则同 wrong 不同 correct + 不同 category：
         // - 普通错字 confidence 高
@@ -75,7 +96,7 @@ struct TerminologyCorrectionTests {
 
     @Test("术语包：addOrUpdate 同 wrong/correct 时 category 升级为 terminology")
     func addOrUpdateUpgradesToTerminology() {
-        let m = CommonMistakeManager.shared
+        let m = manager
         resetManager(m)
         m.addOrUpdate(wrong: "k8s", correct: "Kubernetes", category: .other)
         m.addOrUpdate(wrong: "k8s", correct: "Kubernetes", category: .terminology)
@@ -85,7 +106,7 @@ struct TerminologyCorrectionTests {
 
     @Test("内置中英混合术语：'麦克 app' → 'Mac app'")
     func builtInMixedLanguageMacAppCorrection() {
-        let m = CommonMistakeManager.shared
+        let m = manager
         resetManager(m)
 
         let out = m.applyCorrections(to: "我想做一个麦克 app，然后发布到麦克系统。")
@@ -94,7 +115,7 @@ struct TerminologyCorrectionTests {
 
     @Test("内置流行技术词：OpenAI / GitHub / TypeScript")
     func builtInPopularTechTermCorrections() {
-        let m = CommonMistakeManager.shared
+        let m = manager
         resetManager(m)
 
         let out = m.applyCorrections(to: "open ai 的 sdk 放在 git hub，用 type script 写。")

@@ -11,6 +11,7 @@
 //  依赖两个外部条件，缺任一条自动跳过（CI 与普通开发机默认跳过）：
 //  - 本机已安装语音模型（`~/Library/Application Support/<应用名>/Models/sensevoice-small/`）；
 //  - 环境变量 `QECHO_ASR_FIXTURE_DIR` 指向一个目录，内含 16kHz 单声道 wav 与同名 .txt 参考文本。
+//  - 可选同名 .expected.txt：仅忽略首尾空白，严格校验完整输出，用于金额等关键内容。
 //
 //  跑法（xcodebuild 不会把 shell 环境透传给测试进程，必须加 TEST_RUNNER_ 前缀）：
 //    TEST_RUNNER_QECHO_ASR_FIXTURE_DIR=/path/to/fixtures bash scripts/run_unit_tests.sh
@@ -32,6 +33,7 @@ struct SpeechTranscriptionIntegrationTests {
         let name: String
         let recording: VoiceRecording
         let reference: String
+        let expected: String?
     }
 
     /// 读取 16kHz 单声道 Int16 wav，转成语音输入实际使用的 `VoiceRecording`。
@@ -95,10 +97,14 @@ struct SpeechTranscriptionIntegrationTests {
                 let referenceURL = audioURL.deletingPathExtension().appendingPathExtension("txt")
                 guard let reference = try? String(contentsOf: referenceURL, encoding: .utf8),
                       let recording = try loadRecording(from: audioURL) else { return nil }
+                let expectedURL = audioURL.deletingPathExtension().appendingPathExtension("expected.txt")
+                let expected = FileManager.default.fileExists(atPath: expectedURL.path)
+                    ? try String(contentsOf: expectedURL, encoding: .utf8) : nil
                 return Fixture(
                     name: audioURL.lastPathComponent,
                     recording: recording,
-                    reference: reference.trimmingCharacters(in: .whitespacesAndNewlines)
+                    reference: reference.trimmingCharacters(in: .whitespacesAndNewlines),
+                    expected: expected
                 )
             }
     }
@@ -107,6 +113,12 @@ struct SpeechTranscriptionIntegrationTests {
     private static func normalized(_ text: String) -> String {
         let dropped = CharacterSet(charactersIn: " \t\n，。、？！：；,.?!:;\"'“”‘’()（）")
         return text.unicodeScalars.filter { !dropped.contains($0) }.map(String.init).joined().lowercased()
+    }
+
+    /// 关键内容的显式预期不能复用 CER 的去标点逻辑，避免 50.00 与 5000 被视为相同。
+    static func matchesExpectedText(_ recognized: String, expected: String) -> Bool {
+        recognized.trimmingCharacters(in: .whitespacesAndNewlines)
+            == expected.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     private static func editDistance(_ lhs: [Character], _ rhs: [Character]) -> Int {
@@ -130,7 +142,7 @@ struct SpeechTranscriptionIntegrationTests {
         try #require(!fixtures.isEmpty, "素材目录里没有成对的 wav + txt")
 
         let variant = SpeechModelLocator.resolvedVariant()
-        print("🧪 [ASR 集成测试] 使用变体: \(variant?.rawValue ?? "无")，线程数: \(ONNXRuntimeWrapper.recommendedIntraOpThreadCount())")
+        print("🧪 [ASR 集成测试] 使用变体: \(variant?.rawValue ?? "无")，线程数: \(ONNXRuntimeWrapper.recommendedIntraOpThreadCount())，标准 CTC 解码")
 
         // 先把模型加载与预热做掉，让计时只反映「用户松键后真正要等的那段」
         _ = await SpeechTranscriptionModel.shared.preload()
@@ -144,8 +156,7 @@ struct SpeechTranscriptionIntegrationTests {
             let start = CFAbsoluteTimeGetCurrent()
             let transcript = try await SpeechTranscriber.transcribe(
                 recording: fixture.recording,
-                language: .zh,
-                enableCTCDeduplication: false
+                language: .zh
             )
             let elapsed = CFAbsoluteTimeGetCurrent() - start
             elapsedTimes.append(elapsed)
@@ -163,6 +174,10 @@ struct SpeechTranscriptionIntegrationTests {
                 errors, reference.count, transcript
             ))
             #expect(!transcript.isEmpty, "\(fixture.name) 识别结果为空")
+            if let expected = fixture.expected {
+                #expect(Self.matchesExpectedText(transcript, expected: expected),
+                        "\(fixture.name) 关键内容不符合预期")
+            }
         }
 
         let sorted = elapsedTimes.sorted()

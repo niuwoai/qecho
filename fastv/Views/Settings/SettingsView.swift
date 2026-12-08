@@ -1,26 +1,9 @@
-//
-//  SettingsView.swift
-//  fastv
-//
-//  Created by rocky on 2025/11/19.
-//  Refactored to multi-tab structure on 2025/11/29.
-//  Refactored to left sidebar tabs (5 groups) on 2026-07-23.
-//
-
 import SwiftUI
-import AVFoundation
-import AppKit
 
 struct SettingsView: View {
     @State private var selectedTab: SettingsTab = .typing
+    @State private var historyTab: HistorySettingsTab = .text
 
-    private enum Layout {
-        static let sidebarWidth: CGFloat = 196
-        static let sidebarHorizontalPadding: CGFloat = 14
-        static let sidebarTopPadding: CGFloat = 12
-    }
-
-    /// 设置分组：输入法·打字（默认）/ 语音输入 / AI 与模型 / 数据与其他 / 帮助
     enum SettingsTab: String, CaseIterable, Identifiable {
         case typing
         case appearance
@@ -32,27 +15,27 @@ struct SettingsView: View {
 
         var id: String { rawValue }
 
-        var titleKey: String {
+        var title: LocalizedStringKey {
             switch self {
-            case .typing: return "experience.nav.input"
-            case .appearance: return "experience.nav.appearance"
-            case .history: return "experience.nav.history"
-            case .voice: return "settings.tab.voice"
-            case .aiModel: return "experience.nav.ai"
-            case .data: return "experience.nav.privacy"
-            case .help: return "settings.tab.help"
+            case .typing: "experience.nav.input"
+            case .appearance: "experience.nav.appearance"
+            case .voice: "settings.tab.voice"
+            case .aiModel: "experience.nav.ai"
+            case .history: "experience.nav.history"
+            case .data: "experience.nav.privacy"
+            case .help: "settings.tab.help"
             }
         }
 
         var icon: String {
             switch self {
-            case .typing: return "keyboard.fill"
-            case .appearance: return "paintpalette"
-            case .history: return "waveform.path"
-            case .voice: return "mic.fill"
-            case .aiModel: return "cpu"
-            case .data: return "folder.fill"
-            case .help: return "questionmark.circle.fill"
+            case .typing: "keyboard"
+            case .appearance: "paintpalette"
+            case .voice: "mic"
+            case .aiModel: "text.badge.star"
+            case .history: "clock"
+            case .data: "lock.shield"
+            case .help: "questionmark.circle"
             }
         }
     }
@@ -60,101 +43,151 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             HStack(spacing: 0) {
-                // 左侧竖向 tab 栏
                 sidebar
-                    .frame(width: Layout.sidebarWidth, alignment: .leading)
-                    .background(Color(NSColor.controlBackgroundColor).opacity(0.5))
-
                 Divider()
-
-                // 右侧内容区
-                tabContent
-                .frame(maxWidth: .infinity)
+                VStack(spacing: 0) {
+                    pageHeader
+                    Divider()
+                    tabContent
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                }
+                .frame(maxWidth: 940)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                .background(Color(nsColor: .windowBackgroundColor))
             }
-            .navigationTitle(NSLocalizedString("settings.title", comment: ""))
-            .frame(
-                minWidth: MainWindowLayout.minimumSize.width,
-                idealWidth: 960,
-                minHeight: MainWindowLayout.minimumSize.height,
-                idealHeight: 720
-            )
+            .navigationTitle(Text("settings.title"))
         }
+        .frame(
+            minWidth: MainWindowLayout.minimumSize.width,
+            idealWidth: 960,
+            minHeight: MainWindowLayout.minimumSize.height,
+            idealHeight: 720
+        )
     }
 
-    // MARK: - 左侧 tab 栏
-
     private var sidebar: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            ForEach(SettingsTab.allCases) { tab in
-                SidebarItem(
-                    title: NSLocalizedString(tab.titleKey, comment: ""),
-                    icon: tab.icon,
-                    isSelected: selectedTab == tab
-                ) {
-                    selectedTab = tab
+        VStack(alignment: .leading, spacing: 16) {
+            Text("settings.title")
+                .font(.headline)
+                .padding(.horizontal, 10)
+                .accessibilityAddTraits(.isHeader)
+
+            VStack(spacing: 4) {
+                ForEach(SettingsTab.allCases) { tab in
+                    SidebarItem(tab: tab, isSelected: selectedTab == tab) {
+                        if selectedTab != tab {
+                            if tab == .history { historyTab = .text }
+                            selectedTab = tab
+                        }
+                    }
                 }
             }
-            Spacer()
-            Text(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")
-                .font(.caption).foregroundStyle(.secondary).padding()
+
+            Spacer(minLength: 12)
+
+            if let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String {
+                Text(verbatim: version)
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 10)
+            }
         }
-        .padding(.horizontal, Layout.sidebarHorizontalPadding)
-        .padding(.top, Layout.sidebarTopPadding)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 12)
+        .padding(.top, 24)
+        .padding(.bottom, 16)
+        .frame(width: 194, alignment: .leading)
+        .frame(maxHeight: .infinity, alignment: .topLeading)
+        .background(.regularMaterial)
+    }
+
+    private var pageHeader: some View {
+        HStack(spacing: 16) {
+            Text(selectedTab.title)
+                .font(.system(size: 25, weight: .semibold))
+                .accessibilityAddTraits(.isHeader)
+            Spacer(minLength: 0)
+            if selectedTab == .history {
+                Picker("experience.nav.history", selection: $historyTab) {
+                    ForEach(HistorySettingsTab.allCases) { tab in
+                        Text(tab.title).tag(tab)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .fixedSize()
+            }
+        }
+        .frame(minHeight: 68)
+        .padding(.horizontal, SettingsLayout.gutter)
     }
 
     @ViewBuilder
     private var tabContent: some View {
         switch selectedTab {
         case .typing:
-            TypingTab().id("typing")
+            TypingTab()
         case .appearance:
-            Form { CandidateAppearanceView() }.formStyle(.grouped)
-        case .history:
-            HistoryEvaluationSettingsView()
+            Form { CandidateAppearanceView() }.settingsFormStyle()
         case .voice:
-            VoiceInputTab(showsSubtabs: false).id("voice")
+            VoiceInputTab()
         case .aiModel:
-            AITextProcessingView().id("aiModel")
+            AITextProcessingView()
+        case .history:
+            HistoryEvaluationSettingsView(tab: historyTab)
         case .data:
-            PrivacyStorageSettingsView().id("data")
+            PrivacyStorageSettingsView()
         case .help:
-            HelpTab().id("help")
+            HelpTab()
         }
     }
 }
 
-// MARK: - 侧栏项
+enum SettingsLayout {
+    static let gutter: CGFloat = 28
+}
+
+extension View {
+    func settingsFormStyle() -> some View {
+        formStyle(.grouped)
+            .contentMargins(.horizontal, SettingsLayout.gutter, for: .scrollContent)
+            .contentMargins(.top, 16, for: .scrollContent)
+            .contentMargins(.bottom, 24, for: .scrollContent)
+    }
+}
 
 private struct SidebarItem: View {
-    let title: String
-    let icon: String
+    let tab: SettingsView.SettingsTab
     let isSelected: Bool
     let action: () -> Void
+    @State private var isHovered = false
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 9) {
-                Image(systemName: icon)
-                    .font(.system(size: 13))
-                    .frame(width: 20)
+            HStack(spacing: 10) {
+                Image(systemName: tab.icon)
+                    .font(.system(size: 14, weight: .medium))
                     .foregroundStyle(isSelected ? Color.accentColor : .secondary)
-                Text(title)
-                    .font(.system(size: 13, weight: isSelected ? .semibold : .regular))
-                    .foregroundStyle(isSelected ? .primary : .secondary)
-                Spacer(minLength: 0)
+                    .frame(width: 20)
+                    .accessibilityHidden(true)
+                Text(tab.title)
+                    .font(.system(size: 13, weight: isSelected ? .semibold : .medium))
+                    .foregroundStyle(.primary)
+                    .lineLimit(2)
             }
             .padding(.horizontal, 10)
-            .padding(.vertical, 7)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.vertical, 8)
+            .frame(maxWidth: .infinity, minHeight: 36, alignment: .leading)
             .background {
-                RoundedRectangle(cornerRadius: 7, style: .continuous)
-                    .fill(isSelected ? Color.accentColor.opacity(0.14) : Color.clear)
+                RoundedRectangle(cornerRadius: 8)
+                    .fill(isSelected ? Color.accentColor.opacity(0.15) : Color.primary.opacity(isHovered ? 0.055 : 0))
             }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .onHover { isHovered = $0 }
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
         .focusable(false)
+        .focusEffectDisabled()
     }
 }
 

@@ -73,6 +73,15 @@ struct fastvTests {
         #expect(ONNXRuntimeWrapper.deduplicatedCTCTokens(from: argmax) == [tokenForOne, tokenForZero, tokenForZero])
     }
 
+    @Test func ctcFrameRepeatsDoNotMultiplyAmountDigits() {
+        let five = 5
+        let zero = 10
+        let argmax = [five, five, 0, zero, zero, 0, zero, 0, zero, zero]
+        #expect(ONNXRuntimeWrapper.deduplicatedCTCTokens(from: argmax) == [five, zero, zero, zero])
+        #expect(ONNXRuntimeWrapper.deduplicatedCTCTokens(from: []).isEmpty)
+        #expect(ONNXRuntimeWrapper.deduplicatedCTCTokens(from: [0, 0, 0]).isEmpty)
+    }
+
     @Test func ctcDeduplicationCollapsesFrameLevelRepeats() async throws {
         let argmax = [7, 7, 7, 0, 8, 8, 0, 9]
 

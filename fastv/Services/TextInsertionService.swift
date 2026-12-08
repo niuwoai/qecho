@@ -8,6 +8,7 @@
 import Foundation
 import AppKit
 import ApplicationServices
+import os
 
 /// 文本插入服务
 /// 
@@ -23,33 +24,48 @@ class TextInsertionService {
     
     private init() {}
     
-    // 记录最后一次插入的文本，用于调试
-    private var lastInsertedText: String?
-    private var insertionCount = 0
-    // 用于防止重入 - 使用 os_unfair_lock 替代 NSLock，性能更好
-    private var isInserting = false
-    private var lock = os_unfair_lock()
+    // 串行上屏队列：忙时排队，避免整段文字被静默丢弃
+    private struct State {
+        var queue = TextInsertionQueue()
+        var insertionCount = 0
+        var lastInsertedText: String?
+    }
+    private let lock = OSAllocatedUnfairLock(initialState: State())
+    // 以下两项只在主线程读写。
+    private var originalItems: [NSPasteboardItem] = []
+    private var pendingRestores: [Int: ([NSPasteboardItem], Int)] = [:]
+    private var outstandingCompletions: [() -> Void] = []
+
+    /// 粘贴前快照、内容不符则不粘贴；粘贴后仅在剪贴板仍未被他人修改时恢复。
+    static let restoreDelay: TimeInterval = 0.6
+    static let maximumSetAttempts = 3
+
+    static func shouldRestore(changeCount: Int, ownedChangeCount: Int) -> Bool {
+        changeCount == ownedChangeCount
+    }
     
     /// 将文本插入到当前激活的输入框
     /// - Parameter text: 要插入的文本
-    func insertText(_ text: String) {
+    /// completion 在本次（及此前排队）文本完成上屏与剪贴板恢复后调用。
+    func insertText(_ text: String, completion: (() -> Void)? = nil) {
         // 确保文本不为空
         guard !text.isEmpty else {
             print("⚠️ [TextInsertionService] 文本为空，跳过插入")
             return
         }
         
-        // 防止重入
-        os_unfair_lock_lock(&lock)
-        if isInserting {
-            os_unfair_lock_unlock(&lock)
-            print("⚠️ [TextInsertionService] 正在插入中，跳过本次请求")
+        if let completion { outstandingCompletions.append(completion) }
+        // 忙时排队而不是丢弃
+        let outcome = lock.withLock { state -> (startNow: Bool, operationId: Int) in
+            let startNow = state.queue.enqueue(text)
+            if startNow { state.insertionCount += 1 }
+            return (startNow, state.insertionCount)
+        }
+        guard outcome.startNow else {
+            print("⏳ [TextInsertionService] 上一次上屏未结束，已排队 \(text.count) 个字符")
             return
         }
-        isInserting = true
-        insertionCount += 1
-        let currentCount = insertionCount
-        os_unfair_lock_unlock(&lock)
+        let currentCount = outcome.operationId
         
         print("═══════════════════════════════════════════════════════")
         print("📝 [TextInsertionService] 开始插入操作 #\(currentCount)")
@@ -70,89 +86,92 @@ class TextInsertionService {
     }
     
     private func finishInsertion(text: String, operationId: Int) {
-        // 延迟重置状态，确保粘贴完成
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
+        // 等剪贴板恢复完成后再开始下一笔，避免把上一笔的语音文本当成“原始剪贴板”。
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.restoreDelay + 0.05) { [weak self] in
             guard let self = self else { return }
-            os_unfair_lock_lock(&self.lock)
-            self.lastInsertedText = text
-            self.isInserting = false
-            os_unfair_lock_unlock(&self.lock)
+            let outcome = self.lock.withLock { state -> (next: String?, operationId: Int) in
+                state.lastInsertedText = text
+                let next = state.queue.finish()
+                if next != nil { state.insertionCount += 1 }
+                return (next, state.insertionCount)
+            }
+            let next = outcome.next
+            let nextCount = outcome.operationId
             print("✅ [TextInsertionService] 插入操作 #\(operationId) 完成")
             print("═══════════════════════════════════════════════════════")
+            if let next {
+                print("▶️ [TextInsertionService] 继续发送排队文本 #\(nextCount)，长度 \(next.count)")
+                self.performTextInsertionSafely(next, operationId: nextCount)
+                self.finishInsertion(text: next, operationId: nextCount)
+            } else {
+                let completions = self.outstandingCompletions
+                self.outstandingCompletions = []
+                completions.forEach { $0() }
+            }
         }
     }
     
     /// 安全地执行文本插入（必须在主线程调用）
     private func performTextInsertionSafely(_ text: String, operationId: Int) {
         let pasteboard = NSPasteboard.general
-        
-        // 记录操作前的剪贴板状态
-        let oldContentLength = pasteboard.string(forType: .string)?.count ?? 0
-        let changeCountBefore = pasteboard.changeCount
-        print("📋 [#\(operationId)] 操作前剪贴板: changeCount=\(changeCountBefore), 文本长度=\(oldContentLength)")
-        
-        // ========== 第一步：清空剪贴板 ==========
-        pasteboard.clearContents()
-        Thread.sleep(forTimeInterval: 0.05) // 50ms
-        
-        let afterClear = pasteboard.string(forType: .string)
-        print("📋 [#\(operationId)] 清空后剪贴板状态: \(afterClear == nil ? "nil (正确)" : "仍有文本，长度=\(afterClear?.count ?? 0)")")
-        
-        // ========== 第二步：设置新内容 ==========
-        let success = pasteboard.setString(text, forType: .string)
-        if !success {
-            print("❌ [#\(operationId)] setString 返回 false!")
+
+        // 保存完整剪贴板项，而不只是文本长度；恢复时不能破坏图片、文件等其他类型。
+        let saved: [NSPasteboardItem] = pasteboard.pasteboardItems?.map { item -> NSPasteboardItem in
+            let copy = NSPasteboardItem()
+            for type in item.types {
+                if let data = item.data(forType: type) { copy.setData(data, forType: type) }
+            }
+            return copy
+        } ?? []
+        originalItems = saved
+
+        var ownedChangeCount = pasteboard.changeCount
+        var verified = false
+        for attempt in 1...Self.maximumSetAttempts {
+            pasteboard.clearContents()
+            guard pasteboard.setString(text, forType: .string) else {
+                Thread.sleep(forTimeInterval: 0.03)
+                continue
+            }
+            Thread.sleep(forTimeInterval: 0.03)
+            ownedChangeCount = pasteboard.changeCount
+            if pasteboard.string(forType: .string) == text {
+                verified = true
+                break
+            }
+            print("⚠️ [#\(operationId)] 剪贴板校验失败，第 \(attempt)/\(Self.maximumSetAttempts) 次")
+            Thread.sleep(forTimeInterval: 0.03)
         }
-        
-        Thread.sleep(forTimeInterval: 0.05) // 50ms
-        
-        // ========== 第三步：验证剪贴板内容 ==========
-        let changeCountAfter = pasteboard.changeCount
-        guard let currentContent = pasteboard.string(forType: .string) else {
-            print("❌ [#\(operationId)] 无法读取剪贴板内容!")
+        guard verified else {
+            print("❌ [#\(operationId)] 剪贴板无法稳定写入本次文本，已取消粘贴并恢复原内容")
+            pasteboard.clearContents()
+            if !saved.isEmpty { pasteboard.writeObjects(saved as [NSPasteboardWriting]) }
             return
         }
-        
-        print("📋 [#\(operationId)] 设置后剪贴板: changeCount=\(changeCountAfter), 文本长度=\(currentContent.count)")
-        
-        if currentContent != text {
-            print("❌ [#\(operationId)] 剪贴板内容不匹配!")
-            print("   预期长度: \(text.count)")
-            print("   实际长度: \(currentContent.count)")
-            print("   这可能是因为其他程序修改了剪贴板!")
-            
-            // 强制重试
-            for retry in 1...3 {
-                print("🔄 [#\(operationId)] 重试 \(retry)/3...")
-                pasteboard.clearContents()
-                Thread.sleep(forTimeInterval: 0.03)
-                pasteboard.setString(text, forType: .string)
-                Thread.sleep(forTimeInterval: 0.03)
-                
-                if let retryContent = pasteboard.string(forType: .string), retryContent == text {
-                    print("✅ [#\(operationId)] 重试 \(retry) 成功")
-                    break
-                }
-            }
-        } else {
-            print("✅ [#\(operationId)] 剪贴板内容验证通过")
-        }
-        
-        // ========== 第四步：最终等待 ==========
-        Thread.sleep(forTimeInterval: 0.05) // 50ms
-        
-        // 最终验证
-        if let finalContent = pasteboard.string(forType: .string) {
-            print("📋 [#\(operationId)] 发送粘贴前最终验证: 文本长度=\(finalContent.count)")
-            if finalContent != text {
-                print("⚠️ [#\(operationId)] 警告: 剪贴板在最终验证时内容不匹配!")
-            }
-        }
-        
-        // ========== 第五步：发送粘贴快捷键 ==========
-        print("⌨️ [#\(operationId)] 发送 Cmd+V...")
+
+        print("⌨️ [#\(operationId)] 发送 Cmd+V（一次粘贴提交 \(text.count) 个字符）...")
         sendPasteCommand()
-        print("⌨️ [#\(operationId)] Cmd+V 已发送")
+        lock.withLock { $0.lastInsertedText = text }
+        // 按操作号保存恢复内容，短时间连续插入也不会互相覆盖。
+        pendingRestores[operationId] = (originalItems, ownedChangeCount)
+        originalItems = []
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.restoreDelay) { [weak self] in
+            self?.restoreOriginalItems(operationId: operationId)
+        }
+    }
+
+    /// 只有剪贴板仍归本次操作时才恢复；用户在这期间复制了新内容就不覆盖。
+    private func restoreOriginalItems(operationId: Int) {
+        guard let (saved, expectedChangeCount) = pendingRestores.removeValue(forKey: operationId) else { return }
+        let pasteboard = NSPasteboard.general
+        guard Self.shouldRestore(changeCount: pasteboard.changeCount, ownedChangeCount: expectedChangeCount) else {
+            print("ℹ️ [TextInsertionService] 剪贴板已被其他操作更新，跳过恢复")
+            return
+        }
+        pasteboard.clearContents()
+        if !saved.isEmpty {
+            pasteboard.writeObjects(saved as [NSPasteboardWriting])
+        }
     }
     
     /// 发送粘贴命令 (Cmd+V)
@@ -195,7 +214,7 @@ class TextInsertionService {
     
     /// 获取最后插入的文本（用于调试）
     func getLastInsertedText() -> String? {
-        return lastInsertedText
+        lock.withLock { $0.lastInsertedText }
     }
     
     /// 检查是否有辅助功能权限

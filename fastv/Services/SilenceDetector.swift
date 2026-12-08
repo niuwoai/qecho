@@ -38,6 +38,9 @@ class SilenceDetector: ObservableObject {
     private var audioLevelHistory: [Float] = []
     private var silenceStartTime: Date?
     private var lastUpdateTime: Date
+    private var lastProcessedAt: Date?
+    private var lastReleaseLevelWasQuiet = false
+    private var observedReleaseSilence: TimeInterval = 0
 
     /// 可注入时钟：默认取系统当前时间，测试中用假时钟手动推进，
     /// 避免时序断言依赖 wall-clock 在高负载机器上产生假阳性失败。
@@ -52,6 +55,46 @@ class SilenceDetector: ObservableObject {
     // 当前静音段是否由绝对阈值判定（否则为相对下降判定，需要更长时长才切段）
     private var currentSilenceIsAbsolute: Bool = false
     
+    /// 相邻回调允许的最大间隔。蓝牙等较大缓冲可通过采集回调动态放宽。
+    var maximumAudioGap: TimeInterval = 0.12
+
+    /// 仅抵扣连续收到的绝对低电平区间，不把相对音量下降或回调断档算作静音。
+    func remainingReleaseBuffer(_ configured: TimeInterval) -> TimeInterval {
+        guard configured > 0 else { return 0 }
+        guard let lastProcessedAt else { return configured }
+        let age = now().timeIntervalSince(lastProcessedAt)
+        guard age >= 0, age <= maximumAudioGap, isSilent,
+              windowSize > 0, audioLevelHistory.count >= windowSize,
+              !audioLevelHistory.isEmpty,
+              audioLevelHistory.suffix(windowSize).allSatisfy({ isAbsoluteQuiet($0) }) else {
+            return configured
+        }
+        return max(0, configured - observedReleaseSilence)
+    }
+
+    /// 比较相邻回调；超过此间隔时，无法证明中间没有未处理的语音，重新累计。
+    private func isGapAcceptable(_ interval: TimeInterval) -> Bool {
+        interval >= 0 && interval <= maximumAudioGap
+    }
+
+    private func isAbsoluteQuiet(_ level: Float) -> Bool {
+        level.isFinite && level >= 0 && silenceThreshold.isFinite
+            && silenceThreshold > 0 && level < silenceThreshold
+    }
+
+    private func observeReleaseLevel(_ level: Float, at time: Date) {
+        let quiet = isAbsoluteQuiet(level)
+        let interval = lastProcessedAt.map { time.timeIntervalSince($0) }
+        if quiet, lastReleaseLevelWasQuiet, let interval,
+           isGapAcceptable(interval) {
+            observedReleaseSilence += interval
+        } else {
+            observedReleaseSilence = 0
+        }
+        lastReleaseLevelWasQuiet = quiet
+        lastProcessedAt = time
+    }
+
     // 回调
     var onSilenceDetected: ((TimeInterval) -> Void)?
     var onSpeechDetected: (() -> Void)?
@@ -68,6 +111,9 @@ class SilenceDetector: ObservableObject {
         isSilent = false
         currentSilenceDuration = 0
         lastUpdateTime = now()
+        lastProcessedAt = nil
+        lastReleaseLevelWasQuiet = false
+        observedReleaseSilence = 0
         speechPeakLevel = 0.0
         hasDetectedSpeech = false
         hasTriggeredForCurrentSilence = false
@@ -80,6 +126,7 @@ class SilenceDetector: ObservableObject {
     @discardableResult
     func processAudioLevel(_ level: Float) -> SilenceDetection {
         let currentTime = now()
+        observeReleaseLevel(level, at: currentTime)
         
         // 添加到历史记录
         audioLevelHistory.append(level)

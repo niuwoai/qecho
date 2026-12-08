@@ -21,7 +21,7 @@ struct PermissionStatusView: View {
                 Image(systemName: microphoneStatus == .authorized ? "checkmark.circle.fill" : "xmark.circle.fill")
                     .foregroundStyle(microphoneStatus == .authorized ? .green : .red)
                 
-                Text("麦克风权限")
+                Text(NSLocalizedString("permission.microphone", comment: ""))
                     .font(.system(size: 12))
                 
                 Spacer()
@@ -32,14 +32,14 @@ struct PermissionStatusView: View {
                 
                 if microphoneStatus != .authorized {
                     HStack(spacing: 8) {
-                        Button("申请权限") {
+                        Button(NSLocalizedString("permission.request", comment: "")) {
                             requestMicrophonePermission()
                         }
                         .buttonStyle(.borderedProminent)
                         .controlSize(.small)
                         .font(.system(size: 11))
                         
-                        Button("打开设置") {
+                        Button(NSLocalizedString("permission.openSettings", comment: "")) {
                             openSystemSettings(for: .microphone)
                         }
                         .buttonStyle(.borderless)
@@ -53,17 +53,17 @@ struct PermissionStatusView: View {
                 Image(systemName: accessibilityStatus ? "checkmark.circle.fill" : "xmark.circle.fill")
                     .foregroundStyle(accessibilityStatus ? .green : .red)
                 
-                Text("辅助功能权限")
+                Text(NSLocalizedString("permission.accessibility", comment: ""))
                     .font(.system(size: 12))
                 
                 Spacer()
                 
-                Text(accessibilityStatus ? "已授权" : "未授权")
+                Text(NSLocalizedString(accessibilityStatus ? "permission.granted" : "permission.notAuthorized", comment: ""))
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
                 
                 if !accessibilityStatus {
-                    Button("打开设置") {
+                    Button(NSLocalizedString("permission.openSettings", comment: "")) {
                         openSystemSettings(for: .accessibility)
                     }
                     .buttonStyle(.borderless)
@@ -111,15 +111,15 @@ struct PermissionStatusView: View {
     private func statusText(for status: AVAuthorizationStatus) -> String {
         switch status {
         case .authorized:
-            return "已授权"
+            return NSLocalizedString("permission.granted", comment: "")
         case .notDetermined:
-            return "未请求"
+            return NSLocalizedString("permission.notRequested", comment: "")
         case .denied:
-            return "已拒绝"
+            return NSLocalizedString("permission.denied", comment: "")
         case .restricted:
-            return "受限"
+            return NSLocalizedString("permission.restricted", comment: "")
         @unknown default:
-            return "未知"
+            return NSLocalizedString("permission.unknown", comment: "")
         }
     }
     

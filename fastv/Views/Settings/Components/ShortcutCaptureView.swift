@@ -125,7 +125,7 @@ struct ShortcutCaptureView: View {
                         .foregroundStyle(.secondary)
                 }
                 .buttonStyle(.plain)
-                .help("恢復默認快捷鍵")
+                .help(NSLocalizedString("shortcut.capture.reset.help", comment: ""))
                 .disabled(isCapturing)
             }
             
@@ -136,7 +136,7 @@ struct ShortcutCaptureView: View {
                             .font(.caption)
                             .foregroundStyle(.orange)
                         
-                        Text("請按下快捷鍵組合...")
+                        Text(NSLocalizedString("shortcut.capture.prompt", comment: ""))
                             .font(.system(size: 11))
                             .foregroundStyle(.secondary)
                     }
@@ -144,7 +144,7 @@ struct ShortcutCaptureView: View {
                     // 顯示當前按住的修飾鍵
                     if !currentHeldModifiers.isEmpty || waitingForMainKey {
                         HStack(spacing: 4) {
-                            Text("當前：")
+                            Text(NSLocalizedString("shortcut.capture.current", comment: ""))
                                 .font(.system(size: 10))
                                 .foregroundStyle(.tertiary)
                             
@@ -169,7 +169,7 @@ struct ShortcutCaptureView: View {
                         }
                     }
                     
-                    Text("支持：FN、Control+FN、Option+V 等組合")
+                    Text(NSLocalizedString("shortcut.capture.supported", comment: ""))
                         .font(.system(size: 10))
                         .foregroundStyle(.tertiary)
                 }
@@ -341,7 +341,7 @@ struct ShortcutCaptureView: View {
     
     private func keyCodeToString(_ keyCode: UInt16) -> String {
         switch keyCode {
-        case 0xFFFF: return "左Control"
+        case 0xFFFF: return NSLocalizedString("key.left.control", comment: "")
         case 0x3F: return "FN"
         case 0x09: return "V"
         case 0x00: return "A"
@@ -368,7 +368,7 @@ struct ShortcutCaptureView: View {
         case 0x31: return "Space"
         case 0x24: return "Return"
         case 0x35: return "Esc"
-        default: return "键\(keyCode)"
+        default: return "\(NSLocalizedString("key.generic", comment: ""))\(keyCode)"
         }
     }
 }

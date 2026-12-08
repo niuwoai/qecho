@@ -1,16 +1,27 @@
 import SwiftUI
 import AVFoundation
 
+enum HistorySettingsTab: String, CaseIterable, Identifiable {
+    case text
+    case audio
+
+    var id: Self { self }
+
+    var title: LocalizedStringKey {
+        switch self {
+        case .text: "experience.history.text"
+        case .audio: "experience.audio.title"
+        }
+    }
+}
+
 struct HistoryEvaluationSettingsView: View {
-    @State private var audio = true
+    let tab: HistorySettingsTab
+
     var body: some View {
-        VStack {
-            Picker("experience.nav.history", selection: $audio) {
-                Text("experience.audio.title").tag(true)
-                Text("experience.history.text").tag(false)
-            }.pickerStyle(.segmented).padding()
-            if audio { EvaluationLibraryView() }
-            else { VoiceInputTab(initialSubtab: .stats, showsSubtabs: false) }
+        switch tab {
+        case .text: VoiceInputTab(initialSubtab: .stats)
+        case .audio: EvaluationLibraryView()
         }
     }
 }
@@ -30,7 +41,9 @@ struct PrivacyStorageSettingsView: View {
                 NavigationLink("experience.privacy.other") { DataOtherSettingsTab() }
                 NavigationLink("experience.onboarding.restart") { OnboardingView() }
             }
-        }.formStyle(.grouped)
+        }.settingsFormStyle()
+        // 输入法菜单可能已改过方案；进入本页以磁盘为准，避免旧快照覆盖。
+        .task { store.reload() }
     }
 }
 
@@ -165,7 +178,19 @@ struct AITextProcessingView: View {
             AITriggerSection()
             if workflow.aiTrigger != .off {
                 Section("experience.ai.prompt") {
-                    TextEditor(text: $preferences.aiSystemPrompt).frame(minHeight: 130)
+                    HStack {
+                        Spacer()
+                        Button("ai.system.prompt.reset") {
+                            preferences.aiSystemPrompt = UserPreferences.defaultAISystemPrompt
+                        }
+                        .buttonStyle(.borderless)
+                        .controlSize(.small)
+                        .help(Text("ai.system.prompt.reset.help"))
+                    }
+                    TextEditor(text: $preferences.aiSystemPrompt)
+                        .font(.callout)
+                        .frame(minHeight: 108)
+                        .accessibilityLabel(Text("experience.ai.prompt"))
                     Toggle("experience.ai.rules", isOn: $context.enablePowerMode)
                     NavigationLink("experience.ai.editRules") { ContextProfileEditorView() }
                     Text("experience.ai.rulesHint").font(.caption).foregroundStyle(.secondary)
@@ -173,13 +198,14 @@ struct AITextProcessingView: View {
                 }
                 Section("experience.ai.test") {
                     TextField("experience.ai.testPlaceholder", text: $testText, axis: .vertical)
+                        .lineLimit(2...5)
                     Button("experience.ai.runTest") { runTest() }
                         .disabled(testing || testText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     if testing { ProgressView() }
                     if !testResult.isEmpty { Text(testResult).textSelection(.enabled) }
                 }
             }
-        }.formStyle(.grouped)
+        }.settingsFormStyle()
     }
 
     private func runTest() {
@@ -199,29 +225,104 @@ struct AITextProcessingView: View {
     }
 }
 
-struct EvaluationLibraryView: View {
+private struct EvaluationLibraryView: View {
     @ObservedObject private var archive = VoiceEvaluationArchive.shared
     @State private var selected: UUID?
+
+    private var recordsByDay: [(key: Date, value: [VoiceEvaluationRecord])] {
+        let days = Dictionary(grouping: archive.records) { Calendar.current.startOfDay(for: $0.date) }
+        return days.sorted { $0.key > $1.key }
+    }
+
     var body: some View {
-        VStack(alignment: .leading) {
-            Text("experience.evaluation.hint").font(.caption).foregroundStyle(.secondary).padding()
-            HStack(spacing: 0) {
-                List(archive.records, selection: $selected) { record in
-                    VStack(alignment: .leading) {
-                        Text(record.date, style: .date)
-                        Text(record.rawText.isEmpty ? NSLocalizedString("experience.evaluation.emptyText", comment: "") : record.rawText)
-                            .lineLimit(2).font(.caption).foregroundStyle(.secondary)
-                    }.tag(record.id)
-                }.frame(minWidth: 170, idealWidth: 220, maxWidth: 260)
-                Divider()
-                if let record = archive.records.first(where: { $0.id == selected }) {
-                    EvaluationDetailView(record: record).id(record.id)
-                } else {
-                    ContentUnavailableView("experience.evaluation.select", systemImage: "waveform")
+        VStack(alignment: .leading, spacing: 12) {
+            if archive.records.isEmpty {
+                ContentUnavailableView("experience.evaluation.noRecordings", systemImage: "waveform")
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 12))
+            } else {
+                Text("experience.evaluation.hint")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+
+                HStack(spacing: 0) {
+                    recordings
+                        .frame(width: 210)
+                    Divider()
+                    if let record = archive.records.first(where: { $0.id == selected }) {
+                        EvaluationDetailView(record: record)
+                            .id(record.id)
+                    } else {
+                        ContentUnavailableView("experience.evaluation.select", systemImage: "waveform")
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    }
+                }
+                .background(Color(nsColor: .controlBackgroundColor))
+                .clipShape(RoundedRectangle(cornerRadius: 12))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 12)
+                        .strokeBorder(Color(nsColor: .separatorColor), lineWidth: 1)
+                        .allowsHitTesting(false)
                 }
             }
-            if let error = archive.errorMessage { Text(error).foregroundStyle(.red).padding() }
-        }.task { await archive.refresh() }
+
+            if let error = archive.errorMessage {
+                Text(error).font(.caption).foregroundStyle(.red)
+            }
+        }
+        .padding(.horizontal, SettingsLayout.gutter)
+        .padding(.top, 16)
+        .padding(.bottom, 24)
+        .task {
+            await archive.refresh()
+            if selected == nil { selected = archive.records.first?.id }
+        }
+        .onChange(of: archive.records.map(\.id)) { oldIDs, newIDs in
+            if oldIDs.isEmpty || selected.map({ !newIDs.contains($0) }) == true {
+                selected = newIDs.first
+            }
+        }
+    }
+
+    private var recordings: some View {
+        List(selection: $selected) {
+            ForEach(recordsByDay, id: \.key) { day in
+                Section {
+                    ForEach(day.value) { record in
+                        VStack(alignment: .leading, spacing: 4) {
+                            if record.rawText.isEmpty {
+                                Text("experience.evaluation.emptyText")
+                                    .foregroundStyle(.secondary)
+                            } else {
+                                Text(record.rawText)
+                                    .lineLimit(2)
+                            }
+                            HStack(spacing: 6) {
+                                Text(record.date, format: .dateTime.hour().minute().second())
+                                Text("·")
+                                Text(Measurement(value: record.duration, unit: UnitDuration.seconds),
+                                     format: .measurement(width: .abbreviated, usage: .asProvided,
+                                                          numberFormatStyle: .number.precision(.fractionLength(1))))
+                            }
+                            .font(.caption.monospacedDigit())
+                            .foregroundStyle(.secondary)
+                        }
+                        .font(.callout)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.vertical, 6)
+                        .tag(record.id)
+                    }
+                } header: {
+                    Text(day.key, format: .dateTime.year().month().day())
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
+        .listStyle(.inset)
+        .scrollContentBackground(.hidden)
+        .accessibilityLabel(Text("experience.audio.title"))
     }
 }
 
@@ -232,48 +333,25 @@ private struct EvaluationDetailView: View {
     @State private var confirmDelete = false
     @State private var errorRate: Double?
     @State private var evaluating = false
+
     var body: some View {
-        Form {
-            Section {
-                Text(record.date, style: .time)
-                Text("\(record.model) · \(record.language) · \(String(format: "%.1f s", record.duration))")
-                    .font(.caption).foregroundStyle(.secondary)
-                Button("experience.evaluation.play") {
-                    do {
-                        player = try AVAudioPlayer(contentsOf: VoiceEvaluationArchive.shared.audioURL(record))
-                        player?.play()
-                    } catch { VoiceEvaluationArchive.shared.errorMessage = error.localizedDescription }
+        VStack(alignment: .leading, spacing: 0) {
+            playbackHeader
+            Divider()
+
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    transcript("experience.evaluation.raw", text: record.rawText)
+                    transcript("experience.evaluation.corrected", text: record.correctedText)
+                    transcript("experience.evaluation.final", text: record.finalText)
+                    referenceEditor
+                    Button("experience.evaluation.delete", role: .destructive) { confirmDelete = true }
+                        .foregroundStyle(.red)
                 }
-                Button("experience.evaluation.stop") { player?.stop() }
+                .padding(16)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            Section("experience.evaluation.raw") { Text(record.rawText).textSelection(.enabled) }
-            Section("experience.evaluation.corrected") { Text(record.correctedText).textSelection(.enabled) }
-            Section("experience.evaluation.final") { Text(record.finalText).textSelection(.enabled) }
-            Section("experience.evaluation.reference") {
-                TextEditor(text: $reference).frame(minHeight: 90)
-                Button("experience.evaluation.saveReference") {
-                    var updated = record
-                    updated.referenceText = reference
-                    evaluating = true
-                    let raw = record.rawText
-                    let expected = reference
-                    Task {
-                        await VoiceEvaluationArchive.shared.update(updated)
-                        errorRate = await Task.detached(priority: .utility) {
-                            VoiceEvaluationMetrics.characterErrorRate(recognized: raw, reference: expected)
-                        }.value
-                        evaluating = false
-                    }
-                }
-                .disabled(evaluating)
-                if evaluating { ProgressView() }
-                if let rate = errorRate {
-                    Text("CER: \(rate.formatted(.percent.precision(.fractionLength(1))))")
-                        .monospacedDigit()
-                }
-            }
-            Button("experience.evaluation.delete", role: .destructive) { confirmDelete = true }
-        }.formStyle(.grouped)
+        }
         .onAppear { reference = record.referenceText }
         .onChange(of: reference) { _, _ in errorRate = nil }
         .onDisappear { player?.stop() }
@@ -282,6 +360,128 @@ private struct EvaluationDetailView: View {
                 player?.stop()
                 Task { await VoiceEvaluationArchive.shared.remove(record.id) }
             }
+        }
+    }
+
+    private var playbackHeader: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 12) {
+                metadata.fixedSize(horizontal: true, vertical: false)
+                Spacer(minLength: 0)
+                playbackControls
+            }
+            VStack(alignment: .leading, spacing: 10) {
+                metadata
+                playbackControls
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var metadata: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(record.date, format: .dateTime.month().day().hour().minute().second())
+                .font(.headline)
+                .accessibilityAddTraits(.isHeader)
+            let duration = Measurement(value: record.duration, unit: UnitDuration.seconds)
+            Text("\(record.model) · \(record.language) · \(duration, format: .measurement(width: .abbreviated, usage: .asProvided, numberFormatStyle: .number.precision(.fractionLength(1))))")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .textSelection(.enabled)
+        }
+    }
+
+    private var playbackControls: some View {
+        HStack(spacing: 6) {
+            Button {
+                do {
+                    player?.stop()
+                    player = try AVAudioPlayer(contentsOf: VoiceEvaluationArchive.shared.audioURL(record))
+                    player?.play()
+                } catch {
+                    VoiceEvaluationArchive.shared.errorMessage = error.localizedDescription
+                }
+            } label: {
+                Label("experience.evaluation.play", systemImage: "play.fill")
+            }
+            Button {
+                player?.stop()
+            } label: {
+                Label("experience.evaluation.stop", systemImage: "stop.fill")
+            }
+        }
+        .buttonStyle(.bordered)
+        .fixedSize()
+    }
+
+    private func transcript(_ title: LocalizedStringKey, text: String) -> some View {
+        GroupBox {
+            Group {
+                if text.isEmpty {
+                    Text("experience.evaluation.emptyText").foregroundStyle(.secondary)
+                } else {
+                    Text(text)
+                        .lineSpacing(3)
+                        .textSelection(.enabled)
+                }
+            }
+            .font(.callout)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.top, 4)
+        } label: {
+            Text(title).font(.subheadline.weight(.semibold)).accessibilityAddTraits(.isHeader)
+        }
+    }
+
+    private var referenceEditor: some View {
+        GroupBox {
+            VStack(alignment: .leading, spacing: 8) {
+                TextEditor(text: $reference)
+                    .font(.callout)
+                    .scrollContentBackground(.hidden)
+                    .padding(6)
+                    .frame(height: 104)
+                    .background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 6))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 6)
+                            .strokeBorder(Color(nsColor: .separatorColor), lineWidth: 1)
+                            .allowsHitTesting(false)
+                    }
+                    .accessibilityLabel(Text("experience.evaluation.reference"))
+
+                HStack(spacing: 10) {
+                    Button("experience.evaluation.saveReference") { saveReference() }
+                        .disabled(evaluating)
+                    if evaluating { ProgressView().controlSize(.small) }
+                    if let rate = errorRate {
+                        Text("CER: \(rate.formatted(.percent.precision(.fractionLength(1))))")
+                            .monospacedDigit()
+                    }
+                }
+            }
+            .padding(.top, 4)
+        } label: {
+            Text("experience.evaluation.reference").font(.subheadline.weight(.semibold))
+                .accessibilityAddTraits(.isHeader)
+        }
+    }
+
+    private func saveReference() {
+        var updated = record
+        updated.referenceText = reference
+        evaluating = true
+        let raw = record.rawText
+        let expected = reference
+        Task {
+            await VoiceEvaluationArchive.shared.update(updated)
+            let rate = await Task.detached(priority: .utility) {
+                VoiceEvaluationMetrics.characterErrorRate(recognized: raw, reference: expected)
+            }.value
+            if reference == expected { errorRate = rate }
+            evaluating = false
         }
     }
 }

@@ -143,4 +143,97 @@ struct SilenceDetectorTests {
         detector.processAudioLevel(0.001)
         #expect(recorder.durations.count == 1)
     }
+
+    @Test("只用连续确认的低电平抵扣尾缓冲")
+    func sustainedSilenceOffsetsReleaseBuffer() {
+        let clock = FakeClock()
+        let detector = makeDetector(peakDecayFactor: 1.0, now: clock.now)
+        #expect(detector.remainingReleaseBuffer(0.3) == 0.3)
+        detector.processAudioLevel(0.001)
+        for _ in 0..<2 {
+            clock.advance(by: 0.05)
+            detector.processAudioLevel(0.001)
+        }
+        #expect(abs(detector.remainingReleaseBuffer(0.3) - 0.2) < 0.001)
+        for _ in 0..<6 {
+            clock.advance(by: 0.05)
+            detector.processAudioLevel(0.001)
+        }
+        #expect(detector.remainingReleaseBuffer(0.3) == 0)
+        #expect(detector.remainingReleaseBuffer(0) == 0)
+        detector.reset()
+        #expect(detector.remainingReleaseBuffer(0.3) == 0.3)
+    }
+
+    @Test("回调断档或时钟回退后重新累计，不抵扣未观察到的时间")
+    func callbackGapsAndClockRollbackKeepFullBuffer() {
+        let clock = FakeClock()
+        let detector = makeDetector(peakDecayFactor: 1.0, now: clock.now)
+        detector.processAudioLevel(0.001)
+        clock.advance(by: 0.05)
+        detector.processAudioLevel(0.001)
+        clock.advance(by: 0.4)
+        #expect(detector.remainingReleaseBuffer(0.3) == 0.3)
+        detector.processAudioLevel(0.001)
+        #expect(detector.remainingReleaseBuffer(0.3) == 0.3)
+        clock.advance(by: 0.05)
+        detector.processAudioLevel(0.001)
+        #expect(abs(detector.remainingReleaseBuffer(0.3) - 0.25) < 0.001)
+        clock.advance(by: -0.1)
+        #expect(detector.remainingReleaseBuffer(0.3) == 0.3)
+        detector.processAudioLevel(0.001)
+        #expect(detector.remainingReleaseBuffer(0.3) == 0.3)
+    }
+
+    @Test("相对音量下降不抵扣，进入绝对静音后重新累计")
+    func relativeSilenceCannotOffsetTail() {
+        let clock = FakeClock()
+        let detector = makeDetector(peakDecayFactor: 1.0, now: clock.now)
+        detector.processAudioLevel(0.6)
+        for _ in 0..<8 {
+            clock.advance(by: 0.05)
+            detector.processAudioLevel(0.1)
+        }
+        #expect(detector.isSilent)
+        #expect(detector.remainingReleaseBuffer(0.3) == 0.3)
+        clock.advance(by: 0.05)
+        detector.processAudioLevel(0.001)
+        #expect(detector.remainingReleaseBuffer(0.3) == 0.3)
+        clock.advance(by: 0.05)
+        detector.processAudioLevel(0.001)
+        #expect(abs(detector.remainingReleaseBuffer(0.3) - 0.25) < 0.001)
+        detector.processAudioLevel(0.5)
+        #expect(detector.remainingReleaseBuffer(0.3) == 0.3)
+    }
+
+    @Test("默认十帧窗口有近期语音时保留等待")
+    func defaultWindowProtectsRecentSpeech() {
+        let clock = FakeClock()
+        let detector = makeDetector(peakDecayFactor: 1.0, now: clock.now)
+        detector.windowSize = 10
+        detector.processAudioLevel(0.5)
+        for _ in 0..<8 {
+            clock.advance(by: 0.02)
+            detector.processAudioLevel(0.001)
+        }
+        #expect(detector.remainingReleaseBuffer(0.3) == 0.3)
+        for _ in 0..<12 {
+            clock.advance(by: 0.02)
+            detector.processAudioLevel(0.001)
+        }
+        #expect(detector.remainingReleaseBuffer(0.3) == 0)
+    }
+
+    @Test("无效电平与阈值边界不能抵扣尾缓冲")
+    func invalidLevelsKeepFullBuffer() {
+        let clock = FakeClock()
+        let detector = makeDetector(peakDecayFactor: 1.0, now: clock.now)
+        for level in [Float.nan, .infinity, -0.1, 0.01] {
+            detector.reset()
+            detector.processAudioLevel(level)
+            clock.advance(by: 0.05)
+            detector.processAudioLevel(level)
+            #expect(detector.remainingReleaseBuffer(0.3) == 0.3)
+        }
+    }
 }

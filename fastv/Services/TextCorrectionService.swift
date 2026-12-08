@@ -14,7 +14,11 @@ import Foundation
 class TextCorrectionService {
     static let shared = TextCorrectionService()
     
-    private init() {}
+    private let mistakeManager: CommonMistakeManager
+
+    init(mistakeManager: CommonMistakeManager = .shared) {
+        self.mistakeManager = mistakeManager
+    }
     
     // MARK: - 文本纠错
     
@@ -25,7 +29,7 @@ class TextCorrectionService {
         guard !text.isEmpty else { return text }
         
         // 使用 CommonMistakeManager 进行纠错（包含所有内置规则和用户自定义规则）
-        var correctedText = CommonMistakeManager.shared.applyCorrections(to: text)
+        var correctedText = mistakeManager.applyCorrections(to: text)
         
         // 清理多余的空格和标点
         correctedText = cleanText(correctedText)

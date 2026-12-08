@@ -14,19 +14,26 @@ class CommonMistakeManager: ObservableObject {
     static let shared = CommonMistakeManager()
     
     @Published private(set) var mistakes: [CommonMistake] = []
+    /// 词库无法解码时为 true：禁止静默覆盖原数据，界面需要提示用户只读。
+    @Published private(set) var isStorageReadOnly = false
     @Published var enableAutoCorrection: Bool {
         didSet {
-            UserDefaults.standard.set(enableAutoCorrection, forKey: "commonMistakeEnableAutoCorrection")
+            defaults.set(enableAutoCorrection, forKey: "commonMistakeEnableAutoCorrection")
         }
     }
     
+    static let maximumAIHints = 20
+    private static let maximumLocalCorrections = 100
+    private var storageIsReadable = true
+    private let defaults: UserDefaults
     private let storageKey = "commonMistakes"
     private var correctionCache: [String: String] = [:] // 缓存：错误词 -> 正确词
     private var sortedMistakesCache: [CommonMistake]? // 缓存排序后的常错词
     private var regexCache: [String: NSRegularExpression] = [:] // 缓存正则表达式
     
-    private init() {
-        enableAutoCorrection = UserDefaults.standard.bool(forKey: "commonMistakeEnableAutoCorrection")
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        enableAutoCorrection = defaults.bool(forKey: "commonMistakeEnableAutoCorrection")
         loadMistakes()
         initializeBuiltInRules()
         updateCache()
@@ -95,46 +102,53 @@ class CommonMistakeManager: ObservableObject {
     /// 应用常错词修正
     func applyCorrections(to text: String) -> String {
         guard enableAutoCorrection, !mistakes.isEmpty, !text.isEmpty else { return text }
-        
-        var result = text
-        
-        // 使用缓存的排序结果，只处理启用的规则
-        let sortedMistakes = getSortedMistakes().filter { $0.isEnabled }
-        
-        // 快速检查：如果文本中不包含任何错误词，直接返回（避免不必要的正则操作）
-        let textLowercased = text.lowercased()
-        let relevantMistakes = sortedMistakes.filter { mistake in
-            textLowercased.contains(mistake.wrong.lowercased())
-        }
-        
-        guard !relevantMistakes.isEmpty else { return text }
-        
-        // 限制处理的常错词数量，避免性能问题（最多处理前100个，因为包含内置规则）
-        let mistakesToProcess = Array(relevantMistakes.prefix(100))
-        
-        for mistake in mistakesToProcess {
-            // 只替换完整的词（避免误替换）
-            // 术语类条目使用大小写不敏感匹配（"open ai" → "OpenAI"）
-            let regex = getOrCreateRegex(for: mistake.wrong, caseInsensitive: mistake.category.isTerminology)
-            let range = NSRange(location: 0, length: result.utf16.count)
-            // 术语类还需要把正则模板中可能存在的 $1/$2 等转义掉（虽然术语极少含 $，但保险）
-            let template = NSRegularExpression.escapedTemplate(for: mistake.correct)
-            let newResult = regex.stringByReplacingMatches(
-                in: result,
-                options: [],
-                range: range,
-                withTemplate: template
-            )
+        let matched = prioritizedMatches(in: text, limit: Self.maximumLocalCorrections)
+        guard !matched.isEmpty else { return text }
 
-            // 如果替换成功，更新结果
-            if newResult != result {
-                result = newResult
+        var replacements: [(range: NSRange, text: String)] = []
+        for entry in matched {
+            for range in entry.ranges {
+                replacements.append((range, entry.mistake.correct))
             }
         }
-        
-        return result
+
+        // 始终匹配原文，优先级高的规则占用范围；不让后续规则再次改写术语结果。
+        let result = NSMutableString(string: text)
+        for replacement in replacements.sorted(by: { $0.range.location > $1.range.location }) {
+            result.replaceCharacters(in: replacement.range, with: replacement.text)
+        }
+        return result as String
     }
-    
+
+    /// 本地替换和 AI 词典共用同一命中与优先级规则；本地总开关只控制自动替换。
+    func matchingCorrections(in text: String, limit: Int) -> [CommonMistake] {
+        prioritizedMatches(in: text, limit: limit).map(\.mistake)
+    }
+
+    /// 一次扫描同时得到命中规则与范围，`applyCorrections` 与 AI 词典不再各跑一遍正则。
+    private func prioritizedMatches(in text: String, limit: Int) -> [(mistake: CommonMistake, ranges: [NSRange])] {
+        guard !text.isEmpty, limit > 0 else { return [] }
+        let range = NSRange(location: 0, length: text.utf16.count)
+        var selected: [(mistake: CommonMistake, ranges: [NSRange])] = []
+        var occupiedRanges: [NSRange] = []
+        for mistake in getSortedMistakes() {
+            guard mistake.isEnabled, !mistake.wrong.isEmpty else { continue }
+            // 术语用大小写不敏感正则，Unicode case folding 不等于 lowercased().contains，跳过预筛。
+            if !mistake.category.isTerminology {
+                guard text.contains(mistake.wrong) else { continue }
+            }
+            let regex = getOrCreateRegex(for: mistake.wrong, caseInsensitive: mistake.category.isTerminology)
+            let matches = regex.matches(in: text, range: range).map(\.range).filter { match in
+                !occupiedRanges.contains { NSIntersectionRange($0, match).length > 0 }
+            }
+            guard !matches.isEmpty else { continue }
+            selected.append((mistake, matches))
+            occupiedRanges.append(contentsOf: matches)
+            if selected.count == limit { break }
+        }
+        return selected
+    }
+
     /// 获取排序后的常错词（使用缓存）
     /// 术语类（.terminology）始终排在最前，确保 "OpenAI"/"GitHub" 这种专有名词
     /// 优先于一般的错字纠正生效；同类内部仍按 confidence 降序。
@@ -146,7 +160,10 @@ class CommonMistakeManager: ObservableObject {
             if lhs.category.isTerminology != rhs.category.isTerminology {
                 return lhs.category.isTerminology
             }
-            return lhs.confidence > rhs.confidence
+            if lhs.isBuiltIn != rhs.isBuiltIn { return !lhs.isBuiltIn }
+            if lhs.wrong.count != rhs.wrong.count { return lhs.wrong.count > rhs.wrong.count }
+            if lhs.confidence != rhs.confidence { return lhs.confidence > rhs.confidence }
+            return lhs.id.uuidString < rhs.id.uuidString
         }
         sortedMistakesCache = sorted
         return sorted
@@ -227,69 +244,82 @@ class CommonMistakeManager: ObservableObject {
     
     // MARK: - Persistence
     
-    private func saveMistakes() {
-        if let encoded = try? JSONEncoder().encode(mistakes) {
-            UserDefaults.standard.set(encoded, forKey: storageKey)
+    @discardableResult
+    private func saveMistakes() -> Bool {
+        guard storageIsReadable else {
+            print("⚠️ [CommonMistakeManager] 词库读取失败，保留原始数据，跳过保存")
+            return false
+        }
+        do {
+            defaults.set(try JSONEncoder().encode(mistakes), forKey: storageKey)
+            return true
+        } catch {
+            print("⚠️ [CommonMistakeManager] 编码纠错规则失败: \(error.localizedDescription)")
+            return false
         }
     }
     
     private func loadMistakes() {
-        guard let data = UserDefaults.standard.data(forKey: storageKey) else {
+        guard let stored = defaults.object(forKey: storageKey) else {
             mistakes = []
             return
         }
-        
-        if let decoded = try? JSONDecoder().decode([CommonMistake].self, from: data) {
-            mistakes = decoded
-        } else {
-            mistakes = []
+        guard let data = stored as? Data else {
+            storageIsReadable = false
+            isStorageReadOnly = true
+            print("⚠️ [CommonMistakeManager] 已保存词库的数据类型无效，保留原始数据并跳过迁移")
+            return
+        }
+
+        do {
+            mistakes = try JSONDecoder().decode([CommonMistake].self, from: data)
+        } catch {
+            storageIsReadable = false
+            isStorageReadOnly = true
+            print("⚠️ [CommonMistakeManager] 无法解码已保存词库，保留原始数据并跳过迁移")
         }
     }
     
     // MARK: - Built-in Rules
     
-    /// 初始化内置规则（首次运行或从 v1 迁移时）
+    /// v4 对所有旧版本执行一次保守迁移，只退役能确认属于旧出厂配置的规则。
     private func initializeBuiltInRules() {
-        let v3Key = "hasInitializedBuiltInRules_v3"
-        let v2Key = "hasInitializedBuiltInRules_v2"
-        let v1Key = "hasInitializedBuiltInRules_v1"
+        let migrationKey = "hasInitializedBuiltInRules_v4"
+        guard storageIsReadable, !defaults.bool(forKey: migrationKey) else { return }
+        let legacy = legacyBuiltInRules()
+        let safeRules = legacy.filter { $0.category == .terminology || $0.category == .punctuation }
+        let retiredKeys = Set(legacy.filter {
+            $0.category != .terminology && $0.category != .punctuation
+        }.map(Self.ruleKey))
+        mistakes.removeAll { $0.isBuiltIn && retiredKeys.contains(Self.ruleKey($0)) }
+        // 极老用户可能跳过 v2/v3：v1 里曾有、之后已移除的叠词规则也要一并退役。
+        let v1Pairs = Set(Self.legacyV1OnlyRepetitions.map { "\($0.0)\u{0}\($0.1)" })
+        mistakes.removeAll { $0.isBuiltIn && v1Pairs.contains("\($0.wrong)\u{0}\($0.correct)") }
 
-        if UserDefaults.standard.bool(forKey: v3Key) { return }
-
-        if UserDefaults.standard.bool(forKey: v2Key) {
-            let builtInRules = getBuiltInRules()
-            let existingPairs = Set(mistakes.filter(\.isBuiltIn).map { "\($0.wrong)\u{0}\($0.correct)" })
-            let newRules = builtInRules.filter { !existingPairs.contains("\($0.wrong)\u{0}\($0.correct)") }
-
-            if !newRules.isEmpty {
-                mistakes.append(contentsOf: newRules)
-                saveMistakes()
-                print("✅ [CommonMistakeManager] 已增量加入 \(newRules.count) 条 v3 内置中英混合术语规则")
-            }
-
-            UserDefaults.standard.set(true, forKey: v3Key)
-            return
-        }
-        
-        // 从 v1 迁移：移除旧的内置规则，应用精简后的规则（避免过度清理叠词、数字）
-        if UserDefaults.standard.bool(forKey: v1Key) {
-            mistakes.removeAll { $0.isBuiltIn }
-            print("🔄 [CommonMistakeManager] 从 v1 迁移：已移除过度清理的重复词规则")
-        }
-        
-        let builtInRules = getBuiltInRules()
-        mistakes.append(contentsOf: builtInRules)
-        
-        UserDefaults.standard.set(true, forKey: v2Key)
-        UserDefaults.standard.set(true, forKey: v3Key)
-        UserDefaults.standard.set(true, forKey: v1Key) // 保持兼容
-        saveMistakes()
-        
-        print("✅ [CommonMistakeManager] 已初始化 \(builtInRules.count) 条内置规则（v2 精简版）")
+        // 自定义同映射也算已存在，避免重新引入启用的出厂副本覆盖用户选择。
+        let existingPairs = Set(mistakes.map { "\($0.wrong)\u{0}\($0.correct)" })
+        mistakes.append(contentsOf: safeRules.filter {
+            !existingPairs.contains("\($0.wrong)\u{0}\($0.correct)")
+        })
+        guard saveMistakes() else { return }
+        defaults.set(true, forKey: migrationKey)
     }
-    
-    /// 获取所有内置规则
-    private func getBuiltInRules() -> [CommonMistake] {
+
+    private static func ruleKey(_ rule: CommonMistake) -> String {
+        "\(rule.category.rawValue)\u{0}\(rule.wrong)\u{0}\(rule.correct)"
+    }
+
+    /// v1 出厂规则里已移除、但仍可能留在极老用户词库中的叠词映射。
+    private static let legacyV1OnlyRepetitions: [(String, String)] = [
+        ("谢谢", "谢"), ("看看", "看"), ("说说", "说"), ("想想", "想"),
+        ("听听", "听"), ("做做", "做"), ("用用", "用"), ("去去", "去"),
+        ("来来", "来"), ("走走", "走"), ("学学", "学"), ("写写", "写"),
+        ("读读", "读"), ("买买", "买"), ("吃吃", "吃"), ("喝喝", "喝"),
+        ("睡睡", "睡"), ("玩玩", "玩"), ("等等", "等"), ("帮帮", "帮")
+    ]
+
+    /// 历史出厂目录只用于确认退役映射；新出厂仅启用术语与标点。
+    private func legacyBuiltInRules() -> [CommonMistake] {
         var rules: [CommonMistake] = []
         
         // 重复词规则（v2 精简：移除会误伤合理叠词的规则，如谢谢、看看、说说、我看看、100 等）
