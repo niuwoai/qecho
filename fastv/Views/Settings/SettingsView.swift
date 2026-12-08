@@ -186,6 +186,8 @@ private struct SidebarItem: View {
         .buttonStyle(.plain)
         .onHover { isHovered = $0 }
         .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .focusable(false)
+        .focusEffectDisabled()
     }
 }
 

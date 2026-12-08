@@ -59,18 +59,19 @@ private func performIncrementalSegmentTranscription(session: VoiceInputSession, 
     }
     session.carryOver = nil
 
-    session.audioSeconds += merged.durationSeconds
-
     // 檢測到停頓、開始轉寫時，立即切換為轉文字中的轉圈樣式
     waveformManager.setTranscribing()
 
     let transcribeStart = CFAbsoluteTimeGetCurrent()
-    evaluation?.append(merged)
     do {
         var text = try await SpeechTranscriber.transcribe(recording: merged, language: language)
         evaluation?.record.rawText += text
         session.transcriptionSeconds += CFAbsoluteTimeGetCurrent() - transcribeStart
-        if CommonMistakeManager.shared.enableAutoCorrection {
+        // 只有识别成功才计入评估音频，失败结转后重试不会重复写音频、重复累计时长。
+        evaluation?.append(merged)
+        session.audioSeconds += merged.durationSeconds
+        // AI 模式稍后对合并文本统一纠错一次；实时插入需要逐段纠错后立即上屏。
+        if session.usesLiveInsertion && CommonMistakeManager.shared.enableAutoCorrection {
             text = TextCorrectionService.shared.correctText(text)
         }
         guard !text.isEmpty else { return }
@@ -952,10 +953,14 @@ private static func handleShortcutPressedImmediate(shortcutType: ShortcutType = 
         WaveformWindowManager.shared.setRecording()
         print("[VoiceCapture] event=ready session_id=\(capture.id)")
     }
-    captureCoordinator.onLevel = { capture, level in
+    captureCoordinator.onLevel = { capture, level, blockSeconds in
         guard let owner = voiceSessions[capture.id] else { return }
         if captureCoordinator.ownsPresentation(capture) && capture.phase == .recording {
             WaveformWindowManager.shared.updateAudioLevel(level)
+        }
+        // 蓝牙等大缓冲设备按实际回调时长放宽断档判定，避免主线程抖动打断累计。
+        if blockSeconds > 0 {
+            owner.silenceDetector.maximumAudioGap = max(0.12, min(0.5, blockSeconds * 3))
         }
         owner.silenceDetector.processAudioLevel(level)
     }
@@ -1145,12 +1150,15 @@ private static func finishVoiceInputSession(_ session: VoiceInputSession) async 
                     evaluation?.record.status = "recognitionFailed"
                     print("❌ [fastvApp] 智能分段剩餘轉寫失敗，重试一次: \(error)")
                     // 已停止录音的末段重试一次，避免长口述的最后一段静默丢失
+                    let retryStart = CFAbsoluteTimeGetCurrent()
                     if let retried = try? await SpeechTranscriber.transcribe(
                         recording: remaining,
                         language: session.language
                     ), !retried.isEmpty {
+                        evaluation?.record.rawText += retried
+                        session.transcriptionSeconds += CFAbsoluteTimeGetCurrent() - retryStart
                         var retriedText = retried
-                        if CommonMistakeManager.shared.enableAutoCorrection {
+                        if session.usesLiveInsertion && CommonMistakeManager.shared.enableAutoCorrection {
                             retriedText = TextCorrectionService.shared.correctText(retriedText)
                         }
                         fullText += retriedText

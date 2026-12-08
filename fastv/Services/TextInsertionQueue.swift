@@ -16,6 +16,18 @@ nonisolated struct TextInsertionQueue {
         return true
     }
 
+    /// 失败剩余文本插回队头，保持与已发送部分的前后顺序。
+    /// - Returns: true 表示当前空闲，可立即发送；false 表示已插到队头等待。
+    mutating func prepend(_ text: String) -> Bool {
+        guard !text.isEmpty else { return false }
+        if isBusy {
+            pending = text + pending
+            return false
+        }
+        isBusy = true
+        return true
+    }
+
     /// 当前发送完成后调用；返回下一段需要发送的文本。
     mutating func finish() -> String? {
         isBusy = false

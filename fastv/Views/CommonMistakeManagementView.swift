@@ -132,6 +132,16 @@ struct CommonMistakeManagementView: View {
                 }
             }
 
+            if mistakeManager.isStorageReadOnly {
+                HStack(spacing: 6) {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .foregroundStyle(.orange)
+                    Text("词库文件无法读取，当前为只读状态；本次修改不会保存，重启后也不会覆盖原数据。请先备份或修复词库文件。")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+
             // 统计信息和开关
             HStack(spacing: 24) {
                 VStack(alignment: .leading, spacing: 4) {

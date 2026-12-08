@@ -8,6 +8,7 @@
 import Foundation
 import AppKit
 import ApplicationServices
+import os
 
 /// 文本插入服务
 /// 
@@ -23,14 +24,17 @@ class TextInsertionService {
     
     private init() {}
     
-    // 记录最后一次插入的文本，用于调试
-    private var lastInsertedText: String?
-    private var insertionCount = 0
     // 串行上屏队列：忙时排队，避免整段文字被静默丢弃
-    private var queue = TextInsertionQueue()
-    private var lock = os_unfair_lock()
+    private struct State {
+        var queue = TextInsertionQueue()
+        var insertionCount = 0
+        var lastInsertedText: String?
+    }
+    private let lock = OSAllocatedUnfairLock(initialState: State())
+    // 以下两项只在主线程读写。
     private var originalItems: [NSPasteboardItem] = []
     private var pendingRestores: [Int: ([NSPasteboardItem], Int)] = [:]
+    private var outstandingCompletions: [() -> Void] = []
 
     /// 粘贴前快照、内容不符则不粘贴；粘贴后仅在剪贴板仍未被他人修改时恢复。
     static let restoreDelay: TimeInterval = 0.6
@@ -42,23 +46,26 @@ class TextInsertionService {
     
     /// 将文本插入到当前激活的输入框
     /// - Parameter text: 要插入的文本
-    func insertText(_ text: String) {
+    /// completion 在本次（及此前排队）文本完成上屏与剪贴板恢复后调用。
+    func insertText(_ text: String, completion: (() -> Void)? = nil) {
         // 确保文本不为空
         guard !text.isEmpty else {
             print("⚠️ [TextInsertionService] 文本为空，跳过插入")
             return
         }
         
+        if let completion { outstandingCompletions.append(completion) }
         // 忙时排队而不是丢弃
-        os_unfair_lock_lock(&lock)
-        let startNow = queue.enqueue(text)
-        if startNow { insertionCount += 1 }
-        let currentCount = insertionCount
-        os_unfair_lock_unlock(&lock)
-        guard startNow else {
+        let outcome = lock.withLock { state -> (startNow: Bool, operationId: Int) in
+            let startNow = state.queue.enqueue(text)
+            if startNow { state.insertionCount += 1 }
+            return (startNow, state.insertionCount)
+        }
+        guard outcome.startNow else {
             print("⏳ [TextInsertionService] 上一次上屏未结束，已排队 \(text.count) 个字符")
             return
         }
+        let currentCount = outcome.operationId
         
         print("═══════════════════════════════════════════════════════")
         print("📝 [TextInsertionService] 开始插入操作 #\(currentCount)")
@@ -82,18 +89,24 @@ class TextInsertionService {
         // 等剪贴板恢复完成后再开始下一笔，避免把上一笔的语音文本当成“原始剪贴板”。
         DispatchQueue.main.asyncAfter(deadline: .now() + Self.restoreDelay + 0.05) { [weak self] in
             guard let self = self else { return }
-            os_unfair_lock_lock(&self.lock)
-            self.lastInsertedText = text
-            let next = self.queue.finish()
-            if next != nil { self.insertionCount += 1 }
-            let nextCount = self.insertionCount
-            os_unfair_lock_unlock(&self.lock)
+            let outcome = self.lock.withLock { state -> (next: String?, operationId: Int) in
+                state.lastInsertedText = text
+                let next = state.queue.finish()
+                if next != nil { state.insertionCount += 1 }
+                return (next, state.insertionCount)
+            }
+            let next = outcome.next
+            let nextCount = outcome.operationId
             print("✅ [TextInsertionService] 插入操作 #\(operationId) 完成")
             print("═══════════════════════════════════════════════════════")
             if let next {
                 print("▶️ [TextInsertionService] 继续发送排队文本 #\(nextCount)，长度 \(next.count)")
                 self.performTextInsertionSafely(next, operationId: nextCount)
                 self.finishInsertion(text: next, operationId: nextCount)
+            } else {
+                let completions = self.outstandingCompletions
+                self.outstandingCompletions = []
+                completions.forEach { $0() }
             }
         }
     }
@@ -138,7 +151,7 @@ class TextInsertionService {
 
         print("⌨️ [#\(operationId)] 发送 Cmd+V（一次粘贴提交 \(text.count) 个字符）...")
         sendPasteCommand()
-        lastInsertedText = text
+        lock.withLock { $0.lastInsertedText = text }
         // 按操作号保存恢复内容，短时间连续插入也不会互相覆盖。
         pendingRestores[operationId] = (originalItems, ownedChangeCount)
         originalItems = []
@@ -201,7 +214,7 @@ class TextInsertionService {
     
     /// 获取最后插入的文本（用于调试）
     func getLastInsertedText() -> String? {
-        return lastInsertedText
+        lock.withLock { $0.lastInsertedText }
     }
     
     /// 检查是否有辅助功能权限
