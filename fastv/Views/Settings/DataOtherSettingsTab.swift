@@ -65,7 +65,7 @@ struct DataOtherSettingsTab: View {
                 Text(NSLocalizedString("support.and.recommend", comment: ""))
             }
         }
-        .formStyle(.grouped)
+        .settingsFormStyle()
         .sheet(isPresented: $showMemoryMonitor) {
             MonitorChartView()
                 .frame(minWidth: 600, minHeight: 500)

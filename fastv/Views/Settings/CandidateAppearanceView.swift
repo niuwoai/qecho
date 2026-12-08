@@ -53,52 +53,50 @@ struct CandidateAppearanceView: View {
     }
 
     var body: some View {
-        Section {
-            // 实时预览
-            VStack(alignment: .leading, spacing: 8) {
-                HStack {
-                    Text(NSLocalizedString("ime.cand.preview", comment: ""))
-                        .font(.caption).foregroundStyle(.secondary)
-                    Spacer()
-                    Picker("", selection: $previewDark) {
-                        Text(NSLocalizedString("ime.cand.preview.light", comment: "")).tag(false)
-                        Text(NSLocalizedString("ime.cand.preview.dark", comment: "")).tag(true)
-                    }
-                    .pickerStyle(.segmented)
-                    .frame(width: 160)
-                    .labelsHidden()
+        Section("ime.cand.preview") {
+            VStack(alignment: .leading, spacing: 10) {
+                Picker("ime.cand.preview", selection: $previewDark) {
+                    Text("ime.cand.preview.light").tag(false)
+                    Text("ime.cand.preview.dark").tag(true)
                 }
-                CandidatePreview(appearance: appearance, isDark: previewDark)
-                    .frame(maxWidth: .infinity, minHeight: 60)
-                    .padding(10)
-                    .background(previewDark ? Color(white: 0.10) : Color(white: 0.92))
-                    .clipShape(RoundedRectangle(cornerRadius: 8))
-            }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .fixedSize()
 
-            // 预设皮肤（一键套用，套用后仍可继续微调下面各项）
-            VStack(alignment: .leading, spacing: 6) {
-                Text(NSLocalizedString("ime.cand.preset", comment: ""))
-                    .font(.caption).foregroundStyle(.secondary)
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 110), spacing: 8)], spacing: 8) {
-                    ForEach(CandidatePreset.allCases) { preset in
-                        let selected = preset.matches(appearance)
-                        Button {
-                            store.setAppearance(preset.appearance)
-                        } label: {
-                            Text(NSLocalizedString(preset.displayNameKey, comment: ""))
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 6)
-                                .background(selected ? Color.accentColor.opacity(0.18) : Color.secondary.opacity(0.08))
-                                .overlay(RoundedRectangle(cornerRadius: 6)
-                                    .stroke(selected ? Color.accentColor : Color.secondary.opacity(0.25),
-                                            lineWidth: selected ? 1.5 : 1))
-                                .clipShape(RoundedRectangle(cornerRadius: 6))
-                        }
-                        .buttonStyle(.plain)
+                ViewThatFits(in: .horizontal) {
+                    CandidatePreview(appearance: appearance, isDark: previewDark)
+                    ScrollView(.horizontal) {
+                        CandidatePreview(appearance: appearance, isDark: previewDark)
                     }
                 }
+                .frame(maxWidth: .infinity, minHeight: 76)
+                .padding(10)
+                .background(previewDark ? Color(white: 0.10) : Color(white: 0.92), in: RoundedRectangle(cornerRadius: 8))
             }
+        }
 
+        Section("ime.cand.preset") {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) {
+                ForEach(CandidatePreset.allCases) { preset in
+                    let selected = preset.matches(appearance)
+                    Button {
+                        store.setAppearance(preset.appearance)
+                    } label: {
+                        Text(NSLocalizedString(preset.displayNameKey, comment: ""))
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 6)
+                            .background(selected ? Color.accentColor.opacity(0.18) : Color.secondary.opacity(0.08))
+                            .overlay(RoundedRectangle(cornerRadius: 6)
+                                .stroke(selected ? Color.accentColor : Color.secondary.opacity(0.25),
+                                        lineWidth: selected ? 1.5 : 1))
+                            .clipShape(RoundedRectangle(cornerRadius: 6))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+
+        Section("settings.appearance.layout") {
             // 每页候选个数（5~9）
             Picker(NSLocalizedString("ime.cand.pageSize", comment: ""),
                    selection: Binding(get: { store.settings.pageSize },
@@ -124,63 +122,61 @@ struct CandidateAppearanceView: View {
             }
 
             if !compact {
-            DisclosureGroup(NSLocalizedString("experience.appearance.advanced", comment: "")) {
-            // 字体
-            Picker(NSLocalizedString("ime.cand.font", comment: ""),
-                   selection: Binding(get: { appearance.fontName ?? "" },
-                                      set: { v in update { $0.fontName = v.isEmpty ? nil : v } })) {
-                Text(NSLocalizedString("ime.cand.font.system", comment: "")).tag("")
-                ForEach(Self.fontChoices, id: \.self) { name in
-                    Text(name).tag(name)
+                DisclosureGroup(NSLocalizedString("experience.appearance.advanced", comment: "")) {
+                    // 字体
+                    Picker(NSLocalizedString("ime.cand.font", comment: ""),
+                           selection: Binding(get: { appearance.fontName ?? "" },
+                                              set: { v in update { $0.fontName = v.isEmpty ? nil : v } })) {
+                        Text(NSLocalizedString("ime.cand.font.system", comment: "")).tag("")
+                        ForEach(Self.fontChoices, id: \.self) { name in
+                            Text(name).tag(name)
+                        }
+                    }
+
+                    // 字号
+                    sliderRow(titleKey: "ime.cand.labelFontSize", value: appearance.labelFontSize, range: 8...24, step: 1) { v in
+                        update { $0.labelFontSize = v }
+                    }
+
+                    // 圆角 / 间距 / 内边距
+                    sliderRow(titleKey: "ime.cand.corner", value: appearance.cornerRadius, range: 0...24, step: 1) { v in
+                        update { $0.cornerRadius = v }
+                    }
+                    sliderRow(titleKey: "ime.cand.spacing", value: appearance.itemSpacing, range: 0...40, step: 1) { v in
+                        update { $0.itemSpacing = v }
+                    }
+                    sliderRow(titleKey: "ime.cand.padding", value: appearance.padding, range: 2...40, step: 1) { v in
+                        update { $0.padding = v }
+                    }
+
+                    // 显隐
+                    Toggle(NSLocalizedString("ime.cand.showLabel", comment: ""),
+                           isOn: Binding(get: { appearance.showLabel }, set: { v in update { $0.showLabel = v } }))
+                    Toggle(NSLocalizedString("ime.cand.showComment", comment: ""),
+                           isOn: Binding(get: { appearance.showComment }, set: { v in update { $0.showComment = v } }))
+                    Toggle(NSLocalizedString("ime.cand.followDark", comment: ""),
+                           isOn: Binding(get: { appearance.followSystemDarkMode }, set: { v in update { $0.followSystemDarkMode = v } }))
+
+                    // 配色（跟随 previewDark 编辑对应那套）
+                    Group {
+                        Text(previewDark
+                             ? NSLocalizedString("ime.cand.colors.dark", comment: "")
+                             : NSLocalizedString("ime.cand.colors.light", comment: ""))
+                            .font(.caption).foregroundStyle(.secondary)
+                        colorRow("ime.cand.color.bg", editingPalette.background)
+                        colorRow("ime.cand.color.text", editingPalette.text)
+                        colorRow("ime.cand.color.hlBg", editingPalette.highlightBackground)
+                        colorRow("ime.cand.color.hlText", editingPalette.highlightText)
+                        colorRow("ime.cand.color.comment", editingPalette.comment)
+                        colorRow("ime.cand.color.label", editingPalette.label)
+                        colorRow("ime.cand.color.border", editingPalette.border)
+                    }
+
+                    Button(NSLocalizedString("ime.cand.reset", comment: "")) {
+                        store.resetAppearance()
+                    }
                 }
             }
-
-            // 字号
-            sliderRow(titleKey: "ime.cand.labelFontSize", value: appearance.labelFontSize, range: 8...24, step: 1) { v in
-                update { $0.labelFontSize = v }
-            }
-
-            // 圆角 / 间距 / 内边距
-            sliderRow(titleKey: "ime.cand.corner", value: appearance.cornerRadius, range: 0...24, step: 1) { v in
-                update { $0.cornerRadius = v }
-            }
-            sliderRow(titleKey: "ime.cand.spacing", value: appearance.itemSpacing, range: 0...40, step: 1) { v in
-                update { $0.itemSpacing = v }
-            }
-            sliderRow(titleKey: "ime.cand.padding", value: appearance.padding, range: 2...40, step: 1) { v in
-                update { $0.padding = v }
-            }
-
-            // 显隐
-            Toggle(NSLocalizedString("ime.cand.showLabel", comment: ""),
-                   isOn: Binding(get: { appearance.showLabel }, set: { v in update { $0.showLabel = v } }))
-            Toggle(NSLocalizedString("ime.cand.showComment", comment: ""),
-                   isOn: Binding(get: { appearance.showComment }, set: { v in update { $0.showComment = v } }))
-            Toggle(NSLocalizedString("ime.cand.followDark", comment: ""),
-                   isOn: Binding(get: { appearance.followSystemDarkMode }, set: { v in update { $0.followSystemDarkMode = v } }))
-
-            // 配色（跟随 previewDark 编辑对应那套）
-            Group {
-                Text(previewDark
-                     ? NSLocalizedString("ime.cand.colors.dark", comment: "")
-                     : NSLocalizedString("ime.cand.colors.light", comment: ""))
-                    .font(.caption).foregroundStyle(.secondary)
-                colorRow("ime.cand.color.bg", editingPalette.background)
-                colorRow("ime.cand.color.text", editingPalette.text)
-                colorRow("ime.cand.color.hlBg", editingPalette.highlightBackground)
-                colorRow("ime.cand.color.hlText", editingPalette.highlightText)
-                colorRow("ime.cand.color.comment", editingPalette.comment)
-                colorRow("ime.cand.color.label", editingPalette.label)
-                colorRow("ime.cand.color.border", editingPalette.border)
-            }
-
-            Button(NSLocalizedString("ime.cand.reset", comment: "")) {
-                store.resetAppearance()
-            }
-            }
-            }
-        } header: {
-            Text(NSLocalizedString("ime.cand.section", comment: ""))
         }
         .onAppear { store.reload() }
     }

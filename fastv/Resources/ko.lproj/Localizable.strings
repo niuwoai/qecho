@@ -381,11 +381,11 @@
 "help.voice.trigger.title" = "세 가지 트리거 방식";
 "help.voice.trigger.body" = "누르고 있기: 누른 채 말하고 놓으면 정지, 짧은 문장에 적합. 토글: 한 번 누르면 시작, 다시 누르면 정지, 긴 받아쓰기에 적합. 하이브리드: 짧게 누르면 토글, 길게(≥0.25초) 누르면 누르고 있기로 전환. 「음성 입력」 페이지에서 전환합니다.";
 "help.voice.ai.title" = "AI 최적화와 컨텍스트 수정";
-"help.voice.ai.body" = "AI 단축키로 말하면 자동으로 구어체가 정리됩니다. 「앞 문장 수정 / 이 문장 다듬기 / 다시 쓰기」 같은 명령을 말하면 현재 입력란 커서 앞의 최근 문장을 읽어 다시 씁니다. 먼저 「AI 및 모델」에서 AI 서비스를 설정하세요.";
+"help.voice.ai.body" = "AI 단축키로 말하면 자동으로 구어체가 정리됩니다. 「앞 문장 수정 / 이 문장 다듬기 / 다시 쓰기」 같은 명령을 말하면 현재 입력란 커서 앞의 최근 문장을 읽어 다시 씁니다. 먼저 「AI 텍스트 처리」에서 AI 서비스를 설정하세요.";
 "help.voice.terms.title" = "용어집과 자주 틀리는 단어";
-"help.voice.terms.body" = "「입력기·타이핑」 또는 자주 틀리는 단어 관리에서 고유명사·제품명·전문용어를 등록하면 인식 시 우선 적용되며 대소문자를 구분하지 않습니다. 예를 들어 'open ai'라고 말하면 'OpenAI'로 출력됩니다.";
+"help.voice.terms.body" = "「입력 및 사전」 또는 자주 틀리는 단어 관리에서 고유명사·제품명·전문용어를 등록하면 인식 시 우선 적용되며 대소문자를 구분하지 않습니다. 예를 들어 'open ai'라고 말하면 'OpenAI'로 출력됩니다.";
 "help.voice.power.title" = "Power Mode(컨텍스트 인식)";
-"help.voice.power.body" = "전면 앱이나 브라우저 URL에 따라 AI 후처리 스타일을 자동으로 전환합니다. 메일은 격식체, Slack은 간결하게, IM은 구어체, IDE는 코드 주석 형식으로 출력합니다. 「AI 및 모델」에서 시나리오 규칙을 사용자 지정할 수 있습니다.";
+"help.voice.power.body" = "전면 앱이나 브라우저 URL에 따라 AI 후처리 스타일을 자동으로 전환합니다. 메일은 격식체, Slack은 간결하게, IM은 구어체, IDE는 코드 주석 형식으로 출력합니다. 「AI 텍스트 처리」에서 시나리오 규칙을 사용자 지정할 수 있습니다.";
 
 "help.section.install" = "입력기 설치 및 문제 해결";
 "help.install.steps.title" = "설치 및 활성화 방법";
@@ -589,7 +589,7 @@
 "experience.ai.binding" = "Service and model bindings";
 "experience.ai.context" = "Allow short context from the active text field";
 "experience.ai.privacy" = "AI sends text and allowed context to the chosen service. Saving audio does not authorize uploading it.";
-"experience.ai.title" = "AI text processing";
+"experience.ai.title" = "실행 조건 및 서비스";
 "experience.ai.prompt" = "Style and application rules";
 "experience.ai.rules" = "Use application rules";
 "experience.ai.editRules" = "Edit application rules";
@@ -607,10 +607,10 @@
 "experience.audio.usage" = "Recordings and storage";
 "experience.audio.clear" = "Clear recordings and evaluation data";
 "experience.audio.clearConfirm" = "Delete all recordings, transcripts and annotations? This cannot be undone.";
-"experience.audio.title" = "Audio recordings";
+"experience.audio.title" = "녹음 기록";
 "experience.evaluation.hint" = "Listen and save a human reference. Recognition, correction and final output are kept separately.";
 "experience.evaluation.emptyText" = "No text recognized";
-"experience.evaluation.select" = "Select a recording; enable retention in Privacy & Storage";
+"experience.evaluation.select" = "녹음 선택";
 "experience.evaluation.play" = "Play recording";
 "experience.evaluation.stop" = "Stop playback";
 "experience.evaluation.raw" = "Raw recognition";
@@ -638,12 +638,12 @@
 "experience.onboarding.restart" = "Open setup again";
 "experience.appearance.advanced" = "Advanced appearance";
 "experience.voice.model" = "Speech model and download";
-"experience.nav.input" = "Typing & dictionary";
-"experience.nav.appearance" = "Candidate appearance";
-"experience.nav.history" = "History & evaluation";
-"experience.nav.ai" = "AI text processing";
-"experience.nav.privacy" = "Privacy & storage";
-"experience.history.text" = "Text history";
+"experience.nav.input" = "입력 및 사전";
+"experience.nav.appearance" = "후보 창 모양";
+"experience.nav.history" = "기록 및 평가";
+"experience.nav.ai" = "AI 텍스트 처리";
+"experience.nav.privacy" = "개인정보 및 저장 공간";
+"experience.history.text" = "텍스트 변환 기록";
 "experience.privacy.learning" = "Candidate learning";
 "experience.privacy.recordCandidates" = "Record candidate usage statistics";
 "experience.privacy.learningHint" = "Controls statistics only. Adaptive ordering is set in Typing & Dictionary. Disabling statistics does not delete learned words.";
@@ -656,3 +656,14 @@
 "experience.voice.correctionRules" = "Manage correction rules";
 "experience.voice.advanced" = "Advanced recognition";
 "experience.voice.ctc" = "CTC deduplication (experimental)";
+
+"experience.evaluation.noRecordings" = "녹음 기록 없음";
+"settings.voice.shortcuts" = "단축키 및 실행 방식";
+"settings.voice.shortcut.dictation" = "음성 입력";
+"settings.voice.shortcut.ai" = "AI를 사용하는 음성 입력";
+"settings.voice.shortcut.aiHint" = "먼저 ‘AI 텍스트 처리’에서 서비스를 설정하세요.";
+"settings.voice.recognition" = "음성 인식";
+"settings.voice.waveform" = "녹음 오버레이";
+"settings.voice.output" = "텍스트 출력";
+"settings.voice.diagnostics" = "권한 및 진단";
+"settings.appearance.layout" = "레이아웃 및 글꼴";

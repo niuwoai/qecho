@@ -353,11 +353,11 @@
 "help.voice.trigger.title" = "三种触发方式";
 "help.voice.trigger.body" = "按住录音：按住说、松开停，适合短句；按一下切换：按一下开始、再按一下停，适合长段口述；混合：短按切换、长按（≥0.25 秒）退化为按住录音。在「语音输入」页切换。";
 "help.voice.ai.title" = "AI 优化与上下文回改";
-"help.voice.ai.body" = "用 AI 快捷键说话时会自动做口语化整理；说「修改上一句 / 润色这句 / 重写」等指令时，会读取当前输入框光标前最近一句进行回改。需先在「AI 与模型」配置好 AI 服务。";
+"help.voice.ai.body" = "用 AI 快捷键说话时会自动做口语化整理；说「修改上一句 / 润色这句 / 重写」等指令时，会读取当前输入框光标前最近一句进行回改。需先在「AI 文本处理」配置好 AI 服务。";
 "help.voice.terms.title" = "术语包与常错词";
-"help.voice.terms.body" = "在「输入法·打字」或常错词管理里加入专有名词、产品名、技术术语，识别时优先生效且大小写不敏感，例如说「open ai」会输出「OpenAI」。";
+"help.voice.terms.body" = "在「输入法与词库」或常错词管理里加入专有名词、产品名、技术术语，识别时优先生效且大小写不敏感，例如说「open ai」会输出「OpenAI」。";
 "help.voice.power.title" = "Power Mode（场景感知）";
-"help.voice.power.body" = "按当前前台 App 或浏览器网址自动切换 AI 后处理风格：邮件用正式语气、Slack 简短、IM 口语、IDE 输出代码注释风格。可在「AI 与模型」里自定义场景规则。";
+"help.voice.power.body" = "按当前前台 App 或浏览器网址自动切换 AI 后处理风格：邮件用正式语气、Slack 简短、IM 口语、IDE 输出代码注释风格。可在「AI 文本处理」里自定义场景规则。";
 
 "help.section.install" = "输入法安装与排障";
 "help.install.steps.title" = "如何安装并启用";
@@ -740,7 +740,7 @@
 "experience.ai.binding" = "服务与模型配置";
 "experience.ai.context" = "允许使用当前输入框的短上下文";
 "experience.ai.privacy" = "AI 向选定服务发送文本及允许的上下文。保存音频不代表允许上传音频。";
-"experience.ai.title" = "AI 文本处理";
+"experience.ai.title" = "触发与服务";
 "experience.ai.prompt" = "处理风格与应用规则";
 "experience.ai.rules" = "按应用调整处理方式";
 "experience.ai.editRules" = "编辑应用规则";
@@ -758,10 +758,10 @@
 "experience.audio.usage" = "素材条数与占用";
 "experience.audio.clear" = "清空音频及评估数据";
 "experience.audio.clearConfirm" = "清空全部音频、转写与标注？无法撤销。";
-"experience.audio.title" = "音频素材";
+"experience.audio.title" = "录音记录";
 "experience.evaluation.hint" = "试听并保存人工参考稿；原始识别、纠错与最终输出分别保留。";
 "experience.evaluation.emptyText" = "未识别出文本";
-"experience.evaluation.select" = "选择素材；可在隐私与存储中开启留存";
+"experience.evaluation.select" = "请选择一条录音";
 "experience.evaluation.play" = "试听录音";
 "experience.evaluation.stop" = "停止播放";
 "experience.evaluation.raw" = "原始识别";
@@ -789,12 +789,12 @@
 "experience.onboarding.restart" = "重新打开首次引导";
 "experience.appearance.advanced" = "高级外观";
 "experience.voice.model" = "语音识别模型与下载";
-"experience.nav.input" = "输入与词库";
+"experience.nav.input" = "输入法与词库";
 "experience.nav.appearance" = "候选窗外观";
 "experience.nav.history" = "历史与评估";
 "experience.nav.ai" = "AI 文本处理";
 "experience.nav.privacy" = "隐私与存储";
-"experience.history.text" = "文本历史";
+"experience.history.text" = "转写历史";
 "experience.privacy.learning" = "候选学习";
 "experience.privacy.recordCandidates" = "记录候选采用统计";
 "experience.privacy.learningHint" = "仅控制采用统计。动态排序在输入与词库中设置，关闭统计不会删除词库。";
@@ -807,3 +807,14 @@
 "experience.voice.correctionRules" = "管理纠错规则";
 "experience.voice.advanced" = "识别高级选项";
 "experience.voice.ctc" = "CTC 去重（实验性）";
+
+"experience.evaluation.noRecordings" = "暂无录音记录";
+"settings.voice.shortcuts" = "快捷键与触发方式";
+"settings.voice.shortcut.dictation" = "语音转文字";
+"settings.voice.shortcut.ai" = "语音转文字并用 AI 处理";
+"settings.voice.shortcut.aiHint" = "使用前请在「AI 文本处理」中配置服务。";
+"settings.voice.recognition" = "语音识别";
+"settings.voice.waveform" = "录音浮窗";
+"settings.voice.output" = "文本输出";
+"settings.voice.diagnostics" = "权限与诊断";
+"settings.appearance.layout" = "排列与字体";

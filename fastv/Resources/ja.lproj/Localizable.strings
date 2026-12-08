@@ -353,11 +353,11 @@
 "help.voice.trigger.title" = "3 つのトリガー方式";
 "help.voice.trigger.body" = "押している間：押して話し、離すと停止。短文に最適。トグル：1 回押すと開始、もう 1 回で停止。長文の口述に最適。ハイブリッド：短く押すとトグル、0.25 秒以上長押しすると押している間モードに。「音声入力」ページで切り替えます。";
 "help.voice.ai.title" = "AI 最適化とコンテキスト回改";
-"help.voice.ai.body" = "AI ショートカットで話すと自動的に口語表現が整えられます。「前の文を修正 / この文を推敲 / 書き直し」などの指示を話すと、現在の入力欄のカーソル前の直近の文を読み取って書き換えます。先に「AI とモデル」で AI サービスを設定してください。";
+"help.voice.ai.body" = "AI ショートカットで話すと自動的に口語表現が整えられます。「前の文を修正 / この文を推敲 / 書き直し」などの指示を話すと、現在の入力欄のカーソル前の直近の文を読み取って書き換えます。先に「AI テキスト処理」で AI サービスを設定してください。";
 "help.voice.terms.title" = "用語集とよくある誤字";
-"help.voice.terms.body" = "「入力方式・タイピング」またはよくある誤字の管理で固有名詞・製品名・専門用語を登録すると、認識時に優先的に適用され、大文字小文字を区別しません。たとえば「open ai」と話すと「OpenAI」と出力されます。";
+"help.voice.terms.body" = "「入力と辞書」またはよくある誤字の管理で固有名詞・製品名・専門用語を登録すると、認識時に優先的に適用され、大文字小文字を区別しません。たとえば「open ai」と話すと「OpenAI」と出力されます。";
 "help.voice.power.title" = "Power Mode（コンテキストモード）";
-"help.voice.power.body" = "前面のアプリやブラウザの URL に応じて AI の後処理スタイルを自動的に切り替えます。メールは丁寧な語調、Slack は簡潔に、IM は口語、IDE はコメント形式で出力します。「AI とモデル」でシーンのルールをカスタマイズできます。";
+"help.voice.power.body" = "前面のアプリやブラウザの URL に応じて AI の後処理スタイルを自動的に切り替えます。メールは丁寧な語調、Slack は簡潔に、IM は口語、IDE はコメント形式で出力します。「AI テキスト処理」でシーンのルールをカスタマイズできます。";
 
 "help.section.install" = "入力メソッドのインストールとトラブルシューティング";
 "help.install.steps.title" = "インストールと有効化の方法";
@@ -593,7 +593,7 @@
 "experience.ai.binding" = "Service and model bindings";
 "experience.ai.context" = "Allow short context from the active text field";
 "experience.ai.privacy" = "AI sends text and allowed context to the chosen service. Saving audio does not authorize uploading it.";
-"experience.ai.title" = "AI text processing";
+"experience.ai.title" = "起動条件とサービス";
 "experience.ai.prompt" = "Style and application rules";
 "experience.ai.rules" = "Use application rules";
 "experience.ai.editRules" = "Edit application rules";
@@ -611,10 +611,10 @@
 "experience.audio.usage" = "Recordings and storage";
 "experience.audio.clear" = "Clear recordings and evaluation data";
 "experience.audio.clearConfirm" = "Delete all recordings, transcripts and annotations? This cannot be undone.";
-"experience.audio.title" = "Audio recordings";
+"experience.audio.title" = "録音履歴";
 "experience.evaluation.hint" = "Listen and save a human reference. Recognition, correction and final output are kept separately.";
 "experience.evaluation.emptyText" = "No text recognized";
-"experience.evaluation.select" = "Select a recording; enable retention in Privacy & Storage";
+"experience.evaluation.select" = "録音を選択";
 "experience.evaluation.play" = "Play recording";
 "experience.evaluation.stop" = "Stop playback";
 "experience.evaluation.raw" = "Raw recognition";
@@ -642,12 +642,12 @@
 "experience.onboarding.restart" = "Open setup again";
 "experience.appearance.advanced" = "Advanced appearance";
 "experience.voice.model" = "Speech model and download";
-"experience.nav.input" = "Typing & dictionary";
-"experience.nav.appearance" = "Candidate appearance";
-"experience.nav.history" = "History & evaluation";
-"experience.nav.ai" = "AI text processing";
-"experience.nav.privacy" = "Privacy & storage";
-"experience.history.text" = "Text history";
+"experience.nav.input" = "入力と辞書";
+"experience.nav.appearance" = "候補ウインドウ";
+"experience.nav.history" = "履歴と評価";
+"experience.nav.ai" = "AI テキスト処理";
+"experience.nav.privacy" = "プライバシーと保存";
+"experience.history.text" = "文字起こし履歴";
 "experience.privacy.learning" = "Candidate learning";
 "experience.privacy.recordCandidates" = "Record candidate usage statistics";
 "experience.privacy.learningHint" = "Controls statistics only. Adaptive ordering is set in Typing & Dictionary. Disabling statistics does not delete learned words.";
@@ -660,3 +660,14 @@
 "experience.voice.correctionRules" = "Manage correction rules";
 "experience.voice.advanced" = "Advanced recognition";
 "experience.voice.ctc" = "CTC deduplication (experimental)";
+
+"experience.evaluation.noRecordings" = "録音履歴がありません";
+"settings.voice.shortcuts" = "ショートカットと起動方法";
+"settings.voice.shortcut.dictation" = "音声入力";
+"settings.voice.shortcut.ai" = "AI で処理する音声入力";
+"settings.voice.shortcut.aiHint" = "先に「AI テキスト処理」でサービスを設定してください。";
+"settings.voice.recognition" = "音声認識";
+"settings.voice.waveform" = "録音オーバーレイ";
+"settings.voice.output" = "テキスト出力";
+"settings.voice.diagnostics" = "権限と診断";
+"settings.appearance.layout" = "レイアウトとフォント";

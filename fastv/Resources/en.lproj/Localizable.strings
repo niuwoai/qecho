@@ -353,11 +353,11 @@
 "help.voice.trigger.title" = "Three Trigger Modes";
 "help.voice.trigger.body" = "Push-to-Talk: hold to speak, release to stop — best for short bursts. Toggle: tap once to start, tap again to stop — best for long dictation. Hybrid: a short tap toggles, a long hold (≥0.25s) falls back to push-to-talk. Switch on the Voice Input page.";
 "help.voice.ai.title" = "AI Polishing & Contextual Rewrite";
-"help.voice.ai.body" = "When you speak using the AI shortcut, the text is cleaned up automatically; when you say commands like \"revise the last sentence / polish this / rewrite\", it reads the most recent sentence before the cursor in the current field and rewrites it. Configure your AI service under \"AI & Models\" first.";
+"help.voice.ai.body" = "When you speak using the AI shortcut, the text is cleaned up automatically; when you say commands like \"revise the last sentence / polish this / rewrite\", it reads the most recent sentence before the cursor in the current field and rewrites it. Configure your AI service under \"AI Text Processing\" first.";
 "help.voice.terms.title" = "Terminology & Common Typos";
-"help.voice.terms.body" = "Add proper nouns, product names, and technical terms under \"IME & Typing\" or in the common-typos manager. They take priority during recognition and are case-insensitive — for example, saying \"open ai\" outputs \"OpenAI\".";
+"help.voice.terms.body" = "Add proper nouns, product names, and technical terms under \"Typing & Dictionary\" or in the common-typos manager. They take priority during recognition and are case-insensitive — for example, saying \"open ai\" outputs \"OpenAI\".";
 "help.voice.power.title" = "Power Mode (Context-Aware)";
-"help.voice.power.body" = "Automatically switches the AI post-processing style based on the frontmost app or browser URL: formal tone for mail, concise for Slack, casual for IM, code-comment style for IDEs. Customize the profile rules under \"AI & Models\".";
+"help.voice.power.body" = "Automatically switches the AI post-processing style based on the frontmost app or browser URL: formal tone for mail, concise for Slack, casual for IM, code-comment style for IDEs. Customize the profile rules under \"AI Text Processing\".";
 
 "help.section.install" = "IME Install & Troubleshooting";
 "help.install.steps.title" = "How to Install & Enable";
@@ -740,7 +740,7 @@
 "experience.ai.binding" = "Service and model bindings";
 "experience.ai.context" = "Allow short context from the active text field";
 "experience.ai.privacy" = "AI sends text and allowed context to the chosen service. Saving audio does not authorize uploading it.";
-"experience.ai.title" = "AI text processing";
+"experience.ai.title" = "Activation & Services";
 "experience.ai.prompt" = "Style and application rules";
 "experience.ai.rules" = "Use application rules";
 "experience.ai.editRules" = "Edit application rules";
@@ -758,10 +758,10 @@
 "experience.audio.usage" = "Recordings and storage";
 "experience.audio.clear" = "Clear recordings and evaluation data";
 "experience.audio.clearConfirm" = "Delete all recordings, transcripts and annotations? This cannot be undone.";
-"experience.audio.title" = "Audio recordings";
+"experience.audio.title" = "Recordings";
 "experience.evaluation.hint" = "Listen and save a human reference. Recognition, correction and final output are kept separately.";
 "experience.evaluation.emptyText" = "No text recognized";
-"experience.evaluation.select" = "Select a recording; enable retention in Privacy & Storage";
+"experience.evaluation.select" = "Select a recording";
 "experience.evaluation.play" = "Play recording";
 "experience.evaluation.stop" = "Stop playback";
 "experience.evaluation.raw" = "Raw recognition";
@@ -789,12 +789,12 @@
 "experience.onboarding.restart" = "Open setup again";
 "experience.appearance.advanced" = "Advanced appearance";
 "experience.voice.model" = "Speech model and download";
-"experience.nav.input" = "Typing & dictionary";
-"experience.nav.appearance" = "Candidate appearance";
-"experience.nav.history" = "History & evaluation";
-"experience.nav.ai" = "AI text processing";
-"experience.nav.privacy" = "Privacy & storage";
-"experience.history.text" = "Text history";
+"experience.nav.input" = "Typing & Dictionary";
+"experience.nav.appearance" = "Candidate Appearance";
+"experience.nav.history" = "History & Evaluation";
+"experience.nav.ai" = "AI Text Processing";
+"experience.nav.privacy" = "Privacy & Storage";
+"experience.history.text" = "Transcript History";
 "experience.privacy.learning" = "Candidate learning";
 "experience.privacy.recordCandidates" = "Record candidate usage statistics";
 "experience.privacy.learningHint" = "Controls statistics only. Adaptive ordering is set in Typing & Dictionary. Disabling statistics does not delete learned words.";
@@ -807,3 +807,14 @@
 "experience.voice.correctionRules" = "Manage correction rules";
 "experience.voice.advanced" = "Advanced recognition";
 "experience.voice.ctc" = "CTC deduplication (experimental)";
+
+"experience.evaluation.noRecordings" = "No recordings yet";
+"settings.voice.shortcuts" = "Shortcuts & activation";
+"settings.voice.shortcut.dictation" = "Dictation";
+"settings.voice.shortcut.ai" = "Dictation with AI";
+"settings.voice.shortcut.aiHint" = "Set up an AI service in AI Text Processing first.";
+"settings.voice.recognition" = "Speech recognition";
+"settings.voice.waveform" = "Recording overlay";
+"settings.voice.output" = "Text output";
+"settings.voice.diagnostics" = "Permissions & diagnostics";
+"settings.appearance.layout" = "Layout & type";

@@ -25,8 +25,7 @@ private extension EnvironmentValues {
 /// 设置 - 语音输入：快捷键、触发方式、识别语言、智能分段、悬浮工具条、文本插入、权限测试，
 /// 以及测试输入框、语音输入统计、语音输入历史（原主窗口内容并入此 tab）。
 struct VoiceInputTab: View {
-    var initialSubtab: VoiceSubtab = .general
-    var showsSubtabs = true
+    let showsSubtabs: Bool
     @ObservedObject var preferences = UserPreferences.shared
     @ObservedObject private var mistakes = CommonMistakeManager.shared
     @ObservedObject private var historyManager = VoiceInputHistoryManager.shared
@@ -35,7 +34,12 @@ struct VoiceInputTab: View {
     @FocusState private var isTestInputFocused: Bool
     @State private var showClearHistoryConfirm = false
     @State private var copiedRecordId: UUID?
-    @State private var subtab: VoiceSubtab = .general
+    @State private var subtab: VoiceSubtab
+
+    init(initialSubtab: VoiceSubtab = .general, showsSubtabs: Bool = true) {
+        self.showsSubtabs = showsSubtabs
+        _subtab = State(initialValue: initialSubtab)
+    }
 
     /// 语音输入的二级子 tab
     enum VoiceSubtab: String, CaseIterable, Identifiable {
@@ -55,24 +59,24 @@ struct VoiceInputTab: View {
     var body: some View {
         VStack(spacing: 0) {
             if showsSubtabs {
-            Picker("", selection: $subtab) {
-                ForEach(VoiceSubtab.allCases) { tab in
-                    Text(NSLocalizedString(tab.titleKey, comment: "")).tag(tab)
+                Picker("settings.tab.voice", selection: $subtab) {
+                    ForEach(VoiceSubtab.allCases) { tab in
+                        Text(NSLocalizedString(tab.titleKey, comment: "")).tag(tab)
+                    }
                 }
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .padding(.horizontal, 20)
-            .padding(.top, 16)
-            .padding(.bottom, 4)
-
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .fixedSize()
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, SettingsLayout.gutter)
+                .padding(.top, 16)
             }
             switch subtab {
             case .general: generalForm
             case .stats: statsForm
             case .powerMode: powerModeForm
             }
-        }.onAppear { subtab = initialSubtab }
+        }
     }
 
     // MARK: - 子 tab：杂项设置 + 测试框
@@ -80,400 +84,249 @@ struct VoiceInputTab: View {
     private var generalForm: some View {
         Form {
             Section {
-                NavigationLink("experience.voice.model") { SpeechModelSettingsView() }
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("settings.voice.shortcut.dictation").font(.subheadline.weight(.semibold))
+                    ShortcutCaptureView(
+                        keyCode: Binding(
+                            get: { preferences.voiceInputShortcutKeyCode },
+                            set: { preferences.voiceInputShortcutKeyCode = $0 }
+                        ),
+                        modifiers: Binding(
+                            get: { preferences.voiceInputShortcutModifiers },
+                            set: { preferences.voiceInputShortcutModifiers = $0 }
+                        ),
+                        defaultKeyCode: 0x3F,  // 默認 FN
+                        defaultModifiers: []
+                    )
+                }
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("settings.voice.shortcut.ai").font(.subheadline.weight(.semibold))
+                    ShortcutCaptureView(
+                        keyCode: Binding(
+                            get: { preferences.voiceInputWithAIShortcutKeyCode },
+                            set: { preferences.voiceInputWithAIShortcutKeyCode = $0 }
+                        ),
+                        modifiers: Binding(
+                            get: { preferences.voiceInputWithAIShortcutModifiers },
+                            set: { preferences.voiceInputWithAIShortcutModifiers = $0 }
+                        ),
+                        defaultKeyCode: 0x3F,  // 默認 FN
+                        defaultModifiers: .control  // 默認 Control 修飾鍵
+                    )
+                    Text("settings.voice.shortcut.aiHint").font(.caption).foregroundStyle(.secondary)
+                }
+                Picker("hotkey.trigger.mode.title", selection: $preferences.hotkeyTriggerMode) {
+                    Text(NSLocalizedString("hotkey.trigger.mode.push.to.talk", comment: ""))
+                        .tag(HotkeyTriggerMode.pushToTalk)
+                    Text(NSLocalizedString("hotkey.trigger.mode.toggle", comment: ""))
+                        .tag(HotkeyTriggerMode.toggle)
+                    Text(NSLocalizedString("hotkey.trigger.mode.hybrid", comment: ""))
+                        .tag(HotkeyTriggerMode.hybrid)
+                }
+                .pickerStyle(.segmented)
+                Text(triggerModeDescription(preferences.hotkeyTriggerMode))
+                    .font(.caption).foregroundStyle(.secondary)
+            } header: {
+                Text("settings.voice.shortcuts")
+            } footer: {
+                if preferences.voiceInputShortcutKeyCode == 0x3F || preferences.voiceInputWithAIShortcutKeyCode == 0x3F {
+                    Text("fn.key.hint").font(.caption).foregroundStyle(.secondary)
+                }
             }
+
+            Section("settings.voice.recognition") {
+                Picker(NSLocalizedString("recognition.language", comment: ""), selection: $preferences.voiceInputLanguage) {
+                    Text(NSLocalizedString("auto.detect", comment: "")).tag("auto")
+                    Text(NSLocalizedString("chinese", comment: "")).tag("zh")
+                    Text(NSLocalizedString("english", comment: "")).tag("en")
+                    Text(NSLocalizedString("cantonese", comment: "")).tag("yue")
+                    Text(NSLocalizedString("japanese", comment: "")).tag("ja")
+                    Text(NSLocalizedString("korean", comment: "")).tag("ko")
+                }
+                if preferences.voiceInputLanguage == "auto" {
+                    Text("auto.detect.hint").font(.caption).foregroundStyle(.secondary)
+                }
+                NavigationLink("experience.voice.model") {
+                    Form {
+                        Section { SpeechModelSettingsView() }
+                    }
+                    .settingsFormStyle()
+                    .navigationTitle(Text("experience.voice.model"))
+                }
+                VStack(alignment: .leading, spacing: 8) {
+                    Toggle(NSLocalizedString("enable.incremental.transcription", comment: ""), isOn: $preferences.enableIncrementalTranscription)
+
+                    if preferences.enableIncrementalTranscription {
+                        HStack(spacing: 8) {
+                            Text(NSLocalizedString("silence.detection.duration", comment: ""))
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                            Slider(value: $preferences.silenceDetectionDuration, in: 0.5...2.0, step: 0.1)
+                            Text("\(String(format: "%.1f", preferences.silenceDetectionDuration))s")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .frame(width: 32, alignment: .trailing)
+                        }
+                    }
+
+                    Text(NSLocalizedString("incremental.transcription.description", comment: ""))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(spacing: 8) {
+                        Text(NSLocalizedString("voice.input.release.tail.buffer", comment: ""))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        Slider(value: $preferences.voiceInputReleaseTailBufferSeconds, in: 0...1.0, step: 0.1)
+                        Text("\(String(format: "%.1f", preferences.voiceInputReleaseTailBufferSeconds))s")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .frame(width: 28, alignment: .trailing)
+                    }
+                    Text(NSLocalizedString("voice.input.release.tail.buffer.description", comment: ""))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+
             Section("experience.voice.correction") {
                 Toggle("experience.voice.correctLocally", isOn: $mistakes.enableAutoCorrection)
                 NavigationLink("experience.voice.correctionRules") { CommonMistakeManagementView() }
                 Text("correction.rules.description").font(.caption).foregroundStyle(.secondary)
             }
-            // 语音输入配置
-            Section {
-                VStack(alignment: .leading, spacing: 16) {
-                    // 主快捷鍵設置區域（純語音輸入）
-                    VStack(alignment: .leading, spacing: 8) {
-                        HStack {
-                            Text("語音輸入快捷鍵")
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
-                            
-                            Spacer()
-                            
-                            Text("純語音輸入")
-                                .font(.caption)
-                                .foregroundStyle(.blue)
-                                .padding(.horizontal, 8)
-                                .padding(.vertical, 2)
-                                .background(Color.blue.opacity(0.1))
-                                .clipShape(Capsule())
-                        }
-                        
-                        Text("當前快捷鍵：")
+
+            Section("settings.voice.waveform") {
+                Picker(NSLocalizedString("waveform.window.position", comment: ""), selection: $preferences.waveformWindowPosition) {
+                    ForEach(WaveformWindowPosition.allCases, id: \.self) { position in
+                        Text(position.displayName).tag(position)
+                    }
+                }
+
+                if preferences.waveformWindowPosition.isFollowingCursor {
+                    HStack(spacing: 6) {
+                        Image(systemName: "info.circle.fill")
+                            .font(.caption)
+                            .foregroundStyle(.blue)
+                        Text(NSLocalizedString("waveform.position.followCursor.hint", comment: ""))
                             .font(.caption)
                             .foregroundStyle(.secondary)
-                        
-                        // 主快捷鍵捕獲器
-                        ShortcutCaptureView(
-                            keyCode: Binding(
-                                get: { preferences.voiceInputShortcutKeyCode },
-                                set: { preferences.voiceInputShortcutKeyCode = $0 }
-                            ),
-                            modifiers: Binding(
-                                get: { preferences.voiceInputShortcutModifiers },
-                                set: { preferences.voiceInputShortcutModifiers = $0 }
-                            ),
-                            defaultKeyCode: 0x3F,  // 默認 FN
-                            defaultModifiers: []
-                        )
                     }
-                    
-                    Divider()
-                    
-                    // AI 校正快捷鍵設置區域（語音輸入 + AI 校正）
-                    VStack(alignment: .leading, spacing: 8) {
-                        HStack {
-                            Text("AI 校正快捷鍵")
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
-                            
-                            Spacer()
-                            
-                            Text("語音輸入 + AI 校正")
-                                .font(.caption)
-                                .foregroundStyle(.purple)
-                                .padding(.horizontal, 8)
-                                .padding(.vertical, 2)
-                                .background(Color.purple.opacity(0.1))
-                                .clipShape(Capsule())
-                        }
-                        
-                        Text("當前快捷鍵：")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                        
-                        // AI 校正快捷鍵捕獲器
-                        ShortcutCaptureView(
-                            keyCode: Binding(
-                                get: { preferences.voiceInputWithAIShortcutKeyCode },
-                                set: { preferences.voiceInputWithAIShortcutKeyCode = $0 }
-                            ),
-                            modifiers: Binding(
-                                get: { preferences.voiceInputWithAIShortcutModifiers },
-                                set: { preferences.voiceInputWithAIShortcutModifiers = $0 }
-                            ),
-                            defaultKeyCode: 0x3F,  // 默認 FN
-                            defaultModifiers: .control  // 默認 Control 修飾鍵
-                        )
-                        
-                        // AI 校正說明
-                        HStack(spacing: 6) {
-                            Image(systemName: "info.circle.fill")
-                                .font(.caption)
-                                .foregroundStyle(.purple)
-                            Text("使用此快捷鍵時，語音識別完成後會自動進行 AI 文本優化。需要先在「AI與模型」中配置 AI 服務。")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
+                }
+
+                // 悬浮工具条样式设置
+                Picker(NSLocalizedString("waveform.window.size", comment: ""), selection: $preferences.waveformWindowStyle) {
+                    ForEach(WaveformWindowStyle.allCases, id: \.self) { style in
+                        Text(style.displayName).tag(style)
                     }
-                    
-                    Divider()
+                }
 
-                    // 触发方式：按住 / 切换 / 混合
-                    VStack(alignment: .leading, spacing: 8) {
-                        HStack {
-                            Text(NSLocalizedString("hotkey.trigger.mode.title", comment: ""))
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
-                            Spacer()
-                        }
+                // 悬浮工具条颜色设置
+                Picker(NSLocalizedString("waveform.window.color", comment: ""), selection: $preferences.waveformWindowColorStyle) {
+                    ForEach(WaveformWindowColorStyle.allCases, id: \.self) { colorStyle in
+                        let colorConfig = colorStyle.colorConfig(for: .dark)
+                        HStack(spacing: 8) {
+                            // 显示背景色和音量条颜色的组合预览
+                            ZStack {
+                                // 背景色
+                                RoundedRectangle(cornerRadius: 4, style: .continuous)
+                                    .fill(colorConfig.backgroundColor.opacity(colorConfig.backgroundOpacity))
+                                    .frame(width: 24, height: 16)
 
-                        Picker("", selection: $preferences.hotkeyTriggerMode) {
-                            Text(NSLocalizedString("hotkey.trigger.mode.push.to.talk", comment: ""))
-                                .tag(HotkeyTriggerMode.pushToTalk)
-                            Text(NSLocalizedString("hotkey.trigger.mode.toggle", comment: ""))
-                                .tag(HotkeyTriggerMode.toggle)
-                            Text(NSLocalizedString("hotkey.trigger.mode.hybrid", comment: ""))
-                                .tag(HotkeyTriggerMode.hybrid)
-                        }
-                        .pickerStyle(.segmented)
-                        .labelsHidden()
-
-                        HStack(spacing: 6) {
-                            Image(systemName: "info.circle.fill")
-                                .font(.caption)
-                                .foregroundStyle(.blue)
-                            Text(triggerModeDescription(preferences.hotkeyTriggerMode))
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-
-                    Divider()
-
-                    // 识别语言设置
-                    Picker(NSLocalizedString("recognition.language", comment: ""), selection: $preferences.voiceInputLanguage) {
-                        Text(NSLocalizedString("auto.detect", comment: "")).tag("auto")
-                        Text(NSLocalizedString("chinese", comment: "")).tag("zh")
-                        Text(NSLocalizedString("english", comment: "")).tag("en")
-                        Text(NSLocalizedString("cantonese", comment: "")).tag("yue")
-                        Text(NSLocalizedString("japanese", comment: "")).tag("ja")
-                        Text(NSLocalizedString("korean", comment: "")).tag("ko")
-                    }
-                    
-                    // 自动检测提示
-                    if preferences.voiceInputLanguage == "auto" {
-                        HStack(spacing: 6) {
-                            Image(systemName: "info.circle.fill")
-                                .font(.caption)
-                                .foregroundStyle(.orange)
-                            Text(NSLocalizedString("auto.detect.hint", comment: ""))
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-                        .padding(.leading, 20)
-                    }
-                        
-                        Divider()
-                        
-                        // 智能分段转文字
-                        VStack(alignment: .leading, spacing: 8) {
-                            Toggle(NSLocalizedString("enable.incremental.transcription", comment: ""), isOn: $preferences.enableIncrementalTranscription)
-                            
-                            if preferences.enableIncrementalTranscription {
-                                HStack(spacing: 8) {
-                                    Text(NSLocalizedString("silence.detection.duration", comment: ""))
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
-                                    Slider(value: $preferences.silenceDetectionDuration, in: 0.5...2.0, step: 0.1)
-                                    Text("\(String(format: "%.1f", preferences.silenceDetectionDuration))s")
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
-                                        .frame(width: 32, alignment: .trailing)
+                                // 音量条颜色（小竖条）
+                                HStack(spacing: 2) {
+                                    RoundedRectangle(cornerRadius: 1, style: .continuous)
+                                        .fill(colorConfig.barColor)
+                                        .frame(width: 2, height: 8)
+                                    RoundedRectangle(cornerRadius: 1, style: .continuous)
+                                        .fill(colorConfig.barColor)
+                                        .frame(width: 2, height: 12)
+                                    RoundedRectangle(cornerRadius: 1, style: .continuous)
+                                        .fill(colorConfig.barColor)
+                                        .frame(width: 2, height: 10)
+                                    RoundedRectangle(cornerRadius: 1, style: .continuous)
+                                        .fill(colorConfig.barColor)
+                                        .frame(width: 2, height: 8)
                                 }
                             }
-                            
-                            Text(NSLocalizedString("incremental.transcription.description", comment: ""))
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-                        
-                        Divider()
-                        
-                        // 松开后尾缓冲：减少末尾内容丢失
-                        VStack(alignment: .leading, spacing: 8) {
-                            HStack(spacing: 8) {
-                                Text(NSLocalizedString("voice.input.release.tail.buffer", comment: ""))
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                                Slider(value: $preferences.voiceInputReleaseTailBufferSeconds, in: 0...1.0, step: 0.1)
-                                Text("\(String(format: "%.1f", preferences.voiceInputReleaseTailBufferSeconds))s")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                                    .frame(width: 28, alignment: .trailing)
+                            .overlay {
+                                RoundedRectangle(cornerRadius: 4, style: .continuous)
+                                    .strokeBorder(Color.secondary.opacity(0.2), lineWidth: 0.5)
                             }
-                            Text(NSLocalizedString("voice.input.release.tail.buffer.description", comment: ""))
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-                        
-                        Divider()
-                        
-                        // 悬浮工具条位置设置
-                        Picker(NSLocalizedString("waveform.window.position", comment: ""), selection: $preferences.waveformWindowPosition) {
-                            ForEach(WaveformWindowPosition.allCases, id: \.self) { position in
-                                Text(position.displayName).tag(position)
-                            }
-                        }
 
-                        if preferences.waveformWindowPosition.isFollowingCursor {
-                            HStack(spacing: 6) {
-                                Image(systemName: "info.circle.fill")
-                                    .font(.caption)
-                                    .foregroundStyle(.blue)
-                                Text(NSLocalizedString("waveform.position.followCursor.hint", comment: ""))
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                            }
-                            .padding(.leading, 20)
+                            Text(colorStyle.displayName)
+                                .font(.body)
                         }
-
-                        // 悬浮工具条样式设置
-                        Picker(NSLocalizedString("waveform.window.size", comment: ""), selection: $preferences.waveformWindowStyle) {
-                            ForEach(WaveformWindowStyle.allCases, id: \.self) { style in
-                                Text(style.displayName).tag(style)
-                            }
-                        }
-                        
-                        // 悬浮工具条颜色设置
-                        Picker(NSLocalizedString("waveform.window.color", comment: ""), selection: $preferences.waveformWindowColorStyle) {
-                            ForEach(WaveformWindowColorStyle.allCases, id: \.self) { colorStyle in
-                                let colorConfig = colorStyle.colorConfig(for: .dark)
-                                HStack(spacing: 8) {
-                                    // 显示背景色和音量条颜色的组合预览
-                                    ZStack {
-                                        // 背景色
-                                        RoundedRectangle(cornerRadius: 4, style: .continuous)
-                                            .fill(colorConfig.backgroundColor.opacity(colorConfig.backgroundOpacity))
-                                            .frame(width: 24, height: 16)
-                                        
-                                        // 音量条颜色（小竖条）
-                                        HStack(spacing: 2) {
-                                            RoundedRectangle(cornerRadius: 1, style: .continuous)
-                                                .fill(colorConfig.barColor)
-                                                .frame(width: 2, height: 8)
-                                            RoundedRectangle(cornerRadius: 1, style: .continuous)
-                                                .fill(colorConfig.barColor)
-                                                .frame(width: 2, height: 12)
-                                            RoundedRectangle(cornerRadius: 1, style: .continuous)
-                                                .fill(colorConfig.barColor)
-                                                .frame(width: 2, height: 10)
-                                            RoundedRectangle(cornerRadius: 1, style: .continuous)
-                                                .fill(colorConfig.barColor)
-                                                .frame(width: 2, height: 8)
-                                        }
-                                    }
-                                    .overlay {
-                                        RoundedRectangle(cornerRadius: 4, style: .continuous)
-                                            .strokeBorder(Color.secondary.opacity(0.2), lineWidth: 0.5)
-                                    }
-                                    
-                                    Text(colorStyle.displayName)
-                                        .font(.body)
-                                }
-                                .tag(colorStyle)
-                            }
-                        }
-                        
-                        Divider()
-                        
-                        // 文本插入方式设置
-                        VStack(alignment: .leading, spacing: 8) {
-                            Toggle(NSLocalizedString("direct.text.insertion", comment: ""), isOn: $preferences.useDirectTextInsertion)
-                            
-                            Text(preferences.useDirectTextInsertion
-                                ? NSLocalizedString("direct.text.insertion.description", comment: "")
-                                : NSLocalizedString("clipboard.text.insertion.description", comment: ""))
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-
-                            Toggle(NSLocalizedString("ai.contextual.rewrite", comment: ""), isOn: $preferences.enableAIContextualRewrite)
-
-                            Text(NSLocalizedString("ai.contextual.rewrite.description", comment: ""))
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-                        
-                        Divider()
-                        
-                        // 测试按钮区域
-                        VStack(alignment: .leading, spacing: 12) {
-                            Text(NSLocalizedString("permission.test", comment: ""))
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
-                            
-                            HStack(spacing: 12) {
-                                Button(action: {
-                                    testMicrophonePermission()
-                                }) {
-                                    HStack {
-                                        Image(systemName: "mic.circle.fill")
-                                        Text(NSLocalizedString("test.microphone.permission", comment: ""))
-                                    }
-                                }
-                                .buttonStyle(.borderedProminent)
-                                .controlSize(.small)
-                                .help(NSLocalizedString("test.microphone.permission", comment: ""))
-                                
-                                Button(action: {
-                                    print("🧪 [QuickSettingsTab] 测试显示波形窗口")
-                                    WaveformWindowManager.shared.show()
-                                    
-                                    // 3秒后自动隐藏
-                                    DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
-                                        print("🧪 [QuickSettingsTab] 测试结束，隐藏窗口")
-                                        WaveformWindowManager.shared.hide()
-                                    }
-                                }) {
-                                    HStack {
-                                        Image(systemName: "play.circle.fill")
-                                        Text(NSLocalizedString("test.show.toolbar", comment: ""))
-                                    }
-                                }
-                                .buttonStyle(.bordered)
-                                .controlSize(.small)
-                                .help(NSLocalizedString("test.show.toolbar", comment: ""))
-                            }
-                            
-                            Button(action: {
-                                WaveformWindowManager.shared.cleanup()
-                            }) {
-                                HStack {
-                                    Image(systemName: "xmark.circle.fill")
-                                    Text(NSLocalizedString("cleanup.toolbar.window", comment: ""))
-                                }
-                            }
-                            .buttonStyle(.bordered)
-                            .controlSize(.small)
-                            .help(NSLocalizedString("cleanup.toolbar.window", comment: ""))
-                        }
+                        .tag(colorStyle)
                     }
-            } header: {
-                Text(NSLocalizedString("voice.input.section", comment: ""))
-            } footer: {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text(NSLocalizedString("voice.input.description", comment: ""))
-                    
-                    // 权限状态显示
-                    PermissionStatusView()
-                    
-                    // FN键提示
-                    if preferences.voiceInputShortcutKeyCode == 0x3F || preferences.voiceInputWithAIShortcutKeyCode == 0x3F {
-                        VStack(alignment: .leading, spacing: 8) {
-                            HStack(spacing: 6) {
-                                Image(systemName: "info.circle.fill")
-                                    .font(.caption)
-                                    .foregroundStyle(.orange)
-                                Text(NSLocalizedString("fn.key.hint", comment: ""))
-                                    .font(.system(size: 11))
-                                    .foregroundStyle(.secondary)
-                            }
-                        }
-                        .padding(.top, 4)
-                    }
-                    
-                    // 双快捷键使用说明
-                    VStack(alignment: .leading, spacing: 4) {
-                        HStack(spacing: 6) {
-                            Image(systemName: "keyboard")
-                                .font(.caption)
-                                .foregroundStyle(.blue)
-                            Text("使用說明：")
-                                .font(.system(size: 11, weight: .medium))
-                                .foregroundStyle(.secondary)
-                        }
-                        
-                        let voiceShortcut = formatShortcut(
-                            keyCode: preferences.voiceInputShortcutKeyCode,
-                            modifiers: preferences.voiceInputShortcutModifiers
-                        )
-                        let aiShortcut = formatShortcut(
-                            keyCode: preferences.voiceInputWithAIShortcutKeyCode,
-                            modifiers: preferences.voiceInputWithAIShortcutModifiers
-                        )
-                        
-                        Text("• \(voiceShortcut)：按住開始錄音，鬆開後直接輸入文字")
-                            .font(.system(size: 11))
-                            .foregroundStyle(.secondary)
-                        
-                        Text("• \(aiShortcut)：按住開始錄音，鬆開後進行 AI 校正再輸入")
-                            .font(.system(size: 11))
-                            .foregroundStyle(.secondary)
-                    }
-                    .padding(.top, 4)
                 }
             }
 
-            // 默认语言（仅作用于语音输入识别的默认语言）
+            Section("settings.voice.output") {
+                Toggle(NSLocalizedString("direct.text.insertion", comment: ""), isOn: $preferences.useDirectTextInsertion)
+
+                Text(preferences.useDirectTextInsertion
+                    ? NSLocalizedString("direct.text.insertion.description", comment: "")
+                    : NSLocalizedString("clipboard.text.insertion.description", comment: ""))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+
+                Toggle(NSLocalizedString("ai.contextual.rewrite", comment: ""), isOn: $preferences.enableAIContextualRewrite)
+
+                Text(NSLocalizedString("ai.contextual.rewrite.description", comment: ""))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
+            Section("settings.voice.diagnostics") {
+                PermissionStatusView()
+                HStack(spacing: 12) {
+                    Button(action: {
+                        testMicrophonePermission()
+                    }) {
+                        HStack {
+                            Image(systemName: "mic.circle.fill")
+                            Text(NSLocalizedString("test.microphone.permission", comment: ""))
+                        }
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.small)
+                    .help(NSLocalizedString("test.microphone.permission", comment: ""))
+
+                    Button(action: {
+                        print("🧪 [QuickSettingsTab] 测试显示波形窗口")
+                        WaveformWindowManager.shared.show()
+
+                        // 3秒后自动隐藏
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
+                            print("🧪 [QuickSettingsTab] 测试结束，隐藏窗口")
+                            WaveformWindowManager.shared.hide()
+                        }
+                    }) {
+                        HStack {
+                            Image(systemName: "play.circle.fill")
+                            Text(NSLocalizedString("test.show.toolbar", comment: ""))
+                        }
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                    .help(NSLocalizedString("test.show.toolbar", comment: ""))
+                }
+
+                Button(action: {
+                    WaveformWindowManager.shared.cleanup()
+                }) {
+                    HStack {
+                        Image(systemName: "xmark.circle.fill")
+                        Text(NSLocalizedString("cleanup.toolbar.window", comment: ""))
+                    }
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+                .help(NSLocalizedString("cleanup.toolbar.window", comment: ""))
+            }
+
+            // 界面语言
             Section {
                 Picker(NSLocalizedString("default.language", comment: ""), selection: Binding(
                     get: { preferences.defaultLanguage },
@@ -501,7 +354,7 @@ struct VoiceInputTab: View {
                 .environment(\.mainWindowPalette, MainWindowSkinPalette.systemDefault)
             }
         }
-        .formStyle(.grouped)
+        .settingsFormStyle()
     }
 
     // MARK: - 子 tab：统计与历史
@@ -525,7 +378,7 @@ struct VoiceInputTab: View {
                 .environment(\.mainWindowPalette, MainWindowSkinPalette.systemDefault)
             }
         }
-        .formStyle(.grouped)
+        .settingsFormStyle()
         .confirmationDialog(NSLocalizedString("clear.all.confirm.title", comment: ""), isPresented: $showClearHistoryConfirm) {
             Button(NSLocalizedString("clear.all", comment: ""), role: .destructive) {
                 historyManager.clear()
@@ -567,7 +420,7 @@ struct VoiceInputTab: View {
                 Text(NSLocalizedString("context.profile.section.footer", comment: ""))
             }
         }
-        .formStyle(.grouped)
+        .settingsFormStyle()
     }
 
     // MARK: - 历史记录复制
@@ -652,58 +505,6 @@ struct VoiceInputTab: View {
             }
         }
     }
-    
-    private func formatShortcut(keyCode: UInt16, modifiers: NSEvent.ModifierFlags) -> String {
-        var parts: [String] = []
-        
-        if modifiers.contains(.command) {
-            parts.append("⌘")
-        }
-        if modifiers.contains(.shift) {
-            parts.append("⇧")
-        }
-        if modifiers.contains(.option) {
-            parts.append("⌥")
-        }
-        if modifiers.contains(.control) {
-            parts.append("⌃")
-        }
-        
-        let keyName: String
-        switch keyCode {
-        case 0xFFFF: keyName = "左Control"
-        case 0x3F: keyName = "FN"
-        case 0x09: keyName = "V"
-        case 0x00: keyName = "A"
-        case 0x0B: keyName = "B"
-        case 0x08: keyName = "C"
-        case 0x02: keyName = "D"
-        case 0x0E: keyName = "E"
-        case 0x03: keyName = "F"
-        case 0x05: keyName = "G"
-        case 0x04: keyName = "H"
-        case 0x22: keyName = "I"
-        case 0x26: keyName = "J"
-        case 0x28: keyName = "K"
-        case 0x25: keyName = "L"
-        case 0x2E: keyName = "M"
-        case 0x2D: keyName = "N"
-        case 0x1F: keyName = "O"
-        case 0x23: keyName = "P"
-        case 0x0C: keyName = "Q"
-        case 0x0F: keyName = "R"
-        case 0x01: keyName = "S"
-        case 0x11: keyName = "T"
-        case 0x20: keyName = "U"
-        case 0x31: keyName = "Space"
-        case 0x24: keyName = "Return"
-        case 0x35: keyName = "Esc"
-        default: keyName = "键\(keyCode)"
-        }
-        
-        parts.append(keyName)
-        return parts.joined(separator: "+")
-    }
 
     private func triggerModeDescription(_ mode: HotkeyTriggerMode) -> String {
         switch mode {
@@ -766,7 +567,7 @@ private struct TestInputSection: View {
                     )
             }
         }
-        .padding(20)
+        .padding(16)
         .background(
             RoundedRectangle(cornerRadius: 14, style: .continuous)
                 .fill(palette.surfaceColor)
@@ -795,24 +596,13 @@ private struct StatsSection: View {
                     .foregroundStyle(palette.primaryTextColor)
             }
 
-            // 今日 / 累计 双卡片
-            HStack(spacing: 16) {
-                VoiceInputStatCard(
-                    title: NSLocalizedString("stats.today", comment: ""),
-                    characterCount: historyManager.todayCharacterCount,
-                    charactersPerMinute: historyManager.todayCharactersPerMinute,
-                    audioSeconds: historyManager.todayAudioSeconds,
-                    transcriptionSeconds: historyManager.todayTranscriptionSeconds,
-                    realtimeFactor: historyManager.todayRealtimeFactor
-                )
-                VoiceInputStatCard(
-                    title: NSLocalizedString("stats.all", comment: ""),
-                    characterCount: historyManager.totalCharacterCount,
-                    charactersPerMinute: historyManager.totalCharactersPerMinute,
-                    audioSeconds: historyManager.totalAudioSeconds,
-                    transcriptionSeconds: historyManager.totalTranscriptionSeconds,
-                    realtimeFactor: historyManager.totalRealtimeFactor
-                )
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 12) {
+                    statCards
+                }
+                VStack(spacing: 12) {
+                    statCards
+                }
             }
 
             // 平均每条
@@ -832,7 +622,7 @@ private struct StatsSection: View {
                     .fill(palette.elevatedSurfaceColor)
             )
         }
-        .padding(20)
+        .padding(16)
         .background(
             RoundedRectangle(cornerRadius: 14, style: .continuous)
                 .fill(palette.surfaceColor)
@@ -840,6 +630,26 @@ private struct StatsSection: View {
                     RoundedRectangle(cornerRadius: 14, style: .continuous)
                         .strokeBorder(palette.borderColor, lineWidth: 1)
                 )
+        )
+    }
+
+    @ViewBuilder
+    private var statCards: some View {
+        VoiceInputStatCard(
+            title: NSLocalizedString("stats.today", comment: ""),
+            characterCount: historyManager.todayCharacterCount,
+            charactersPerMinute: historyManager.todayCharactersPerMinute,
+            audioSeconds: historyManager.todayAudioSeconds,
+            transcriptionSeconds: historyManager.todayTranscriptionSeconds,
+            realtimeFactor: historyManager.todayRealtimeFactor
+        )
+        VoiceInputStatCard(
+            title: NSLocalizedString("stats.all", comment: ""),
+            characterCount: historyManager.totalCharacterCount,
+            charactersPerMinute: historyManager.totalCharactersPerMinute,
+            audioSeconds: historyManager.totalAudioSeconds,
+            transcriptionSeconds: historyManager.totalTranscriptionSeconds,
+            realtimeFactor: historyManager.totalRealtimeFactor
         )
     }
 }
@@ -860,7 +670,7 @@ private struct VoiceInputStatCard: View {
                 .font(.subheadline.weight(.medium))
                 .foregroundStyle(palette.secondaryTextColor)
 
-            HStack(spacing: 16) {
+            HStack(spacing: 12) {
                 StatItemView(
                     title: NSLocalizedString("stats.characters", comment: ""),
                     value: "\(characterCount)"
@@ -933,7 +743,8 @@ private struct StatItemView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(title)
-                .font(.caption2)
+                .font(.caption)
+                .fixedSize(horizontal: true, vertical: false)
                 .foregroundStyle(palette.tertiaryTextColor)
             Text(value)
                 .font(.subheadline.weight(.medium))

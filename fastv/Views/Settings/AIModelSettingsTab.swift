@@ -219,7 +219,7 @@ struct AIModelSettingsTab: View {
                 }
             }
         }
-        .formStyle(.grouped)
+        .settingsFormStyle()
         .onAppear {
             updateCachedValues()
         }

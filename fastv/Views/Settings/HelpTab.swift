@@ -18,7 +18,7 @@ struct HelpTab: View {
             updateSection
             aboutLinkSection
         }
-        .formStyle(.grouped)
+        .settingsFormStyle()
     }
 
     // MARK: - 输入法快捷键表
