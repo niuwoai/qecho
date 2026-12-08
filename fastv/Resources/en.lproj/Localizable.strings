@@ -545,7 +545,7 @@
 "about.app.museUploader.summary" = "Screenshots, image editing, and upload sharing.";
 "about.app.markReader.name" = "QMarkView";
 "about.app.markReader.summary" = "Clean Markdown reading.";
-"about.app.gitWise.name" = "GitWise";
+"about.app.gitWise.name" = "MuseGit";
 "about.app.gitWise.summary" = "A local-first Git and code collaboration client.";
 "about.app.veilPic.name" = "Xomo";
 "about.app.veilPic.summary" = "Screenshots, image editing, and upload sharing in one place.";
@@ -833,3 +833,4 @@
 "permission.denied" = "Denied";
 "permission.restricted" = "Restricted";
 "permission.unknown" = "Unknown";
+"settings.tab.about" = "About";

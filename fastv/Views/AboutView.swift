@@ -111,7 +111,8 @@ enum AboutWindowOpener {
     }
 }
 
-private struct AboutPenguinAnimationView: View {
+/// 关于页复用的企鹅动画帧视图（关于窗与设置「关于」标签页共用）。
+struct AboutPenguinAnimationView: View {
     @State private var frameIndex = 0
 
     private let frameCount = 16

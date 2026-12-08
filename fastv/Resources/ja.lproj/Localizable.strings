@@ -433,7 +433,7 @@
 "about.app.museUploader.summary" = "Screenshots, image editing, and upload sharing.";
 "about.app.markReader.name" = "QMarkView";
 "about.app.markReader.summary" = "Clean Markdown reading.";
-"about.app.gitWise.name" = "GitWise";
+"about.app.gitWise.name" = "MuseGit";
 "about.app.gitWise.summary" = "ローカル優先の Git とコード共同作業クライアント。";
 "about.app.veilPic.name" = "軽図";
 "about.app.veilPic.summary" = "スクリーンショット、画像編集、アップロード共有をひとつに。";
@@ -686,3 +686,4 @@
 "permission.denied" = "拒否済み";
 "permission.restricted" = "制限付き";
 "permission.unknown" = "不明";
+"settings.tab.about" = "について";

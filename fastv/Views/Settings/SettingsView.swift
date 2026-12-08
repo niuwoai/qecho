@@ -12,6 +12,7 @@ struct SettingsView: View {
         case history
         case data
         case help
+        case about
 
         var id: String { rawValue }
 
@@ -24,6 +25,7 @@ struct SettingsView: View {
             case .history: "experience.nav.history"
             case .data: "experience.nav.privacy"
             case .help: "settings.tab.help"
+            case .about: "settings.tab.about"
             }
         }
 
@@ -36,6 +38,7 @@ struct SettingsView: View {
             case .history: "clock"
             case .data: "lock.shield"
             case .help: "questionmark.circle"
+            case .about: "info.circle"
             }
         }
     }
@@ -138,6 +141,77 @@ struct SettingsView: View {
             PrivacyStorageSettingsView()
         case .help:
             HelpTab()
+        case .about:
+            AboutTab()
+        }
+    }
+}
+
+/// 「关于」独立标签页：版本、作者主页与其他 App，内容对齐 museterm 的关于窗。
+struct AboutTab: View {
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                header
+                updateSection
+                Divider()
+                recommendedAppsSection
+            }
+            .padding(.horizontal, SettingsLayout.gutter)
+            .padding(.vertical, 20)
+            .frame(maxWidth: 940, alignment: .topLeading)
+            .frame(maxWidth: .infinity, alignment: .topLeading)
+        }
+    }
+
+    private var header: some View {
+        HStack(alignment: .center, spacing: 18) {
+            AboutPenguinAnimationView()
+                .frame(width: 128, height: 128)
+                .accessibilityHidden(true)
+
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    Text(NSLocalizedString("app.name", comment: ""))
+                        .font(.title2.weight(.semibold))
+                    Text("v\(AppVersionManager.fullVersion)")
+                        .font(.caption.monospacedDigit())
+                        .foregroundStyle(.secondary)
+                }
+                Text(NSLocalizedString("about.summary", comment: ""))
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Link(destination: URL(string: "https://83d.me")!) {
+                    Label(NSLocalizedString("about.author_homepage", comment: ""), systemImage: "link")
+                        .font(.subheadline.weight(.medium))
+                }
+                .buttonStyle(.link)
+            }
+        }
+    }
+
+    private var updateSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(NSLocalizedString("help.section.update", comment: ""))
+                .font(.headline)
+            HStack {
+                Spacer(minLength: 0)
+                Button(NSLocalizedString("help.update.check", comment: "")) {
+                    SomeIMUpdateController.shared.checkForUpdates()
+                }
+            }
+        }
+    }
+
+    private var recommendedAppsSection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(NSLocalizedString("about.other_apps", comment: ""))
+                .font(.headline)
+            Text(NSLocalizedString("about.other_apps.summary", comment: ""))
+                .font(.callout)
+                .foregroundStyle(.secondary)
+            RecommendedAppsGrid()
         }
     }
 }

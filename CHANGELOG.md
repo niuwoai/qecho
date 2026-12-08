@@ -1,5 +1,23 @@
 # Changelog
 
+## [2.6.0-rc17] - 2026-12-09
+
+### Added
+
+- 设置新增独立「关于」标签页：企鹅动画、应用名与完整版本、简介、作者主页、检查更新和「Rocky 的其他 App」网格，内容对齐 museterm 的关于窗。
+
+### Changed
+
+- 帮助页只保留帮助内容，移除「版本与更新」区块；检查更新随版本号一起移到「关于」页。
+- 推荐 App 中 GitWise 的显示名改为 MuseGit（slug 仍为 gitwise）。
+- 轻记的产品链接由已废弃的 qnote 修正为 musemate。
+
+### Engineering
+
+- 企鹅动画视图从关于窗私有类型改为共享类型，供关于窗与设置「关于」页复用。
+- 主 App、输入法、测试 target 与 STT API 同步为 2.6.0-rc17，build 76。
+- MuseTerm、MuseEditor、FileWand 等暂无图标资源，未加入推荐清单。
+
 ## [2.6.0-rc16] - 2026-12-08
 
 ### Fixed

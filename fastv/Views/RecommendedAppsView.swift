@@ -9,6 +9,7 @@
 import SwiftUI
 
 /// 推荐 App 条目（rawValue 用于 i18n key 前缀与图标资源名匹配）
+/// 清单对齐 new83d 发布配置；轻语自身不收录。
 enum RecommendedApp: String, CaseIterable, Identifiable {
     case willDeep
     case timeBill
@@ -37,6 +38,7 @@ enum RecommendedApp: String, CaseIterable, Identifiable {
         }
     }
 
+    /// slug 对应 new83d 发布配置；轻记旧 qnote 已硬切为 musemate。
     var productURL: URL {
         let slug: String
         switch self {
@@ -47,7 +49,7 @@ enum RecommendedApp: String, CaseIterable, Identifiable {
         case .gitWise: slug = "gitwise"
         case .veilPic: slug = "qpic"
         case .museMail: slug = "qmailmate"
-        case .museMate: slug = "qnote"
+        case .museMate: slug = "musemate"
         }
         return URL(string: "https://83d.me/products/\(slug)")!
     }

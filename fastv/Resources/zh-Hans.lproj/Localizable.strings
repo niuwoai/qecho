@@ -545,7 +545,7 @@
 "about.app.museUploader.summary" = "截图、图片编辑与上传分享。";
 "about.app.markReader.name" = "轻阅";
 "about.app.markReader.summary" = "清爽的 Markdown 阅读。";
-"about.app.gitWise.name" = "GitWise";
+"about.app.gitWise.name" = "MuseGit";
 "about.app.gitWise.summary" = "本地优先的 Git 与代码协作客户端。";
 "about.app.veilPic.name" = "象墨";
 "about.app.veilPic.summary" = "截图、图片编辑、上传分享都归到一处。";
@@ -833,3 +833,4 @@
 "permission.denied" = "已拒绝";
 "permission.restricted" = "受限";
 "permission.unknown" = "未知";
+"settings.tab.about" = "关于";

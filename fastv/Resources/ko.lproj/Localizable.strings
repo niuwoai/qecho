@@ -36,7 +36,7 @@
 "about.app.museUploader.summary" = "Screenshots, image editing, and upload sharing.";
 "about.app.markReader.name" = "QMarkView";
 "about.app.markReader.summary" = "Clean Markdown reading.";
-"about.app.gitWise.name" = "GitWise";
+"about.app.gitWise.name" = "MuseGit";
 "about.app.gitWise.summary" = "로컬 우선 Git 및 코드 협업 클라이언트.";
 "about.app.veilPic.name" = "Xomo";
 "about.app.veilPic.summary" = "스크린샷, 이미지 편집, 업로드 공유를 한곳에.";
@@ -682,3 +682,4 @@
 "permission.denied" = "거부됨";
 "permission.restricted" = "제한됨";
 "permission.unknown" = "알 수 없음";
+"settings.tab.about" = "정보";
