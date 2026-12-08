@@ -18,7 +18,7 @@ class VoiceInputService: ObservableObject, VoiceCaptureSource {
     @Published private(set) var systemAudioStatus = ""
 
     var onFirstAudioBuffer: ((UUID) -> Void)?
-    var onSessionAudioData: ((UUID, Float) -> Void)?
+    var onSessionAudioData: ((UUID, Float, TimeInterval) -> Void)?
     var onCaptureFailure: ((UUID, VoiceCaptureError) -> Void)?
 
     // 兼容旧调用方；新的会话协调只使用上方带 sessionID 的回调。
@@ -196,7 +196,7 @@ class VoiceInputService: ObservableObject, VoiceCaptureSource {
             }
             // 上方回调可同步触发交接，后续旧事件必须再次验证归属。
             guard sessionID == audio.sessionID, engineID == generation else { return }
-            onSessionAudioData?(audio.sessionID, audio.rms)
+            onSessionAudioData?(audio.sessionID, audio.rms, audio.blockSeconds)
             guard sessionID == audio.sessionID, engineID == generation else { return }
             onAudioData?(audio.rms)
         case .failure(let failedID, let error):

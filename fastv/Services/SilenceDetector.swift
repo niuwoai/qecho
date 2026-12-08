@@ -55,13 +55,17 @@ class SilenceDetector: ObservableObject {
     // 当前静音段是否由绝对阈值判定（否则为相对下降判定，需要更长时长才切段）
     private var currentSilenceIsAbsolute: Bool = false
     
+    /// 相邻回调允许的最大间隔。蓝牙等较大缓冲可通过采集回调动态放宽。
+    var maximumAudioGap: TimeInterval = 0.12
+
     /// 仅抵扣连续收到的绝对低电平区间，不把相对音量下降或回调断档算作静音。
     func remainingReleaseBuffer(_ configured: TimeInterval) -> TimeInterval {
         guard configured > 0 else { return 0 }
         guard let lastProcessedAt else { return configured }
         let age = now().timeIntervalSince(lastProcessedAt)
-        guard age >= 0, age <= Self.maximumAudioGap, isSilent,
-              windowSize > 0, !audioLevelHistory.isEmpty,
+        guard age >= 0, age <= maximumAudioGap, isSilent,
+              windowSize > 0, audioLevelHistory.count >= windowSize,
+              !audioLevelHistory.isEmpty,
               audioLevelHistory.suffix(windowSize).allSatisfy({ isAbsoluteQuiet($0) }) else {
             return configured
         }
@@ -69,7 +73,9 @@ class SilenceDetector: ObservableObject {
     }
 
     /// 比较相邻回调；超过此间隔时，无法证明中间没有未处理的语音，重新累计。
-    private static let maximumAudioGap: TimeInterval = 0.1
+    private func isGapAcceptable(_ interval: TimeInterval) -> Bool {
+        interval >= 0 && interval <= maximumAudioGap
+    }
 
     private func isAbsoluteQuiet(_ level: Float) -> Bool {
         level.isFinite && level >= 0 && silenceThreshold.isFinite
@@ -80,7 +86,7 @@ class SilenceDetector: ObservableObject {
         let quiet = isAbsoluteQuiet(level)
         let interval = lastProcessedAt.map { time.timeIntervalSince($0) }
         if quiet, lastReleaseLevelWasQuiet, let interval,
-           interval >= 0, interval <= Self.maximumAudioGap {
+           isGapAcceptable(interval) {
             observedReleaseSilence += interval
         } else {
             observedReleaseSilence = 0

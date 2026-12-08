@@ -8,6 +8,7 @@
 import Foundation
 import AppKit
 import ApplicationServices
+import os
 
 /// 直接文本插入服务
 /// 
@@ -26,9 +27,12 @@ class DirectTextInsertionService {
     private init() {}
     
     // 串行上屏队列：忙时排队，避免整段文字被静默丢弃
-    private var queue = TextInsertionQueue()
-    private var lock = os_unfair_lock()
-    private var insertionCount = 0
+    private struct State {
+        var queue = TextInsertionQueue()
+        var insertionCount = 0
+        var consecutiveBatchFailures = 0
+    }
+    private let lock = OSAllocatedUnfairLock(initialState: State())
     
     // 每批发送的最大字符数（macOS CGEvent 限制）
     private let maxCharsPerEvent = 20
@@ -38,6 +42,9 @@ class DirectTextInsertionService {
     
     // 批次间微延迟（毫秒），保留给单批内按下/抬起之间
     private let charDelay: UInt32 = 1000 // 1ms
+
+    /// 连续批次失败达到此数后停止纯键盘重试，回退到一次剪贴板粘贴，避免主线程无限空转。
+    private let maximumConsecutiveBatchFailures = 2
 
     /// 批次边界不能把 UTF-16 代理对拆给两个键盘事件，否则 emoji 等字符会损坏。
     static func batchEnd(characters: [UInt16], offset: Int, limit: Int) -> Int {
@@ -63,15 +70,16 @@ class DirectTextInsertionService {
         }
         
         // 忙时排队而不是丢弃；正在发送的文本结束后按顺序继续
-        os_unfair_lock_lock(&lock)
-        let startNow = queue.enqueue(text)
-        if startNow { insertionCount += 1 }
-        let currentCount = insertionCount
-        os_unfair_lock_unlock(&lock)
-        guard startNow else {
+        let outcome = lock.withLock { state -> (startNow: Bool, operationId: Int) in
+            let startNow = state.queue.enqueue(text)
+            if startNow { state.insertionCount += 1 }
+            return (startNow, state.insertionCount)
+        }
+        guard outcome.startNow else {
             print("⏳ [DirectTextInsertionService] 上一次上屏未结束，已排队 \(text.count) 个字符")
             return
         }
+        let currentCount = outcome.operationId
         
         print("═══════════════════════════════════════════════════════")
         print("📝 [DirectTextInsertionService] 开始插入操作 #\(currentCount)")
@@ -92,8 +100,10 @@ class DirectTextInsertionService {
     private func performDirectInsertion(_ text: String, operationId: Int) {
         // 创建事件源
         guard let source = CGEventSource(stateID: .hidSystemState) else {
-            print("❌ [DirectTextInsertionService] 无法创建事件源")
-            finishInsertion(operationId: operationId)
+            print("❌ [DirectTextInsertionService] 无法创建事件源，改用一次剪贴板粘贴")
+            TextInsertionService.shared.insertText(text) { [weak self] in
+                self?.finishInsertion(operationId: operationId)
+            }
             return
         }
 
@@ -124,11 +134,32 @@ class DirectTextInsertionService {
         }
         guard sent else {
             let remaining = String(decoding: characters[offset...], as: UTF16.self)
-            print("❌ [#\(operationId)] 发送字符批次失败，已发送 \(inserted)/\(characters.count) 字符；剩余 \(remaining.count) 字符重新排队")
-            if !remaining.isEmpty { insertText(remaining) }
+            let retry = lock.withLock { state -> (clipboardFallback: Bool, startsNow: Bool) in
+                state.consecutiveBatchFailures += 1
+                if state.consecutiveBatchFailures >= maximumConsecutiveBatchFailures {
+                    state.consecutiveBatchFailures = 0
+                    return (true, false)
+                }
+                return (false, state.queue.prepend(remaining))
+            }
+            print("❌ [#\(operationId)] 发送字符批次失败，已发送 \(inserted)/\(characters.count) 字符")
+            if retry.clipboardFallback {
+                print("📋 [#\(operationId)] 纯键盘连续失败，剩余 \(remaining.count) 字符改用一次剪贴板粘贴")
+                if !remaining.isEmpty {
+                    // 等粘贴与剪贴板恢复完成后才释放直接输入队列，后来文本不能越过它。
+                    TextInsertionService.shared.insertText(remaining) { [weak self] in
+                        self?.finishInsertion(operationId: operationId)
+                    }
+                    return
+                }
+            } else if retry.startsNow {
+                performDirectInsertion(remaining, operationId: operationId)
+                return
+            }
             finishInsertion(operationId: operationId)
             return
         }
+        lock.withLock { $0.consecutiveBatchFailures = 0 }
 
         DispatchQueue.main.asyncAfter(deadline: .now() + interBatchDelay) { [weak self] in
             self?.sendBatch(characters: characters, offset: endIndex, inserted: inserted + batch.count,
@@ -164,11 +195,13 @@ class DirectTextInsertionService {
         // 延迟重置状态，确保键盘事件全部完成
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self] in
             guard let self = self else { return }
-            os_unfair_lock_lock(&self.lock)
-            let next = self.queue.finish()
-            if next != nil { self.insertionCount += 1 }
-            let nextCount = self.insertionCount
-            os_unfair_lock_unlock(&self.lock)
+            let outcome = self.lock.withLock { state -> (next: String?, operationId: Int) in
+                let next = state.queue.finish()
+                if next != nil { state.insertionCount += 1 }
+                return (next, state.insertionCount)
+            }
+            let next = outcome.next
+            let nextCount = outcome.operationId
             print("✅ [DirectTextInsertionService] 插入操作 #\(operationId) 完成")
             print("═══════════════════════════════════════════════════════")
             if let next {

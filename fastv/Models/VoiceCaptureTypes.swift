@@ -39,7 +39,7 @@ nonisolated enum VoiceCaptureError: LocalizedError, Equatable, Sendable {
 @MainActor
 protocol VoiceCaptureSource: AnyObject {
     var onFirstAudioBuffer: ((UUID) -> Void)? { get set }
-    var onSessionAudioData: ((UUID, Float) -> Void)? { get set }
+    var onSessionAudioData: ((UUID, Float, TimeInterval) -> Void)? { get set }
     var onCaptureFailure: ((UUID, VoiceCaptureError) -> Void)? { get set }
     func beginCapture(sessionID: UUID, replacing: UUID?, retainsCompleteRecording: Bool) throws -> VoiceCaptureSnapshot?
     func sealCapture(sessionID: UUID) -> VoiceCaptureSnapshot?

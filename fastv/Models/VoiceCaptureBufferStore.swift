@@ -14,6 +14,7 @@ nonisolated final class VoiceCaptureBufferStore: @unchecked Sendable {
         let isFirst: Bool
         let rms: Float
         let durationSeconds: TimeInterval
+        let blockSeconds: TimeInterval
     }
 
     enum Event: Sendable {
@@ -61,7 +62,11 @@ nonisolated final class VoiceCaptureBufferStore: @unchecked Sendable {
                       current.sampleRate == sampleRate, sessionID != current.sessionID else {
                     throw VoiceCaptureError.ownershipMismatch
                 }
-                previous = snapshot(current, handedOff: true)
+                previous = current.retainsCompleteRecording
+                    ? snapshot(current, handedOff: true)
+                    : VoiceCaptureSnapshot(sessionID: current.sessionID, engineID: current.engineID,
+                        buffers: current.segmentBuffers, sampleRate: current.sampleRate,
+                        startFrame: current.segmentStart, endFrame: current.endFrame, wasHandedOff: true)
             } else if replacing != nil {
                 throw VoiceCaptureError.ownershipMismatch
             }
@@ -102,9 +107,11 @@ nonisolated final class VoiceCaptureBufferStore: @unchecked Sendable {
             }
             capture = current
             // first_audio 只能在实际存入有效 PCM 后发出，静音的全零 PCM 也算有效。
+            let blockSeconds = Double(mixed.count / MemoryLayout<Float>.size) / current.sampleRate
             return .audio(AudioEvent(sessionID: current.sessionID, engineID: engineID,
                                     isFirst: isFirst, rms: VoiceCapturePCM.rms(mixed),
-                                    durationSeconds: Double(current.endFrame) / current.sampleRate))
+                                    durationSeconds: Double(current.endFrame) / current.sampleRate,
+                                    blockSeconds: blockSeconds))
         }
     }
 
@@ -125,10 +132,19 @@ nonisolated final class VoiceCaptureBufferStore: @unchecked Sendable {
         }
     }
 
+    /// 整段会话返回完整录音；增量会话只返回尚未被 takeSegment 消费的末段，
+    /// 避免松键时把前面已经识别过的音频再识别一遍。
     func seal(sessionID: UUID) -> VoiceCaptureSnapshot? {
         queue.sync {
             guard let current = capture, current.sessionID == sessionID else { return nil }
-            let result = snapshot(current, handedOff: false)
+            let result: VoiceCaptureSnapshot
+            if current.retainsCompleteRecording {
+                result = snapshot(current, handedOff: false)
+            } else {
+                result = VoiceCaptureSnapshot(sessionID: sessionID, engineID: current.engineID,
+                    buffers: current.segmentBuffers, sampleRate: current.sampleRate,
+                    startFrame: current.segmentStart, endFrame: current.endFrame, wasHandedOff: false)
+            }
             capture = nil
             systemToken = nil
             clearSystemBuffers()

@@ -6,8 +6,8 @@ struct HistoryEvaluationSettingsView: View {
     var body: some View {
         VStack {
             Picker("experience.nav.history", selection: $audio) {
-                Text("experience.audio.title").tag(true)
                 Text("experience.history.text").tag(false)
+                Text("experience.audio.title").tag(true)
             }.pickerStyle(.segmented).padding()
             if audio { EvaluationLibraryView() }
             else { VoiceInputTab(initialSubtab: .stats, showsSubtabs: false) }

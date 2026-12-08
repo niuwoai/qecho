@@ -3,6 +3,24 @@ import Testing
 
 @Suite("上屏队列")
 struct TextInsertionQueueTests {
+    @Test("失败剩余文本插回队头而不是队尾，顺序不被打乱")
+    func prependsFailedRemainder() {
+        var queue = TextInsertionQueue()
+        #expect(queue.enqueue("A") == true)
+        #expect(queue.enqueue("B") == false)
+        // A 发送失败，剩余 A2 应排在已排队的 B 前面
+        #expect(queue.prepend("A2") == false)
+        #expect(queue.finish() == "A2B")
+        #expect(queue.finish() == nil)
+    }
+
+    @Test("空闲时 prepend 立即发送")
+    func prependStartsWhenIdle() {
+        var queue = TextInsertionQueue()
+        #expect(queue.prepend("A") == true)
+        #expect(queue.finish() == nil)
+    }
+
     @Test("忙时排队的文本不会丢失，并按原顺序发送")
     func queuesTextWhileBusy() {
         var queue = TextInsertionQueue()

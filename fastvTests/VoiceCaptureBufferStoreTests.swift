@@ -12,6 +12,24 @@ nonisolated struct VoiceCaptureBufferStoreTests {
         #expect(snapshot.buffers.reduce(0) { $0 + $1.count } == Int(snapshot.frameCount) * MemoryLayout<Float>.size)
     }
 
+    @Test("增量会话交接时，旧会话只带走未消费的末段")
+    func incrementalHandoffReturnsOnlyTail() throws {
+        let store = VoiceCaptureBufferStore()
+        let a = UUID(), b = UUID(), engine = UUID()
+        _ = try store.begin(sessionID: a, engineID: engine, sampleRate: 16_000,
+                            replacing: nil, retainsCompleteRecording: false)
+        _ = store.append(engineID: engine, sampleRate: 16_000) { pcm([0.1, 0.2]) }
+        _ = store.takeSegment(sessionID: a)
+        _ = store.append(engineID: engine, sampleRate: 16_000) { pcm([0.3]) }
+        let tail = try #require(try store.begin(sessionID: b, engineID: engine, sampleRate: 16_000,
+                                                replacing: a, retainsCompleteRecording: false))
+        #expect(tail.sessionID == a)
+        #expect(tail.wasHandedOff)
+        #expect(tail.buffers == [pcm([0.3])])
+        #expect(tail.startFrame == 2)
+        checkLength(tail)
+    }
+
     @Test("连续交接在相同引擎保留 A，B 从空缓冲开始")
     func handoffKeepsOldRecording() throws {
         let store = VoiceCaptureBufferStore()
@@ -160,8 +178,8 @@ nonisolated struct VoiceCaptureBufferStoreTests {
         checkLength(result)
     }
 
-    @Test("增量备份最多 10MiB，当前段保持完整且范围准确")
-    func incrementalBackupIsBoundedButSegmentIsComplete() throws {
+    @Test("增量会话封存只返回未消费的末段，不重复已识别音频")
+    func incrementalSealReturnsOnlyUnconsumedTail() throws {
         let store = VoiceCaptureBufferStore()
         let session = UUID(), engine = UUID()
         _ = try store.begin(sessionID: session, engineID: engine, sampleRate: 48_000,
@@ -169,13 +187,25 @@ nonisolated struct VoiceCaptureBufferStoreTests {
         let chunk = Data(repeating: 0, count: 4 * 1024 * 1024)
         for _ in 0..<3 { _ = store.append(engineID: engine, sampleRate: 48_000) { chunk } }
         let segment = try #require(store.takeSegment(sessionID: session))
-        let backup = try #require(store.seal(sessionID: session))
+        _ = store.append(engineID: engine, sampleRate: 48_000) { chunk }
+        let tail = try #require(store.seal(sessionID: session))
         #expect(segment.frameCount * 4 == 12 * 1024 * 1024)
-        #expect(backup.frameCount * 4 == VoiceCaptureBufferStore.backupLimitBytes)
-        #expect(backup.endFrame == segment.endFrame)
-        #expect(backup.startFrame * 4 == 2 * 1024 * 1024)
-        checkLength(segment)
-        checkLength(backup)
+        #expect(tail.frameCount * 4 == 4 * 1024 * 1024)
+        #expect(tail.startFrame == segment.endFrame)
+        checkLength(tail)
+    }
+
+    @Test("增量会话已取走全部音频时，封存返回空末段")
+    func incrementalSealCanBeEmpty() throws {
+        let store = VoiceCaptureBufferStore()
+        let session = UUID(), engine = UUID()
+        _ = try store.begin(sessionID: session, engineID: engine, sampleRate: 16_000,
+                            replacing: nil, retainsCompleteRecording: false)
+        _ = store.append(engineID: engine, sampleRate: 16_000) { pcm([0.1, 0.2]) }
+        _ = store.takeSegment(sessionID: session)
+        let tail = try #require(store.seal(sessionID: session))
+        #expect(tail.frameCount == 0)
+        #expect(tail.buffers.isEmpty)
     }
 
     @Test("完整录音超过 10MiB 仍保留最早的数据")

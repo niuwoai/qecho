@@ -155,6 +155,7 @@ private struct SidebarItem: View {
         }
         .buttonStyle(.plain)
         .focusable(false)
+        .focusEffectDisabled()
     }
 }
 

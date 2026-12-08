@@ -47,7 +47,7 @@ final class VoiceInputSessionCoordinator {
     private(set) var active: VoiceCaptureSession?
     private(set) var latestSessionID: UUID?
     var onReady: ((VoiceCaptureSession) -> Void)?
-    var onLevel: ((VoiceCaptureSession, Float) -> Void)?
+    var onLevel: ((VoiceCaptureSession, Float, TimeInterval) -> Void)?
     var onFailure: ((VoiceCaptureSession, Error) -> Void)?
 
     private let source: any VoiceCaptureSource
@@ -63,10 +63,10 @@ final class VoiceInputSessionCoordinator {
         self.waitForTail = waitForTail
         self.waitForFirstFrame = waitForFirstFrame
         source.onFirstAudioBuffer = { [weak self] id in self?.receivedFirstBuffer(id) }
-        source.onSessionAudioData = { [weak self] id, level in
+        source.onSessionAudioData = { [weak self] id, level, blockSeconds in
             guard let self, let session = self.active, session.id == id,
                   session.phase == .recording || session.phase == .tail else { return }
-            self.onLevel?(session, level)
+            self.onLevel?(session, level, blockSeconds)
         }
         source.onCaptureFailure = { [weak self] id, error in
             guard let self, let session = self.active, session.id == id else { return }

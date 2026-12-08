@@ -5,7 +5,7 @@ import Testing
 @MainActor
 private final class FakeCaptureSource: VoiceCaptureSource {
     var onFirstAudioBuffer: ((UUID) -> Void)?
-    var onSessionAudioData: ((UUID, Float) -> Void)?
+    var onSessionAudioData: ((UUID, Float, TimeInterval) -> Void)?
     var onCaptureFailure: ((UUID, VoiceCaptureError) -> Void)?
 
     var activeID: UUID?
