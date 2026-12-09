@@ -383,6 +383,9 @@ struct VoiceInputTab: View {
             }
         }
         .settingsFormStyle()
+        .onAppear {
+            historyManager.refreshStats()
+        }
         .confirmationDialog(NSLocalizedString("clear.all.confirm.title", comment: ""), isPresented: $showClearHistoryConfirm) {
             Button(NSLocalizedString("clear.all", comment: ""), role: .destructive) {
                 historyManager.clear()
@@ -742,7 +745,7 @@ private struct HistorySection: View {
                     .font(.subheadline)
                     .foregroundStyle(palette.secondaryTextColor)
                 Spacer()
-                if !historyManager.records.isEmpty {
+                if historyManager.totalCount > 0 {
                     Button(action: { showClearHistoryConfirm = true }) {
                         Text(NSLocalizedString("clear.all", comment: ""))
                             .font(.subheadline)
@@ -762,7 +765,7 @@ private struct HistorySection: View {
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 48)
             } else {
-                VStack(spacing: 0) {
+                LazyVStack(spacing: 0) {
                     ForEach(historyManager.records) { record in
                         HistoryRecordRow(
                             record: record,
@@ -770,12 +773,24 @@ private struct HistorySection: View {
                             onCopy: { onCopyRecord(record) },
                             onDelete: { historyManager.remove(record) }
                         )
-                        if record.id != historyManager.records.last?.id {
+                        if record.id != historyManager.records.last?.id || historyManager.hasMoreRecords {
                             Rectangle()
                                 .fill(palette.borderColor)
                                 .frame(height: 1)
                                 .padding(.leading, 20)
                         }
+                    }
+
+                    if historyManager.hasMoreRecords {
+                        Button(action: { historyManager.loadMore() }) {
+                            let remaining = max(0, historyManager.totalCount - historyManager.records.count)
+                            Text(String(format: NSLocalizedString("voice.history.load.more", comment: ""), remaining))
+                                .font(.subheadline.weight(.medium))
+                                .foregroundStyle(palette.accentColor)
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 12)
+                        }
+                        .buttonStyle(.plain)
                     }
                 }
                 .background(

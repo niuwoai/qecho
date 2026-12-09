@@ -1,5 +1,21 @@
 # Changelog
 
+## [2.6.0-rc20] - 2026-12-09
+
+### Added
+
+- 语音输入文本历史存储升级为本地 SQLite（`~/Library/Application Support/QEcho/voice_input_history.sqlite`，WAL 模式），默认保留上限由 100 条提升至 **100,000 条**；首次启动自动从 `UserDefaults` 无损迁移历史数据并清理旧键；「历史与评估 → 转写历史」列表改为 `LazyVStack` 分页加载（每页 100 条，底部提供「加载更多」按钮，五语种同步），顶部统计直接走 SQL 聚合。
+
+### Fixed
+
+- 加固语音文本 AI 优化防指令劫持与异常熔断：`OllamaService.buildOptimizationUserPrompt` 统一用 `<transcript>...</transcript>` 隔离待处理文本（并区分 `rewriteActiveInputFragment` 原始指令提示词），避免口述提问/请求被模型当成对话指令直接回答；新增 `sanitizeOptimizationOutput` 自动剥离误回显标签/围栏，并在检测到回答型 Markdown 结构、助手对话套话、异常长度膨胀或中文完全跑题幻觉时自动回退原文；文本优化默认 temperature 下调至 `0.2`。
+- 修复 `project.pbxproj` 中「Sign ONNX Runtime Library」构建脚本仍把 40 位证书指纹转回同名证书名导致多证书环境下 `libonnxruntime.1.23.2.dylib` 报 ambiguous 并回退 ad-hoc 签名的问题。
+
+### Engineering
+
+- 新增 `VoiceInputHistoryManagerTests`、`VoiceAIOptimizationGuardTests` 单元测试，覆盖 10 万条 SQLite 持久化、旧数据迁移、分页与全量统计、裁剪删清以及 AI 防指令劫持与熔断规则。
+- 主 App、输入法、测试 target 与 STT API 同步为 2.6.0-rc20，build 79。
+
 ## [2.6.0-rc19] - 2026-12-09
 
 ### Fixed

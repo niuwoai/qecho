@@ -698,3 +698,5 @@
 "ai.magpie.fetch.models" = "Magpie 모델 목록 가져오기";
 "ai.magpie.models.available" = "Magpie 사용 가능 모델";
 "ai.service.footer.magpie" = "Magpie (getmagpie.ai) 로컬 AI 게이트웨이는 기본적으로 3425 포트(http://127.0.0.1:3425/v1)에서 동작합니다. 포트와 엔드포인트를 자유롭게 변경할 수 있으며 API Key는 선택 사항입니다.";
+
+"voice.history.load.more" = "더 불러오기 (%d개 남음)";
