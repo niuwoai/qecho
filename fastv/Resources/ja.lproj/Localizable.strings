@@ -702,3 +702,5 @@
 "ai.magpie.fetch.models" = "Magpie からモデル一覧を取得";
 "ai.magpie.models.available" = "Magpie 利用可能モデル";
 "ai.service.footer.magpie" = "Magpie (getmagpie.ai) ローカル AI ゲートウェイはデフォルトで 3425 番ポート（http://127.0.0.1:3425/v1）で動作します。ポートやエンドポイントは自由に変更でき、API Key は任意です。";
+
+"voice.history.load.more" = "さらに読み込む（残り %d 件）";

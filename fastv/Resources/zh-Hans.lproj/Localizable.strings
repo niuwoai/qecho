@@ -849,3 +849,5 @@
 "ai.magpie.fetch.models" = "从 Magpie 获取模型列表";
 "ai.magpie.models.available" = "Magpie 网关可用模型";
 "ai.service.footer.magpie" = "Magpie (getmagpie.ai) 本地 AI 网关默认监听 3425 端口（http://127.0.0.1:3425/v1），可直接修改端口或端点地址，API Key 默认可留空。";
+
+"voice.history.load.more" = "加载更多（还有 %d 条）";

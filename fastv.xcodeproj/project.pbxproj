@@ -462,7 +462,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "# 在应用签名之前，使用与项目配置相同的签名身份签名库文件\nLIB_PATH=\"${BUILT_PRODUCTS_DIR}/${FRAMEWORKS_FOLDER_PATH}/libonnxruntime.1.23.2.dylib\"\n\nif [ ! -f \"${LIB_PATH}\" ]; then\n    echo \"⚠️  库文件不存在: ${LIB_PATH}\"\n    exit 0\nfi\n\n# 确定签名身份\nSIGN_IDENTITY=\"\"\n\n# 优先使用 EXPANDED_CODE_SIGN_IDENTITY（如果可用，这是 Xcode 选择的完整签名身份）\nif [ -n \"${EXPANDED_CODE_SIGN_IDENTITY}\" ] && [ \"${EXPANDED_CODE_SIGN_IDENTITY}\" != \"-\" ]; then\n    # 如果是哈希值，查找对应的证书名称\n    if echo \"${EXPANDED_CODE_SIGN_IDENTITY}\" | grep -qE '^[0-9A-F]{40}$'; then\n        SIGN_IDENTITY=$(security find-identity -v -p codesigning 2>/dev/null | head -1 | head -1 | grep \"${EXPANDED_CODE_SIGN_IDENTITY}\" | sed 's/.*\"\\(.*\\)\".*/\\1/' || echo \"\")\n        if [ -n \"${SIGN_IDENTITY}\" ]; then\n            echo \"🔍 使用 EXPANDED_CODE_SIGN_IDENTITY 对应的证书: ${SIGN_IDENTITY}\"\n        fi\n    else\n        SIGN_IDENTITY=\"${EXPANDED_CODE_SIGN_IDENTITY}\"\n        echo \"🔍 使用 EXPANDED_CODE_SIGN_IDENTITY: ${SIGN_IDENTITY}\"\n    fi\n# 否则使用 DEVELOPMENT_TEAM 查找匹配的证书\nelif [ -n \"${DEVELOPMENT_TEAM}\" ]; then\n    # 查找所有证书，然后通过临时签名来检查 Team ID\n    ALL_CERTS=$(security find-identity -v -p codesigning 2>/dev/null | head -1 | head -1 | grep -E \"Apple Development|Developer ID\")\n    TEMP_FILE=\"/tmp/test_sign_$$.dylib\"\n    touch \"${TEMP_FILE}\"\n    \n    echo \"${ALL_CERTS}\" | while IFS= read -r cert_line; do\n        cert_hash=$(echo \"${cert_line}\" | sed -n 's/^[[:space:]]*[0-9]*)[[:space:]]*\\([0-9A-F]*\\).*/\\1/p')\n        cert_name=$(echo \"${cert_line}\" | sed -n 's/.*\"\\(.*\\)\".*/\\1/p')\n        if [ -n \"${cert_hash}\" ] && [ -n \"${cert_name}\" ]; then\n            # 尝试使用此证书签名临时文件，然后检查 Team ID\n            if codesign --force --sign \"${cert_hash}\" \"${TEMP_FILE}\" 2>/dev/null; then\n                cert_team=$(codesign -dvv \"${TEMP_FILE}\" 2>&1 | grep \"TeamIdentifier=\" | sed 's/.*TeamIdentifier=\\([^ ]*\\).*/\\1/' || echo \"\")\n                codesign --remove-signature \"${TEMP_FILE}\" 2>/dev/null || true\n                \n                if [ \"${cert_team}\" = \"${DEVELOPMENT_TEAM}\" ]; then\n                    SIGN_IDENTITY=\"${cert_name}\"\n                    echo \"🔍 找到匹配 Team ID ${DEVELOPMENT_TEAM} 的证书: ${SIGN_IDENTITY}\"\n                    break\n                fi\n            fi\n        fi\n    done\n    \n    rm -f \"${TEMP_FILE}\"\nfi\n\n# 如果找不到，尝试使用 CODE_SIGN_IDENTITY（但可能不完整）\nif [ -z \"${SIGN_IDENTITY}\" ] && [ -n \"${CODE_SIGN_IDENTITY}\" ] && [ \"${CODE_SIGN_IDENTITY}\" != \"-\" ]; then\n    # 如果 CODE_SIGN_IDENTITY 包含完整名称，直接使用\n    if echo \"${CODE_SIGN_IDENTITY}\" | grep -q \":\"; then\n        SIGN_IDENTITY=\"${CODE_SIGN_IDENTITY}\"\n        echo \"🔍 使用 CODE_SIGN_IDENTITY: ${SIGN_IDENTITY}\"\n    else\n        # 否则尝试查找完整的签名身份\n        SIGN_IDENTITY=$(security find-identity -v -p codesigning 2>/dev/null | head -1 | head -1 | grep \"${CODE_SIGN_IDENTITY}\" | grep -E \"Apple Development|Developer ID\" | head -1 | sed 's/.*\"\\(.*\\)\".*/\\1/' || echo \"\")\n        if [ -n \"${SIGN_IDENTITY}\" ]; then\n            echo \"🔍 找到完整签名证书: ${SIGN_IDENTITY}\"\n        fi\n    fi\nfi\n\n# 如果找不到签名身份，使用 ad-hoc 签名\nif [ -z \"${SIGN_IDENTITY}\" ]; then\n    SIGN_IDENTITY=\"-\"\n    echo \"⚠️  未找到签名证书，使用 ad-hoc 签名（仅开发）\"\nfi\n\n# 移除库文件的旧签名\necho \"🔧 移除库文件旧签名...\"\ncodesign --remove-signature \"${LIB_PATH}\" 2>/dev/null || true\n\n# 使用相同的签名重新签名库文件\necho \"🔧 使用 ${SIGN_IDENTITY} 签名库文件...\"\nSIGN_SUCCESS=false\n\n# 尝试签名（不使用 --options runtime，因为开发证书可能不支持）\nif codesign --force --sign \"${SIGN_IDENTITY}\" --timestamp=none \"${LIB_PATH}\" 2>&1; then\n    SIGN_SUCCESS=true\n    echo \"✅ 库文件签名成功\"\nelse\n    # 如果失败，尝试 ad-hoc 签名\n    echo \"⚠️  签名失败，尝试 ad-hoc 签名...\"\n    if codesign --force --sign - --timestamp=none \"${LIB_PATH}\" 2>&1; then\n        SIGN_SUCCESS=true\n        echo \"✅ 库文件使用 ad-hoc 签名成功\"\n    fi\nfi\n\n# 验证签名\nif [ \"${SIGN_SUCCESS}\" = true ]; then\n    if codesign -v \"${LIB_PATH}\" 2>/dev/null; then\n        LIB_TEAM=$(codesign -dvv \"${LIB_PATH}\" 2>&1 | grep \"TeamIdentifier=\" | sed 's/.*TeamIdentifier=\\([^ ]*\\).*/\\1/' || echo \"\")\n        if [ -n \"${LIB_TEAM}\" ]; then\n            echo \"✅ 库文件签名完成，Team ID: ${LIB_TEAM}\"\n        else\n            echo \"✅ 库文件签名完成（ad-hoc）\"\n        fi\n    else\n        echo \"⚠️  库文件签名验证失败\"\n        exit 1\n    fi\nelse\n    echo \"❌ 库文件签名失败\"\n    exit 1\nfi\n";
+			shellScript = "# 在应用签名之前，使用与项目配置相同的签名身份签名库文件\nLIB_PATH=\"${BUILT_PRODUCTS_DIR}/${FRAMEWORKS_FOLDER_PATH}/libonnxruntime.1.23.2.dylib\"\n\nif [ ! -f \"${LIB_PATH}\" ]; then\n    echo \"⚠️  库文件不存在: ${LIB_PATH}\"\n    exit 0\nfi\n\n# 确定签名身份\nSIGN_IDENTITY=\"\"\n\n# 优先使用 EXPANDED_CODE_SIGN_IDENTITY（如果可用，这是 Xcode 选择的完整签名身份）\nif [ -n \"${EXPANDED_CODE_SIGN_IDENTITY}\" ] && [ \"${EXPANDED_CODE_SIGN_IDENTITY}\" != \"-\" ]; then\n    # 如果是 40 位 SHA-1 哈希值，直接使用指纹签名，避免同名证书触发 ambiguous 回退 ad-hoc\n    if echo \"${EXPANDED_CODE_SIGN_IDENTITY}\" | grep -qE '^[0-9A-F]{40}$'; then\n        SIGN_IDENTITY=\"${EXPANDED_CODE_SIGN_IDENTITY}\"\n        echo \"🔍 直接使用 EXPANDED_CODE_SIGN_IDENTITY 证书指纹: ${SIGN_IDENTITY}\"\n    else\n        SIGN_IDENTITY=\"${EXPANDED_CODE_SIGN_IDENTITY}\"\n        echo \"🔍 使用 EXPANDED_CODE_SIGN_IDENTITY: ${SIGN_IDENTITY}\"\n    fi\n# 否则使用 DEVELOPMENT_TEAM 查找匹配的证书\nelif [ -n \"${DEVELOPMENT_TEAM}\" ]; then\n    # 查找所有证书，然后通过临时签名来检查 Team ID\n    ALL_CERTS=$(security find-identity -v -p codesigning 2>/dev/null | head -1 | head -1 | grep -E \"Apple Development|Developer ID\")\n    TEMP_FILE=\"/tmp/test_sign_$$.dylib\"\n    touch \"${TEMP_FILE}\"\n    \n    echo \"${ALL_CERTS}\" | while IFS= read -r cert_line; do\n        cert_hash=$(echo \"${cert_line}\" | sed -n 's/^[[:space:]]*[0-9]*)[[:space:]]*\\([0-9A-F]*\\).*/\\1/p')\n        cert_name=$(echo \"${cert_line}\" | sed -n 's/.*\"\\(.*\\)\".*/\\1/p')\n        if [ -n \"${cert_hash}\" ] && [ -n \"${cert_name}\" ]; then\n            # 尝试使用此证书签名临时文件，然后检查 Team ID\n            if codesign --force --sign \"${cert_hash}\" \"${TEMP_FILE}\" 2>/dev/null; then\n                cert_team=$(codesign -dvv \"${TEMP_FILE}\" 2>&1 | grep \"TeamIdentifier=\" | sed 's/.*TeamIdentifier=\\([^ ]*\\).*/\\1/' || echo \"\")\n                codesign --remove-signature \"${TEMP_FILE}\" 2>/dev/null || true\n                \n                if [ \"${cert_team}\" = \"${DEVELOPMENT_TEAM}\" ]; then\n                    SIGN_IDENTITY=\"${cert_name}\"\n                    echo \"🔍 找到匹配 Team ID ${DEVELOPMENT_TEAM} 的证书: ${SIGN_IDENTITY}\"\n                    break\n                fi\n            fi\n        fi\n    done\n    \n    rm -f \"${TEMP_FILE}\"\nfi\n\n# 如果找不到，尝试使用 CODE_SIGN_IDENTITY（但可能不完整）\nif [ -z \"${SIGN_IDENTITY}\" ] && [ -n \"${CODE_SIGN_IDENTITY}\" ] && [ \"${CODE_SIGN_IDENTITY}\" != \"-\" ]; then\n    # 如果 CODE_SIGN_IDENTITY 包含完整名称，直接使用\n    if echo \"${CODE_SIGN_IDENTITY}\" | grep -q \":\"; then\n        SIGN_IDENTITY=\"${CODE_SIGN_IDENTITY}\"\n        echo \"🔍 使用 CODE_SIGN_IDENTITY: ${SIGN_IDENTITY}\"\n    else\n        # 否则尝试查找完整的签名身份\n        SIGN_IDENTITY=$(security find-identity -v -p codesigning 2>/dev/null | head -1 | head -1 | grep \"${CODE_SIGN_IDENTITY}\" | grep -E \"Apple Development|Developer ID\" | head -1 | sed 's/.*\"\\(.*\\)\".*/\\1/' || echo \"\")\n        if [ -n \"${SIGN_IDENTITY}\" ]; then\n            echo \"🔍 找到完整签名证书: ${SIGN_IDENTITY}\"\n        fi\n    fi\nfi\n\n# 如果找不到签名身份，使用 ad-hoc 签名\nif [ -z \"${SIGN_IDENTITY}\" ]; then\n    SIGN_IDENTITY=\"-\"\n    echo \"⚠️  未找到签名证书，使用 ad-hoc 签名（仅开发）\"\nfi\n\n# 移除库文件的旧签名\necho \"🔧 移除库文件旧签名...\"\ncodesign --remove-signature \"${LIB_PATH}\" 2>/dev/null || true\n\n# 使用相同的签名重新签名库文件\necho \"🔧 使用 ${SIGN_IDENTITY} 签名库文件...\"\nSIGN_SUCCESS=false\n\n# 尝试签名（不使用 --options runtime，因为开发证书可能不支持）\nif codesign --force --sign \"${SIGN_IDENTITY}\" --timestamp=none \"${LIB_PATH}\" 2>&1; then\n    SIGN_SUCCESS=true\n    echo \"✅ 库文件签名成功\"\nelse\n    # 如果失败，尝试 ad-hoc 签名\n    echo \"⚠️  签名失败，尝试 ad-hoc 签名...\"\n    if codesign --force --sign - --timestamp=none \"${LIB_PATH}\" 2>&1; then\n        SIGN_SUCCESS=true\n        echo \"✅ 库文件使用 ad-hoc 签名成功\"\n    fi\nfi\n\n# 验证签名\nif [ \"${SIGN_SUCCESS}\" = true ]; then\n    if codesign -v \"${LIB_PATH}\" 2>/dev/null; then\n        LIB_TEAM=$(codesign -dvv \"${LIB_PATH}\" 2>&1 | grep \"TeamIdentifier=\" | sed 's/.*TeamIdentifier=\\([^ ]*\\).*/\\1/' || echo \"\")\n        if [ -n \"${LIB_TEAM}\" ]; then\n            echo \"✅ 库文件签名完成，Team ID: ${LIB_TEAM}\"\n        else\n            echo \"✅ 库文件签名完成（ad-hoc）\"\n        fi\n    else\n        echo \"⚠️  库文件签名验证失败\"\n        exit 1\n    fi\nelse\n    echo \"❌ 库文件签名失败\"\n    exit 1\nfi\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 
@@ -536,7 +536,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 78;
+				CURRENT_PROJECT_VERSION = 79;
 				DEVELOPMENT_TEAM = ZH2S7D6PL6;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = NO;
@@ -554,7 +554,7 @@
 					"$(SRCROOT)/ThirdParty/librime/lib",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 14.6;
-				MARKETING_VERSION = "2.6.0-rc19";
+				MARKETING_VERSION = "2.6.0-rc20";
 				PRODUCT_BUNDLE_IDENTIFIER = com.17push.inputmethod.QechoIME;
 				PRODUCT_NAME = QechoIME;
 				SDKROOT = macosx;
@@ -692,7 +692,7 @@
 				CODE_SIGN_ENTITLEMENTS = fastv/fastv.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 78;
+				CURRENT_PROJECT_VERSION = 79;
 				DEVELOPMENT_TEAM = ZH2S7D6PL6;
 				ENABLE_APP_SANDBOX = NO;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -729,7 +729,7 @@
 					"$(PROJECT_DIR)",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 14.6;
-				MARKETING_VERSION = "2.6.0-rc19";
+				MARKETING_VERSION = "2.6.0-rc20";
 				OTHER_LDFLAGS = (
 					"$(inherited)",
 					"-lonnxruntime",
@@ -758,7 +758,7 @@
 				CODE_SIGN_ENTITLEMENTS = fastv/fastv.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 78;
+				CURRENT_PROJECT_VERSION = 79;
 				DEVELOPMENT_TEAM = ZH2S7D6PL6;
 				ENABLE_APP_SANDBOX = NO;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -795,7 +795,7 @@
 					"$(PROJECT_DIR)",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 14.6;
-				MARKETING_VERSION = "2.6.0-rc19";
+				MARKETING_VERSION = "2.6.0-rc20";
 				OTHER_LDFLAGS = (
 					"$(inherited)",
 					"-lonnxruntime",
@@ -822,7 +822,7 @@
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				CODE_SIGN_ENTITLEMENTS = fastv/fastv.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 78;
+				CURRENT_PROJECT_VERSION = 79;
 				DEVELOPMENT_TEAM = ZH2S7D6PL6;
 				FRAMEWORK_SEARCH_PATHS = (
 					"$(inherited)",
@@ -841,7 +841,7 @@
 					"$(PROJECT_DIR)",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 14.6;
-				MARKETING_VERSION = "2.6.0-rc19";
+				MARKETING_VERSION = "2.6.0-rc20";
 				PRODUCT_BUNDLE_IDENTIFIER = com.wxside.fastv2Tests;
 				PRODUCT_NAME = typecho;
 				STRING_CATALOG_GENERATE_SYMBOLS = NO;
@@ -859,7 +859,7 @@
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				CODE_SIGN_ENTITLEMENTS = fastv/fastv.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 78;
+				CURRENT_PROJECT_VERSION = 79;
 				DEVELOPMENT_TEAM = ZH2S7D6PL6;
 				FRAMEWORK_SEARCH_PATHS = (
 					"$(inherited)",
@@ -878,7 +878,7 @@
 					"$(PROJECT_DIR)",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 14.6;
-				MARKETING_VERSION = "2.6.0-rc19";
+				MARKETING_VERSION = "2.6.0-rc20";
 				PRODUCT_BUNDLE_IDENTIFIER = com.wxside.fastv2Tests;
 				PRODUCT_NAME = typecho;
 				STRING_CATALOG_GENERATE_SYMBOLS = NO;
@@ -895,10 +895,10 @@
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = fastv/fastv.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 78;
+				CURRENT_PROJECT_VERSION = 79;
 				DEVELOPMENT_TEAM = ZH2S7D6PL6;
 				GENERATE_INFOPLIST_FILE = YES;
-				MARKETING_VERSION = "2.6.0-rc19";
+				MARKETING_VERSION = "2.6.0-rc20";
 				PRODUCT_BUNDLE_IDENTIFIER = com.wxside.fastv2UITests;
 				PRODUCT_NAME = typecho;
 				STRING_CATALOG_GENERATE_SYMBOLS = NO;
@@ -915,10 +915,10 @@
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = fastv/fastv.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 78;
+				CURRENT_PROJECT_VERSION = 79;
 				DEVELOPMENT_TEAM = ZH2S7D6PL6;
 				GENERATE_INFOPLIST_FILE = YES;
-				MARKETING_VERSION = "2.6.0-rc19";
+				MARKETING_VERSION = "2.6.0-rc20";
 				PRODUCT_BUNDLE_IDENTIFIER = com.wxside.fastv2UITests;
 				PRODUCT_NAME = typecho;
 				STRING_CATALOG_GENERATE_SYMBOLS = NO;
@@ -937,7 +937,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 78;
+				CURRENT_PROJECT_VERSION = 79;
 				DEVELOPMENT_TEAM = ZH2S7D6PL6;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = NO;
@@ -955,7 +955,7 @@
 					"$(SRCROOT)/ThirdParty/librime/lib",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 14.6;
-				MARKETING_VERSION = "2.6.0-rc19";
+				MARKETING_VERSION = "2.6.0-rc20";
 				PRODUCT_BUNDLE_IDENTIFIER = com.17push.inputmethod.QechoIME;
 				PRODUCT_NAME = QechoIME;
 				SDKROOT = macosx;

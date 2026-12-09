@@ -18,12 +18,13 @@ struct VoiceInputHistoryRecord: Identifiable, Codable {
     let transcriptionDurationSeconds: TimeInterval?
 
     init(
+        id: UUID = UUID(),
         text: String,
         timestamp: Date = Date(),
         audioDurationSeconds: TimeInterval? = nil,
         transcriptionDurationSeconds: TimeInterval? = nil
     ) {
-        self.id = UUID()
+        self.id = id
         self.text = text
         self.timestamp = timestamp
         self.audioDurationSeconds = audioDurationSeconds

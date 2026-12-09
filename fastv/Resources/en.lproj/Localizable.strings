@@ -849,3 +849,5 @@
 "ai.magpie.fetch.models" = "Fetch Models from Magpie";
 "ai.magpie.models.available" = "Available Magpie Models";
 "ai.service.footer.magpie" = "Magpie (getmagpie.ai) local AI gateway listens on port 3425 by default (http://127.0.0.1:3425/v1). You can customize the port or endpoint, and API Key is optional.";
+
+"voice.history.load.more" = "Load More (%d remaining)";

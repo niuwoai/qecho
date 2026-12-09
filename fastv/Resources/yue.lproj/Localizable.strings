@@ -698,3 +698,5 @@
 "ai.magpie.fetch.models" = "由 Magpie 拎模型列表";
 "ai.magpie.models.available" = "Magpie 閘道可用模型";
 "ai.service.footer.magpie" = "Magpie (getmagpie.ai) 本地 AI 閘道預設喺 3425 連接埠（http://127.0.0.1:3425/v1）運作，可以直接改連接埠或者端點地址，API Key 預設可留空。";
+
+"voice.history.load.more" = "載入更多（仲有 %d 條）";
