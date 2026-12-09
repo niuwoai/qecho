@@ -1,5 +1,19 @@
 # Changelog
 
+## [2.6.0-rc18] - 2026-12-09
+
+### Added
+
+- 关于页推荐清单补齐 MuseTerm、MuseEditor、FileWand 三个 App，图标取自各自 App 包的正式图标，五语种名称与简介同步。
+
+### Changed
+
+- WillDeep 卡片改为跳转官网 https://willdeep.com。
+
+### Engineering
+
+- 主 App、输入法、测试 target 与 STT API 同步为 2.6.0-rc18，build 77。
+
 ## [2.6.0-rc17] - 2026-12-09
 
 ### Added

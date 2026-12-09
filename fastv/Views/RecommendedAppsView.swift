@@ -19,6 +19,9 @@ enum RecommendedApp: String, CaseIterable, Identifiable {
     case veilPic
     case museMail
     case museMate
+    case museTerm
+    case museEditor
+    case fileWand
 
     var id: String { rawValue }
 
@@ -35,23 +38,29 @@ enum RecommendedApp: String, CaseIterable, Identifiable {
         case .veilPic: return "AboutAppVeilPicIcon"
         case .museMail: return "AboutAppMuseMailIcon"
         case .museMate: return "AboutAppMuseMateIcon"
+        case .museTerm: return "AboutAppMuseTermIcon"
+        case .museEditor: return "AboutAppMuseEditorIcon"
+        case .fileWand: return "AboutAppFileWandIcon"
         }
     }
 
     /// slug 对应 new83d 发布配置；轻记旧 qnote 已硬切为 musemate。
     var productURL: URL {
-        let slug: String
+        let url: String
         switch self {
-        case .willDeep: slug = "veilwriter"
-        case .timeBill: slug = "timebill"
-        case .museUploader: slug = "qpic"
-        case .markReader: slug = "qmarkview"
-        case .gitWise: slug = "gitwise"
-        case .veilPic: slug = "qpic"
-        case .museMail: slug = "qmailmate"
-        case .museMate: slug = "musemate"
+        case .willDeep: url = "https://willdeep.com"
+        case .timeBill: url = "https://83d.me/products/timebill"
+        case .museUploader: url = "https://83d.me/products/qpic"
+        case .markReader: url = "https://83d.me/products/qmarkview"
+        case .gitWise: url = "https://83d.me/products/gitwise"
+        case .veilPic: url = "https://83d.me/products/qpic"
+        case .museMail: url = "https://83d.me/products/qmailmate"
+        case .museMate: url = "https://83d.me/products/musemate"
+        case .museTerm: url = "https://83d.me/products/museterm"
+        case .museEditor: url = "https://83d.me/products/qeditor"
+        case .fileWand: url = "https://83d.me/products/filewand"
         }
-        return URL(string: "https://83d.me/products/\(slug)")!
+        return URL(string: url)!
     }
 }
 

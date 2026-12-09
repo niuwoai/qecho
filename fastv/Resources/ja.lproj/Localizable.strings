@@ -687,3 +687,9 @@
 "permission.restricted" = "制限付き";
 "permission.unknown" = "不明";
 "settings.tab.about" = "について";
+"about.app.museTerm.name" = "MuseTerm";
+"about.app.museTerm.summary" = "マルチタブ、SSH、ファイル転送、コマンド履歴を備えた軽快な macOS ターミナル。";
+"about.app.museEditor.name" = "MuseEditor";
+"about.app.museEditor.summary" = "マルチタブと LSP に対応した、ネイティブで完全ローカルの macOS コード／テキストエディタ。";
+"about.app.fileWand.name" = "FileWand";
+"about.app.fileWand.summary" = "Finder の右クリックから変換や処理を一発実行できる、ローカル優先のファイル操作ツール。";

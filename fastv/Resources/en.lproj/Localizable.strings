@@ -834,3 +834,9 @@
 "permission.restricted" = "Restricted";
 "permission.unknown" = "Unknown";
 "settings.tab.about" = "About";
+"about.app.museTerm.name" = "MuseTerm";
+"about.app.museTerm.summary" = "Lightweight macOS terminal with tabs, SSH, file transfer and command history.";
+"about.app.museEditor.name" = "MuseEditor";
+"about.app.museEditor.summary" = "Native, local-only macOS code and text editor with tabs and LSP.";
+"about.app.fileWand.name" = "FileWand";
+"about.app.fileWand.summary" = "Local-first file action tool with one-click Finder conversions and processing.";

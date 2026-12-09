@@ -834,3 +834,9 @@
 "permission.restricted" = "受限";
 "permission.unknown" = "未知";
 "settings.tab.about" = "关于";
+"about.app.museTerm.name" = "MuseTerm";
+"about.app.museTerm.summary" = "轻快的 macOS 终端，支持多标签、SSH、文件传输与命令历史。";
+"about.app.museEditor.name" = "MuseEditor";
+"about.app.museEditor.summary" = "原生、纯本地的 macOS 代码与文本编辑器，支持多标签和 LSP。";
+"about.app.fileWand.name" = "FileWand";
+"about.app.fileWand.summary" = "本地优先的文件动作工具，Finder 右键一键转换与处理。";

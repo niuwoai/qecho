@@ -683,3 +683,9 @@
 "permission.restricted" = "受限";
 "permission.unknown" = "未知";
 "settings.tab.about" = "關於";
+"about.app.museTerm.name" = "MuseTerm";
+"about.app.museTerm.summary" = "輕快嘅 macOS 終端，支援多分頁、SSH、檔案傳輸同命令歷史。";
+"about.app.museEditor.name" = "MuseEditor";
+"about.app.museEditor.summary" = "原生、純本地嘅 macOS 程式碼同文字編輯器，支援多分頁同 LSP。";
+"about.app.fileWand.name" = "FileWand";
+"about.app.fileWand.summary" = "本地優先嘅檔案動作工具，Finder 右鍵一鍵轉換同處理。";
