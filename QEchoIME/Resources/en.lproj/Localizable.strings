@@ -6,3 +6,4 @@
 "ime.menu.switchToEnglish" = "Switch to English Input";
 "ime.menu.switchToChinese" = "Switch to Chinese Input";
 "ime.menu.fullShape" = "Use Full-width Symbols";
+"ime.menu.globalVoiceHotkey" = "Listen for Voice Shortcut Globally";

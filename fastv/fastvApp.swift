@@ -17,6 +17,8 @@ extension Notification.Name {
     static let hideDockIconPreferenceChanged = Notification.Name("hideDockIconPreferenceChanged")
     /// 「热键触发模式」偏好变化，object 为新的 HotkeyTriggerMode 值
     static let hotkeyTriggerModePreferenceChanged = Notification.Name("hotkeyTriggerModePreferenceChanged")
+    /// 「全局监听语音快捷键」偏好变化，object 为新的 Bool 值
+    static let globalVoiceHotkeyPreferenceChanged = Notification.Name("globalVoiceHotkeyPreferenceChanged")
 }
 
 // 语音输入时长阈值（秒）
@@ -251,62 +253,72 @@ private func hasConfiguredAIService() -> Bool {
     VoiceAIConfiguration.resolve() != nil
 }
 
-/// AI 快捷键下，识别“修改/润色/重写上一句”等语音指令后，只回改当前输入框中的选区或最近一句。
+/// AI 快捷键或始终 AI 模式下，识别“修改/润色/调整/删除/翻译”等语音指令（或当前存在选区）时，
+/// 读取当前输入框（含网页输入框）的整段/选区内容交由 AI 调整，并回删替换为最终内容。
 @MainActor
 private func performContextualRewriteIfNeeded(
-    spokenText: String,
-    preferences: UserPreferences,
-    waveformManager: VoiceInputSessionPresentation,
-    configuration: VoiceAIConfiguration?
-) async -> ContextualRewriteOutcome {
-    guard preferences.enableAIContextualRewrite, let configuration else {
-        return ContextualRewriteOutcome(attempted: false, rewrittenText: nil)
-    }
-
-    let contextService = ActiveTextInputContextService.shared
-    guard let context = contextService.captureRecentEditableContext() else {
-        return ContextualRewriteOutcome(attempted: false, rewrittenText: nil)
-    }
-
-    let shouldRewrite = context.isSelectedText || contextService.looksLikeRewriteInstruction(spokenText)
-    guard shouldRewrite else {
-        return ContextualRewriteOutcome(attempted: false, rewrittenText: nil)
-    }
-
-    print("✍️ [fastvApp] 触发 AI 上下文回改，目标片段长度: \(context.targetText.count)，范围: \(context.targetRange.location)+\(context.targetRange.length)")
-    waveformManager.setAICorrecting()
-
-    do {
-        let rewrittenText = try await OllamaService.shared.rewriteActiveInputFragment(
-            originalFragment: context.targetText,
-            spokenInstruction: spokenText, configuration: configuration
-        )
-        let success = contextService.replaceTarget(in: context, with: rewrittenText)
-        if success {
-            waveformManager.setAICorrected()
-            print("✅ [fastvApp] AI 上下文回改完成，结果长度: \(rewrittenText.count)")
-            return ContextualRewriteOutcome(attempted: true, rewrittenText: rewrittenText)
-        } else if contextService.selectTarget(in: context) {
-            insertVoiceText(rewrittenText, preferences: preferences)
-            waveformManager.setAICorrected()
-            print("✅ [fastvApp] AI 上下文回改通过选区替换完成，结果长度: \(rewrittenText.count)")
-            return ContextualRewriteOutcome(attempted: true, rewrittenText: rewrittenText)
-        } else {
-            waveformManager.setAICorrectionFailed()
-            print("⚠️ [fastvApp] AI 上下文回改失败：当前输入框不支持直接回写")
+        spokenText: String,
+        preferences: UserPreferences,
+        waveformManager: VoiceInputSessionPresentation,
+        configuration: VoiceAIConfiguration?
+    ) async -> ContextualRewriteOutcome {
+        guard preferences.enableAIContextualRewrite, let configuration else {
             return ContextualRewriteOutcome(attempted: false, rewrittenText: nil)
         }
-    } catch {
-        waveformManager.setAICorrectionFailed()
-        print("⚠️ [fastvApp] AI 上下文回改失败: \(error.localizedDescription)")
-        return ContextualRewriteOutcome(attempted: false, rewrittenText: nil)
+
+        let contextService = ActiveTextInputContextService.shared
+        guard let context = contextService.captureEditableContext(forSpokenInstruction: spokenText) else {
+            return ContextualRewriteOutcome(attempted: false, rewrittenText: nil)
+        }
+
+        let shouldRewrite = context.isSelectedText || contextService.looksLikeRewriteInstruction(spokenText)
+        guard shouldRewrite else {
+            return ContextualRewriteOutcome(attempted: false, rewrittenText: nil)
+        }
+
+        print("✍️ [fastvApp] 触发 AI 上下文回改，目标片段长度: \(context.targetText.count)，范围: \(context.targetRange.location)+\(context.targetRange.length)，scope=\(context.scope)")
+        waveformManager.setAICorrecting()
+
+        do {
+            let rawResult = try await OllamaService.shared.rewriteActiveInputFragment(
+                originalFragment: context.targetText,
+                spokenInstruction: spokenText,
+                scope: context.scope,
+                configuration: configuration
+            )
+            let normalized = ActiveTextInputTextAnalyzer.normalizeRewriteResult(rawResult)
+            let success = contextService.replaceTarget(
+                in: context,
+                with: normalized.text,
+                isDelete: normalized.isDelete
+            )
+            if success {
+                waveformManager.setAICorrected()
+                print("✅ [fastvApp] AI 上下文回改完成，isDelete=\(normalized.isDelete)，结果长度: \(normalized.text.count)")
+                return ContextualRewriteOutcome(attempted: true, rewrittenText: normalized.text)
+            } else if !normalized.isDelete && contextService.selectTarget(in: context) {
+                insertVoiceText(normalized.text, preferences: preferences)
+                waveformManager.setAICorrected()
+                print("✅ [fastvApp] AI 上下文回改通过选区替换完成，结果长度: \(normalized.text.count)")
+                return ContextualRewriteOutcome(attempted: true, rewrittenText: normalized.text)
+            } else {
+                waveformManager.setAICorrectionFailed()
+                print("⚠️ [fastvApp] AI 上下文回改失败：当前输入框不支持直接回写")
+                return ContextualRewriteOutcome(attempted: false, rewrittenText: nil)
+            }
+        } catch {
+            waveformManager.setAICorrectionFailed()
+            print("⚠️ [fastvApp] AI 上下文回改失败: \(error.localizedDescription)")
+            return ContextualRewriteOutcome(attempted: false, rewrittenText: nil)
+        }
     }
-}
 
 private struct ShortcutConfig: Equatable {
     var isEnabled: Bool
     var keyCode: UInt16
     var modifiers: NSEvent.ModifierFlags
+    var secondaryKeyCode: UInt16
+    var secondaryModifiers: NSEvent.ModifierFlags
 }
 
 private var lastShortcutConfig: ShortcutConfig?
@@ -389,6 +401,15 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         // 应用启动时同步一次（覆盖默认 pushToTalk → 用户上次选择）
         GlobalShortcutMonitor.shared.triggerMode = UserPreferences.shared.hotkeyTriggerMode
 
+        // 监听「全局监听语音快捷键」偏好变化，即时刷新菜单栏就绪状态
+        NotificationCenter.default.addObserver(
+            forName: .globalVoiceHotkeyPreferenceChanged,
+            object: nil,
+            queue: .main
+        ) { _ in
+            StatusBarManager.shared.refreshReadiness()
+        }
+
         // 设置 Cmd+, 快捷键打开设置窗口
         setupSettingsShortcut()
         setupInputMethodSettingsObserver()
@@ -461,7 +482,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         _ = MainWindowPresenter.bringToFront()
     }
 
-    /// 监听输入法菜单「打开轻语设置…」的分布式通知（通知不携带任何用户数据）
+    /// 监听输入法菜单「打开轻语设置…」与「IME 设置变更」的分布式通知（通知不携带任何用户数据）
     private func setupInputMethodSettingsObserver() {
         DistributedNotificationCenter.default().addObserver(
             forName: Notification.Name(InputMethodBridgeContract.openSettingsDistributedNotification),
@@ -470,6 +491,17 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         ) { [weak self] _ in
             NSApplication.shared.activate(ignoringOtherApps: true)
             self?.openSettingsWindow()
+        }
+
+        DistributedNotificationCenter.default().addObserver(
+            forName: Notification.Name(InputMethodBridgeContract.imeSettingsUpdatedDistributedNotification),
+            object: nil,
+            queue: .main
+        ) { _ in
+            Task { @MainActor in
+                InputMethodSettingsStore.shared.reload()
+                StatusBarManager.shared.refreshReadiness()
+            }
         }
     }
 
@@ -737,6 +769,23 @@ struct fastvApp: App {
             }
         }
 
+        // 启动 IME 原生热键桥接服务端：轻语输入法内按 Fn 可直接经 IMKit 通道送达，无需辅助功能权限
+        VoiceHotkeyBridgeServer.shared.onHotkeyEvent = { payload in
+            GlobalShortcutMonitor.shared.handleExternalIMEEvent(
+                kind: payload.kind,
+                shortcutKind: payload.shortcutKind,
+                hasCtrl: payload.hasCtrl,
+                timestamp: payload.timestamp
+            )
+        }
+        VoiceHotkeyBridgeServer.shared.onIMESettingsUpdated = {
+            Task { @MainActor in
+                InputMethodSettingsStore.shared.reload()
+                StatusBarManager.shared.refreshReadiness()
+            }
+        }
+        VoiceHotkeyBridgeServer.shared.start()
+
         // 立即注册全局快捷键监听：无窗口进程同样要能听 FN
         setupGlobalShortcut()
 
@@ -887,7 +936,25 @@ struct fastvApp: App {
             print("🎯 [fastvApp] onShortcutReleased 回調被觸發（類型: \(shortcutType)）")
             handleShortcutReleased(shortcutType: shortcutType)
         }
-        
+
+        GlobalShortcutMonitor.shared.onShortcutCancelled = {
+            print("🎯 [fastvApp] onShortcutCancelled 回調被觸發（组合键误触，取消录音）")
+            handleShortcutCancelled()
+        }
+
+        GlobalShortcutMonitor.shared.shouldAcceptNewShortcutPress = {
+            MainActor.assumeIsolated {
+                let globalEnabled = InputMethodSettingsStore.shared.settings.enablesGlobalVoiceHotkey
+                let isQechoSelected = InputMethodBridgeService.shared.isQechoInputSourceSelected
+                let isIMEEnabled = InputMethodInstaller.shared.state == .enabled
+                return VoiceHotkeyActivationPolicy.shouldTriggerNewPress(
+                    globalHotkeyEnabled: globalEnabled,
+                    isQechoInputSourceSelected: isQechoSelected,
+                    isIMEInstalledAndEnabled: isIMEEnabled
+                )
+            }
+        }
+
         applyShortcutConfigIfNeeded(reason: "initial setup")
     }
     
@@ -897,7 +964,9 @@ struct fastvApp: App {
         let newConfig = ShortcutConfig(
             isEnabled: true,
             keyCode: preferences.voiceInputShortcutKeyCode,
-            modifiers: preferences.voiceInputShortcutModifiers
+            modifiers: preferences.voiceInputShortcutModifiers,
+            secondaryKeyCode: preferences.voiceInputWithAIShortcutKeyCode,
+            secondaryModifiers: preferences.voiceInputWithAIShortcutModifiers
         )
         
         if newConfig == lastShortcutConfig {
@@ -907,13 +976,21 @@ struct fastvApp: App {
 
         lastShortcutConfig = newConfig
 
+        // 同步到 IME 共享设置文件，确保 QechoIME 原生通道能识别用户自定义的语音快捷键
+        InputMethodSettingsStore.shared.syncVoiceShortcuts(
+            primaryKeyCode: newConfig.keyCode,
+            primaryModifiersRawValue: newConfig.modifiers.rawValue,
+            aiKeyCode: newConfig.secondaryKeyCode,
+            aiModifiersRawValue: newConfig.secondaryModifiers.rawValue
+        )
+
         print("🔧 [fastvApp] 快捷鍵配置已更新（原因: \(reason)），重新註冊監聽")
         // 傳遞雙快捷鍵配置
         GlobalShortcutMonitor.shared.startMonitoring(
             keyCode: newConfig.keyCode,
             modifiers: newConfig.modifiers,
-            secondaryKeyCode: preferences.voiceInputWithAIShortcutKeyCode,
-            secondaryModifiers: preferences.voiceInputWithAIShortcutModifiers
+            secondaryKeyCode: newConfig.secondaryKeyCode,
+            secondaryModifiers: newConfig.secondaryModifiers
         )
     }
 
@@ -989,6 +1066,7 @@ private static func handleShortcutPressedImmediate(shortcutType: ShortcutType = 
         if needsAI { warmUpLocalAIModelIfNeeded() }
     } catch {
         voiceSessions.removeValue(forKey: session.capture.id)
+        GlobalShortcutMonitor.shared.resetTriggerState()
         print("[VoiceCapture] event=start_failed reason=\(error.localizedDescription)")
         if let voiceError = error as? VoiceInputError {
             switch voiceError {
@@ -1048,13 +1126,29 @@ private static func handleShortcutPressedImmediate(shortcutType: ShortcutType = 
 
 @MainActor
 private static func handleShortcutReleased(shortcutType: ShortcutType = .voiceInput) {
-    guard let active = captureCoordinator.active, let session = voiceSessions[active.id],
-          session.shortcutType == shortcutType else { return }
+    // 只要存在活跃录音会话就必须响应松键结束：
+    // 此前按 session.shortcutType == shortcutType 强过滤，会导致按住 Fn 途中碰到 Ctrl
+    // 或在 toggle/hybrid 模式下换键停录时把释放事件直接丢弃，造成松手后一直录制。
+    guard let active = captureCoordinator.active, let session = voiceSessions[active.id] else { return }
     let configured = max(0, min(1, UserPreferences.shared.voiceInputReleaseTailBufferSeconds))
     let tail = session.silenceDetector.remainingReleaseBuffer(configured)
     session.silenceDetector.onSilenceDetected = nil
     guard captureCoordinator.releaseActive(tailBuffer: tail) === active else { return }
     Task { @MainActor in await finishVoiceInputSession(session) }
+}
+
+@MainActor
+private static func handleShortcutCancelled() {
+    guard let active = captureCoordinator.active, let session = voiceSessions[active.id] else { return }
+    session.silenceDetector.onSilenceDetected = nil
+    session.incrementalTask?.cancel()
+    session.batchTasks.forEach { $0.cancel() }
+    captureCoordinator.cancel(active)
+    if captureCoordinator.ownsPresentation(active) {
+        WaveformWindowManager.shared.hide()
+    }
+    voiceSessions.removeValue(forKey: active.id)
+    print("🚫 [fastvApp] 已取消当前录音会话 session_id=\(active.id)")
 }
 
 @MainActor
@@ -1197,14 +1291,14 @@ private static func finishVoiceInputSession(_ session: VoiceInputSession) async 
             }
             
             let shouldDoAI = needsAI && aiConfiguration != nil
-            if shouldDoAI && session.shortcutType == .voiceInputWithAI {
+            if shouldDoAI {
                 let rewriteOutcome = await performContextualRewriteIfNeeded(
                     spokenText: text,
                     preferences: preferences,
                     waveformManager: waveformManager, configuration: aiConfiguration
                 )
                 if rewriteOutcome.attempted {
-                    if let rewrittenText = rewriteOutcome.rewrittenText {
+                    if let rewrittenText = rewriteOutcome.rewrittenText, !rewrittenText.isEmpty {
                         evaluation?.record.finalText = rewrittenText
                         evaluation?.record.status = "rewritten"
                         let audioSec = session.audioSeconds > 0 ? session.audioSeconds : nil
@@ -1306,14 +1400,14 @@ private static func finishVoiceInputSession(_ session: VoiceInputSession) async 
                 print("⚠️ [fastvApp] 用戶按下了 AI 校正快捷鍵，但 AI 服務未配置，跳過 AI 校正")
             }
 
-            if shouldDoAI && session.shortcutType == .voiceInputWithAI {
+            if shouldDoAI {
                 let rewriteOutcome = await performContextualRewriteIfNeeded(
                     spokenText: text,
                     preferences: preferences,
                     waveformManager: waveformManager, configuration: aiConfiguration
                 )
                 if rewriteOutcome.attempted {
-                    if let rewrittenText = rewriteOutcome.rewrittenText {
+                    if let rewrittenText = rewriteOutcome.rewrittenText, !rewrittenText.isEmpty {
                         evaluation?.record.finalText = rewrittenText
                         evaluation?.record.status = "rewritten"
                         VoiceInputHistoryManager.shared.add(

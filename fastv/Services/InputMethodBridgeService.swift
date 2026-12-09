@@ -60,9 +60,55 @@ final class InputMethodBridgeService {
         )?.ok ?? false
     }
 
+    /// 经 IMKit 原生通道读取当前活跃输入框的整段文本与选区
+    func readInputContext(maxLength: Int = 4000) -> InputContextReadReply? {
+        guard isQechoInputSourceSelected else { return nil }
+        guard let requestData = try? InputContextReadRequest(maxLength: maxLength).encoded(),
+              let replyData = sendRawRequest(
+                messageID: InputMethodBridgeContract.readInputContextMessageID,
+                data: requestData
+              ),
+              let reply = try? InputContextReadReply.decode(replyData),
+              reply.ok else {
+            return nil
+        }
+        return reply
+    }
+
+    /// 经 IMKit 原生通道回删并替换当前活跃输入框指定区间文本（replacement 为空表示纯回删）
+    func replaceRangeViaInputMethod(location: Int, length: Int, replacement: String) -> Bool {
+        guard isQechoInputSourceSelected else { return false }
+        guard let requestData = try? VoiceReplaceRangePayload(
+            location: location,
+            length: length,
+            replacement: replacement
+        ).encoded(),
+              let reply = sendRequest(
+                messageID: InputMethodBridgeContract.replaceInputRangeMessageID,
+                data: requestData
+              ) else {
+            return false
+        }
+        if !reply.ok {
+            print("⚠️ [InputMethodBridge] 输入法侧未接受区间替换: \(reply.reason ?? "unknown")")
+        }
+        return reply.ok
+    }
+
     // MARK: - Private
 
     private func sendRequest(messageID: Int32, data: Data) -> VoiceCommitReply? {
+        guard let replyData = sendRawRequest(messageID: messageID, data: data) else {
+            return nil
+        }
+        guard let reply = try? VoiceCommitReply.decode(replyData) else {
+            print("⚠️ [InputMethodBridge] 回执解析失败")
+            return nil
+        }
+        return reply
+    }
+
+    private func sendRawRequest(messageID: Int32, data: Data) -> Data? {
         guard let remotePort = CFMessagePortCreateRemote(
             kCFAllocatorDefault,
             InputMethodBridgeContract.voiceCommitPortName as CFString
@@ -87,10 +133,6 @@ final class InputMethodBridgeService {
             print("⚠️ [InputMethodBridge] 发送失败或超时 status=\(status) messageID=\(messageID)")
             return nil
         }
-        guard let reply = try? VoiceCommitReply.decode(replyData) else {
-            print("⚠️ [InputMethodBridge] 回执解析失败")
-            return nil
-        }
-        return reply
+        return replyData
     }
 }

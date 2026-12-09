@@ -115,9 +115,8 @@ class WaveformWindowManager: ObservableObject {
         print("📊 [WaveformWindowManager] 窗口层级: \(window.level.rawValue)")
         print("📊 [WaveformWindowManager] 窗口alpha: \(window.alphaValue)")
         
-        // 立即显示窗口（同步）
-        window.orderFrontRegardless()  // 强制显示在最前面
-        window.makeKeyAndOrderFront(nil)
+        // 立即显示窗口（同步）；非激活浮层只用 orderFrontRegardless，不调用 makeKeyAndOrderFront 避免干扰焦点与按键释放事件
+        window.orderFrontRegardless()
         
         // 立即检查状态
         print("📊 [WaveformWindowManager] 窗口显示后状态:")

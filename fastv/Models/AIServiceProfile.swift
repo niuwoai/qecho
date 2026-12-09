@@ -13,6 +13,7 @@ enum AIProtocolType: String, Codable, CaseIterable {
     case azureOpenAI = "azure_openai"
     case dashScope = "dashscope"
     case ollama = "ollama"
+    case magpie = "magpie"              // Magpie 本地 AI 网关 (getmagpie.ai)
     case claude = "claude"
     case someIM = "some_im"
     case gemini = "gemini"
@@ -32,6 +33,8 @@ enum AIProtocolType: String, Codable, CaseIterable {
             return "阿里云 DashScope"
         case .ollama:
             return "Ollama (本地)"
+        case .magpie:
+            return "Magpie (本地网关)"
         case .claude:
             return "Claude (Anthropic)"
         case .someIM:
@@ -62,6 +65,8 @@ enum AIProtocolType: String, Codable, CaseIterable {
             return "cloud.sun.fill"
         case .ollama:
             return "server.rack"
+        case .magpie:
+            return "bird.fill"
         case .claude:
             return "brain.head.profile"
         case .someIM:
@@ -92,6 +97,8 @@ enum AIProtocolType: String, Codable, CaseIterable {
             return "https://dashscope.aliyuncs.com/compatible-mode/v1"
         case .ollama:
             return "http://127.0.0.1:11434"
+        case .magpie:
+            return MagpieEndpointHelper.defaultEndpoint
         case .claude:
             return "https://api.anthropic.com/v1"
         case .someIM:
@@ -114,7 +121,7 @@ enum AIProtocolType: String, Codable, CaseIterable {
     /// 是否需要 API Key
     var requiresAPIKey: Bool {
         switch self {
-        case .ollama:
+        case .ollama, .magpie:
             return false
         default:
             return true
@@ -142,6 +149,8 @@ enum AIProtocolType: String, Codable, CaseIterable {
             return ["qwen-flash", "qwen3.5-flash", "qwen3.5-plus", "qwen-turbo", "qwen-plus", "qwen-max", "qwen-max-longcontext", "qwen-vl-plus", "qwen-vl-max"]
         case .ollama:
             return ["gemma4:e4b-it-qat", "gemma4:e2b-it-qat", "gemma2:2b", "qwen2.5:7b", "llama3.2:3b", "deepseek-r1:1.5b"]
+        case .magpie:
+            return ["gpt-4o-mini", "gpt-4o", "claude-3-5-sonnet-latest", "gemini-2.5-flash"]
         case .claude:
             return ["claude-3-5-sonnet-20241022", "claude-3-opus-20240229", "claude-3-sonnet-20240229"]
         case .someIM:
@@ -175,8 +184,8 @@ enum AIProtocolType: String, Codable, CaseIterable {
             return m.contains("claude-3")
         case .gemini:
             return m.contains("gemini-1.5") || m.contains("gemini-2")
-        case .openRouter, .someIM, .custom:
-            return m.contains("vision") || m.contains("vl") || m.contains("4o") || m.contains("gpt-4")
+        case .openRouter, .someIM, .custom, .magpie:
+            return m.contains("vision") || m.contains("vl") || m.contains("4o") || m.contains("gpt-4") || m.contains("claude") || m.contains("gemini")
         case .ollama:
             return m.contains("llava") || m.contains("vision") || m.contains("qwen-vl")
         }
@@ -193,6 +202,8 @@ enum AIProtocolType: String, Codable, CaseIterable {
             // 本地模型不等于快：实测 gemma4:e4b-it-qat 关思考后冷启动 8 秒（含 6.5 秒加载）、
             // 热调用 1.6 秒；换更大的模型或开着思考只会更久。留 60 秒，够冷加载也不至于死等。
             return 60.0
+        case .magpie:
+            return 60.0      // 本地网关可能路由到本地模型或云端推理模型
         case .dashScope:
             return 60.0      // DashScope 云端 API，推理较慢
         case .claude:
@@ -244,6 +255,65 @@ enum AIProtocolType: String, Codable, CaseIterable {
         default:
             return nil
         }
+    }
+}
+
+/// Magpie (getmagpie.ai) 本地网关端点与端口解析辅助
+enum MagpieEndpointHelper {
+    static let defaultHost = "127.0.0.1"
+    static let defaultPort = 3425
+    static let defaultEndpoint = "http://127.0.0.1:3425/v1"
+    static let homepageURL = "https://getmagpie.ai"
+
+    /// 从端点地址中提取端口号，解析失败或未指定时回落默认 3425
+    static func extractPort(from endpoint: String) -> Int {
+        let trimmed = endpoint.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty,
+              let components = URLComponents(string: trimmed),
+              let port = components.port,
+              (1...65535).contains(port) else {
+            return defaultPort
+        }
+        return port
+    }
+
+    /// 保持 scheme / host / path（默认 `/v1`）不变，仅更新端口号
+    static func replacingPort(in endpoint: String, with port: Int) -> String {
+        let clampedPort = min(max(port, 1), 65535)
+        let trimmed = endpoint.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !trimmed.isEmpty, var components = URLComponents(string: trimmed), components.host != nil {
+            components.port = clampedPort
+            if components.path.isEmpty || components.path == "/" {
+                components.path = "/v1"
+            }
+            if let updated = components.string {
+                return updated
+            }
+        }
+        return "http://\(defaultHost):\(clampedPort)/v1"
+    }
+
+    /// 从任意形式的 Magpie 端点构建 `/v1/models` 列表接口地址
+    static func modelsURL(from endpoint: String) -> URL? {
+        var clean = endpoint.trimmingCharacters(in: .whitespacesAndNewlines)
+        if clean.isEmpty { clean = defaultEndpoint }
+        while clean.hasSuffix("/") {
+            clean.removeLast()
+        }
+        let lower = clean.lowercased()
+        if lower.hasSuffix("/v1/chat/completions") {
+            clean = String(clean.dropLast("/chat/completions".count))
+        } else if lower.hasSuffix("/chat/completions") {
+            clean = String(clean.dropLast("/chat/completions".count))
+        } else if lower.hasSuffix("/v1/responses") {
+            clean = String(clean.dropLast("/responses".count))
+        } else if lower.hasSuffix("/v1/messages") {
+            clean = String(clean.dropLast("/messages".count))
+        }
+        if clean.lowercased().hasSuffix("/v1") {
+            return URL(string: "\(clean)/models")
+        }
+        return URL(string: "\(clean)/v1/models")
     }
 }
 

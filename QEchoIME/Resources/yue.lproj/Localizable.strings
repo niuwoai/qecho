@@ -6,3 +6,4 @@
 "ime.menu.switchToEnglish" = "轉去英文輸入";
 "ime.menu.switchToChinese" = "轉去中文輸入";
 "ime.menu.fullShape" = "用全形符號";
+"ime.menu.globalVoiceHotkey" = "全域監聽語音快捷鍵";

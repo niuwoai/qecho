@@ -693,3 +693,12 @@
 "about.app.museEditor.summary" = "マルチタブと LSP に対応した、ネイティブで完全ローカルの macOS コード／テキストエディタ。";
 "about.app.fileWand.name" = "FileWand";
 "about.app.fileWand.summary" = "Finder の右クリックから変換や処理を一発実行できる、ローカル優先のファイル操作ツール。";
+"ime.voice.globalHotkey.toggle" = "音声ショートカットをグローバル監視";
+"ime.voice.globalHotkey.hint" = "オンにすると、Qecho IME に切り替えていない状態でもショートカット（Fn など）で音声入力を開始できます。オフの場合は Qecho IME 有効時のみ反応します。";
+"ime.voice.globalHotkey.accessibilityRequired" = "グローバル監視にはアクセシビリティ権限が必要です。";
+"ai.magpie.port" = "ゲートウェイポート";
+"ai.magpie.port.reset" = "3425 に戻す";
+"ai.magpie.apikey.optional" = "任意（ローカルゲートウェイは通常空欄）";
+"ai.magpie.fetch.models" = "Magpie からモデル一覧を取得";
+"ai.magpie.models.available" = "Magpie 利用可能モデル";
+"ai.service.footer.magpie" = "Magpie (getmagpie.ai) ローカル AI ゲートウェイはデフォルトで 3425 番ポート（http://127.0.0.1:3425/v1）で動作します。ポートやエンドポイントは自由に変更でき、API Key は任意です。";

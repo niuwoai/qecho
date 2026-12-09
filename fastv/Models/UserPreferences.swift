@@ -123,6 +123,7 @@ class UserPreferences: ObservableObject {
         static let aiServiceProfiles = "aiServiceProfiles"
         static let aiScenarioBindings = "aiScenarioBindings"
         static let hasMigratedAIConfig = "hasMigratedAIConfig"
+        static let hasSeededMagpieDefaultProfile = "hasSeededMagpieDefaultProfile"
         // 邮箱相关设置
         static let emailShowImages = "emailShowImages"
         static let emailShowAttachments = "emailShowAttachments"
@@ -1133,6 +1134,40 @@ class UserPreferences: ObservableObject {
         // 如果没有配置，创建默认配置
         if aiServiceProfiles.isEmpty {
             createDefaultAIServiceProfiles()
+            defaults.set(true, forKey: Keys.hasSeededMagpieDefaultProfile)
+        } else {
+            seedBuiltInMagpieProfileIfNeeded()
+        }
+    }
+
+    /// 内置 Magpie (本地网关) 配置补种逻辑：老用户升级后无需手动添加，若用户日后主动删除则不再重复插入。
+    static func seedBuiltInMagpieIfNeeded(
+        in profiles: [AIServiceProfile],
+        alreadySeeded: Bool
+    ) -> (profiles: [AIServiceProfile], didInsert: Bool) {
+        guard !alreadySeeded else { return (profiles, false) }
+        guard !profiles.contains(where: { $0.protocolType == .magpie }) else {
+            return (profiles, false)
+        }
+        var updated = profiles
+        let magpie = AIServiceProfile.createDefault(for: .magpie).with(name: "Magpie (本地网关)")
+        let insertIndex = updated.firstIndex(where: { $0.protocolType == .ollama }).map { $0 + 1 } ?? 0
+        updated.insert(magpie, at: min(insertIndex, updated.count))
+        return (updated, true)
+    }
+
+    private func seedBuiltInMagpieProfileIfNeeded() {
+        let alreadySeeded = defaults.bool(forKey: Keys.hasSeededMagpieDefaultProfile)
+        let result = Self.seedBuiltInMagpieIfNeeded(in: aiServiceProfiles, alreadySeeded: alreadySeeded)
+        if result.didInsert {
+            aiServiceProfiles = result.profiles
+            if let encoded = try? JSONEncoder().encode(aiServiceProfiles) {
+                defaults.set(encoded, forKey: Keys.aiServiceProfiles)
+            }
+            print("✅ [UserPreferences] 已为现有配置自动内置 Magpie (本地网关)")
+        }
+        if !alreadySeeded {
+            defaults.set(true, forKey: Keys.hasSeededMagpieDefaultProfile)
         }
     }
     
@@ -1189,6 +1224,7 @@ class UserPreferences: ObservableObject {
         
         let defaultProfiles: [AIServiceProfile] = [
             AIServiceProfile.createDefault(for: .ollama).with(name: "Ollama (本地)", isDefault: true),
+            AIServiceProfile.createDefault(for: .magpie).with(name: "Magpie (本地网关)"),
             AIServiceProfile.createDefault(for: .openAI).with(name: "OpenAI"),
             AIServiceProfile.createDefault(for: .dashScope).with(name: "阿里云 DashScope"),
             AIServiceProfile.createDefault(for: .zhipuAI).with(name: "智谱 AI"),

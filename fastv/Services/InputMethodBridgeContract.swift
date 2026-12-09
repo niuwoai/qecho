@@ -21,10 +21,21 @@ enum InputMethodBridgeContract {
     /// 语音上屏 CFMessagePort 端口名（IME 进程作为服务端监听）
     static let voiceCommitPortName = "com.17push.musetype.ime.voice-commit"
 
+    /// 语音热键桥接 CFMessagePort 端口名（主 App 作为服务端监听，接收 QechoIME 原生通道转发的 Fn 等快捷键事件）
+    static let voiceHotkeyPortName = "com.17push.musetype.main.voice-hotkey"
+
     /// CFMessagePort 消息类型：语音上屏（载荷 VoiceCommitPayload）
     static let voiceCommitMessageID: Int32 = 1
     /// CFMessagePort 消息类型：设置变更通知（无载荷，IME 收到后重读设置文件）
     static let settingsChangedMessageID: Int32 = 2
+    /// CFMessagePort 消息类型：读取当前活跃输入框文本上下文（载荷 InputContextReadRequest → 回执 InputContextReadReply）
+    static let readInputContextMessageID: Int32 = 3
+    /// CFMessagePort 消息类型：回删并替换当前活跃输入框指定区间文本（载荷 VoiceReplaceRangePayload → 回执 VoiceCommitReply）
+    static let replaceInputRangeMessageID: Int32 = 4
+    /// CFMessagePort 消息类型：IME 转发的语音热键事件（载荷 VoiceHotkeyEventPayload）
+    static let voiceHotkeyEventMessageID: Int32 = 10
+    /// CFMessagePort 消息类型：IME 菜单修改了设置，通知主 App 重读（无载荷）
+    static let imeSettingsUpdatedFromIMEMessageID: Int32 = 11
 
     /// 桥接协议版本；载荷字段变化时递增（消息类型新增不递增，保持升级窗口内新旧互通）
     static let protocolVersion = 1
@@ -37,6 +48,8 @@ enum InputMethodBridgeContract {
 
     /// 主 App 打开设置窗口的分布式通知名（输入法菜单「轻语设置…」触发；不携带任何用户数据）
     static let openSettingsDistributedNotification = "com.17push.musetype.ime.open-settings"
+    /// IME 菜单修改设置后的分布式通知名（主 App 收到后同步全局监听开关等状态）
+    static let imeSettingsUpdatedDistributedNotification = "com.17push.musetype.ime.settings-updated"
 
     /// IME 用户数据目录：~/Library/Application Support/QechoIME/
     /// 与 RimeEngine 的 user_data_dir 保持一致；主 App 与 IME 进程都按此路径读写。
@@ -95,6 +108,173 @@ struct VoiceCommitReply: Codable, Equatable {
 
     static func decode(_ data: Data) throws -> VoiceCommitReply {
         try JSONDecoder().decode(VoiceCommitReply.self, from: data)
+    }
+}
+
+/// 读取当前活跃输入框文本上下文请求（经 IMKit 原生通道，支持网页/原生输入框）
+struct InputContextReadRequest: Codable, Equatable {
+    let version: Int
+    let maxLength: Int
+
+    init(maxLength: Int = 4000) {
+        self.version = InputMethodBridgeContract.protocolVersion
+        self.maxLength = max(1, maxLength)
+    }
+
+    func encoded() throws -> Data {
+        try JSONEncoder().encode(self)
+    }
+
+    static func decode(_ data: Data) throws -> InputContextReadRequest {
+        let req = try JSONDecoder().decode(InputContextReadRequest.self, from: data)
+        guard req.version <= InputMethodBridgeContract.protocolVersion else {
+            throw VoiceCommitPayload.PayloadError.unsupportedVersion(req.version)
+        }
+        return req
+    }
+}
+
+/// 读取当前活跃输入框文本上下文回执
+struct InputContextReadReply: Codable, Equatable {
+    let ok: Bool
+    let reason: String?
+    /// 读取到的文本窗口（UTF-16 起点为 windowLocation）
+    let text: String?
+    let windowLocation: Int
+    /// 宿主当前选区（UTF-16 偏移与长度）
+    let selectionLocation: Int
+    let selectionLength: Int
+    /// 若宿主有选区，直接附带选中文本
+    let selectedText: String?
+
+    func encoded() throws -> Data {
+        try JSONEncoder().encode(self)
+    }
+
+    static func decode(_ data: Data) throws -> InputContextReadReply {
+        try JSONDecoder().decode(InputContextReadReply.self, from: data)
+    }
+}
+
+/// 回删并替换当前输入框指定区间的载荷（replacement 为空字符串表示纯回删）
+struct VoiceReplaceRangePayload: Codable, Equatable {
+    let version: Int
+    let location: Int
+    let length: Int
+    let replacement: String
+
+    init(location: Int, length: Int, replacement: String) {
+        self.version = InputMethodBridgeContract.protocolVersion
+        self.location = max(0, location)
+        self.length = max(0, length)
+        self.replacement = replacement
+    }
+
+    func encoded() throws -> Data {
+        try JSONEncoder().encode(self)
+    }
+
+    static func decode(_ data: Data) throws -> VoiceReplaceRangePayload {
+        let payload = try JSONDecoder().decode(VoiceReplaceRangePayload.self, from: data)
+        guard payload.version <= InputMethodBridgeContract.protocolVersion else {
+            throw VoiceCommitPayload.PayloadError.unsupportedVersion(payload.version)
+        }
+        return payload
+    }
+}
+
+/// IME 原生通道转发给主 App 的语音热键事件类型
+enum VoiceHotkeyEventKind: String, Codable, Equatable {
+    case press
+    case release
+    case cancel
+}
+
+/// 语音热键对应的模式（纯语音 / 语音+AI）
+enum VoiceHotkeyShortcutKind: String, Codable, Equatable {
+    case voiceInput
+    case voiceInputWithAI
+}
+
+/// IME 转发给主 App 的语音热键载荷（不依赖 AppKit，两 target 与单测共用）
+struct VoiceHotkeyEventPayload: Codable, Equatable {
+    let version: Int
+    let kind: VoiceHotkeyEventKind
+    let shortcutKind: VoiceHotkeyShortcutKind
+    let hasCtrl: Bool
+    /// NSEvent.timestamp（自系统开机以来的单调秒数，跨进程同源，用于与全局监听去重）
+    let timestamp: TimeInterval
+
+    init(
+        kind: VoiceHotkeyEventKind,
+        shortcutKind: VoiceHotkeyShortcutKind,
+        hasCtrl: Bool,
+        timestamp: TimeInterval
+    ) {
+        self.version = InputMethodBridgeContract.protocolVersion
+        self.kind = kind
+        self.shortcutKind = shortcutKind
+        self.hasCtrl = hasCtrl
+        self.timestamp = timestamp
+    }
+
+    enum PayloadError: Error, Equatable {
+        case unsupportedVersion(Int)
+    }
+
+    func encoded() throws -> Data {
+        try JSONEncoder().encode(self)
+    }
+
+    static func decode(_ data: Data) throws -> VoiceHotkeyEventPayload {
+        let payload = try JSONDecoder().decode(VoiceHotkeyEventPayload.self, from: data)
+        guard payload.version <= InputMethodBridgeContract.protocolVersion else {
+            throw PayloadError.unsupportedVersion(payload.version)
+        }
+        return payload
+    }
+}
+
+/// 共享的语音快捷键绑定（由主 App 写入 IMESettings，供 QechoIME 原生识别）
+struct VoiceShortcutBinding: Codable, Equatable {
+    var keyCode: UInt16
+    var modifiersRawValue: UInt
+
+    /// Control 修饰位（与 NSEvent.ModifierFlags.control.rawValue 一致，避免引入 AppKit）
+    static let controlModifierMask: UInt = 1 << 18
+    /// 常规修饰位掩码（Shift | Control | Option | Command）
+    static let standardModifierMask: UInt = (1 << 17) | (1 << 18) | (1 << 19) | (1 << 20)
+
+    static let defaultPrimary = VoiceShortcutBinding(keyCode: 0x3F, modifiersRawValue: 0)
+    static let defaultAI = VoiceShortcutBinding(keyCode: 0x3F, modifiersRawValue: controlModifierMask)
+
+    var normalizedModifiersRawValue: UInt {
+        modifiersRawValue & Self.standardModifierMask
+    }
+}
+
+/// 语音快捷键作用域决策：决定非轻语输入法状态下是否响应全局快捷键
+enum VoiceHotkeyActivationPolicy {
+    /// 判断主 App 监听器是否应响应一次「新的快捷键按下」。
+    /// 松开事件与「停止进行中的录音」不受此限制，防止切换输入法后无法结束录音。
+    static func shouldTriggerNewPress(
+        globalHotkeyEnabled: Bool,
+        isQechoInputSourceSelected: Bool,
+        isIMEInstalledAndEnabled: Bool
+    ) -> Bool {
+        if globalHotkeyEnabled { return true }
+        if isQechoInputSourceSelected { return true }
+        if !isIMEInstalledAndEnabled { return true }
+        return false
+    }
+
+    /// 当前模式下是否必须拥有辅助功能权限才能响应快捷键。
+    /// 当轻语输入法已启用且未开启全局监听时，IMKit 原生通道可直接传递 Fn，不强制告警。
+    static func requiresAccessibilityPermission(
+        globalHotkeyEnabled: Bool,
+        isIMEInstalledAndEnabled: Bool
+    ) -> Bool {
+        globalHotkeyEnabled || !isIMEInstalledAndEnabled
     }
 }
 
@@ -399,6 +579,13 @@ struct IMESettings: Codable, Equatable {
     var candidatePageSize: Int?
     /// 候选窗外观；旧设置文件无此字段时解码为 nil，经 `appearance` 计算属性回落默认值
     var candidateAppearance: CandidateAppearance?
+    /// 是否全局监听语音快捷键（即使当前未切换到轻语输入法也能按快捷键开启语音输入）。
+    /// 旧设置文件无此字段时解码为 nil，默认 false（仅在轻语输入法状态下响应）。
+    var enableGlobalVoiceHotkey: Bool?
+    /// 同步自 UserPreferences 的主语音快捷键（供 QechoIME 原生通道识别）
+    var primaryVoiceShortcut: VoiceShortcutBinding?
+    /// 同步自 UserPreferences 的 AI 校正语音快捷键（供 QechoIME 原生通道识别）
+    var aiVoiceShortcut: VoiceShortcutBinding?
 
     /// 候选个数允许范围
     static let pageSizeRange = 5...9
@@ -409,11 +596,29 @@ struct IMESettings: Codable, Equatable {
         schemaId: IMESchema.mixed.rawValue,
         enableUserDict: true,
         candidatePageSize: defaultPageSize,
-        candidateAppearance: .default
+        candidateAppearance: .default,
+        enableGlobalVoiceHotkey: false,
+        primaryVoiceShortcut: .defaultPrimary,
+        aiVoiceShortcut: .defaultAI
     )
 
     var schema: IMESchema {
         IMESchema(rawValue: schemaId) ?? .mixed
+    }
+
+    /// 全局监听语音快捷键读取入口（缺失时回落 false）
+    var enablesGlobalVoiceHotkey: Bool {
+        enableGlobalVoiceHotkey ?? false
+    }
+
+    /// 主语音快捷键读取入口（缺失时回落默认 Fn）
+    var resolvedPrimaryVoiceShortcut: VoiceShortcutBinding {
+        primaryVoiceShortcut ?? .defaultPrimary
+    }
+
+    /// AI 校正语音快捷键读取入口（缺失时回落默认 Fn+Control）
+    var resolvedAIVoiceShortcut: VoiceShortcutBinding {
+        aiVoiceShortcut ?? .defaultAI
     }
 
     /// 候选个数读取入口：缺失或越界时钳制到 5~9

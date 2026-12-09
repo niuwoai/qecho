@@ -31,6 +31,12 @@ final class HotkeyTriggerStateMachine {
     /// 当前触发模式
     var mode: HotkeyTriggerMode = .pushToTalk
 
+    /// 原始按下经过状态机后的结果
+    enum PressOutcome: Equatable {
+        case started
+        case stopped
+    }
+
     /// 有效 press 回调（驱动开始录音）
     var onPress: ((ShortcutType, Bool) -> Void)?
 
@@ -39,6 +45,11 @@ final class HotkeyTriggerStateMachine {
 
     /// hybrid 模式下"短按 vs 长按"的判定阈值（秒）。默认 0.25s。
     var hybridDecisionInterval: TimeInterval = 0.25
+
+    /// 当前是否处于 toggle / hybrid 已锁存录音状态（再按一次将结束录音，不受输入法作用域拦截）
+    var isLatchedOrActive: Bool {
+        toggleActive || hybridLatched
+    }
 
     // MARK: - 内部状态
 
@@ -65,18 +76,22 @@ final class HotkeyTriggerStateMachine {
     // MARK: - 公开 API
 
     /// 原始按键按下
-    func handleRawPress(type: ShortcutType, hasCtrl: Bool) {
+    @discardableResult
+    func handleRawPress(type: ShortcutType, hasCtrl: Bool) -> PressOutcome {
         switch mode {
         case .pushToTalk:
             onPress?(type, hasCtrl)
+            return .started
 
         case .toggle:
             if toggleActive {
                 toggleActive = false
                 onRelease?(type, hasCtrl)
+                return .stopped
             } else {
                 toggleActive = true
                 onPress?(type, hasCtrl)
+                return .started
             }
 
         case .hybrid:
@@ -84,12 +99,13 @@ final class HotkeyTriggerStateMachine {
                 // 已 latch（前一次短按之后），本次按下视为"第二次 tap"，结束录音
                 hybridLatched = false
                 onRelease?(type, hasCtrl)
-                return
+                return .stopped
             }
             // 新一轮录音：立刻 fire press（避免首字丢失），并进入未决期
             onPress?(type, hasCtrl)
             hybridAwaitingDecision = true
             startHybridDecisionTimer()
+            return .started
         }
     }
 
@@ -116,6 +132,14 @@ final class HotkeyTriggerStateMachine {
         }
     }
 
+    /// 取消刚刚由本次按键启动的录音（例如按住 Fn 期间又按了其他键变成组合键）。
+    func cancelActiveStart() {
+        toggleActive = false
+        hybridLatched = false
+        hybridAwaitingDecision = false
+        cancelHybridDecisionTimer()
+    }
+
     /// 监听器停止 / 重置（清空 latched / awaiting / toggle 状态，避免下一轮误触）
     func reset() {
         toggleActive = false
@@ -133,12 +157,14 @@ final class HotkeyTriggerStateMachine {
                 self?.hybridDecisionFired()
             }
         } else {
-            hybridDecisionTimer = Timer.scheduledTimer(
-                withTimeInterval: hybridDecisionInterval,
+            let timer = Timer(
+                timeInterval: hybridDecisionInterval,
                 repeats: false
             ) { [weak self] _ in
                 self?.hybridDecisionFired()
             }
+            RunLoop.main.add(timer, forMode: .common)
+            hybridDecisionTimer = timer
         }
     }
 

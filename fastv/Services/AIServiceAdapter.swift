@@ -44,6 +44,14 @@ class AIServiceAdapter {
         switch profile.protocolType {
         case .openAI, .azureOpenAI, .someIM, .openRouter:
             path = "/chat/completions"
+        case .magpie:
+            // Magpie (getmagpie.ai) 本地网关默认暴露 http://127.0.0.1:3425/v1；
+            // 无论用户填 http://127.0.0.1:3425/v1 还是 http://127.0.0.1:3425 都能正确拼出 /v1/chat/completions
+            if lowercased.hasSuffix("/v1") {
+                path = "/chat/completions"
+            } else {
+                path = "/v1/chat/completions"
+            }
         case .dashScope:
             // DashScope 需要根据内容类型选择端点，默认使用文本生成
             // 如果 endpoint 已经包含 /compatible-mode/v1，只添加 /chat/completions
@@ -123,8 +131,8 @@ class AIServiceAdapter {
         let usesDashScopeCompatibleMode = endpoint.contains("compatible-mode") || endpoint.contains("/chat/completions")
         
         switch profile.protocolType {
-        case .openAI, .azureOpenAI, .someIM, .openRouter, .zhipuAI:
-            // OpenAI 兼容格式（智谱 AI 使用 OpenAI 兼容接口）
+        case .openAI, .azureOpenAI, .someIM, .openRouter, .zhipuAI, .magpie:
+            // OpenAI 兼容格式（智谱 AI、Magpie 本地网关均兼容）
             var body: [String: Any] = [
                 "model": effectiveModel,
                 "messages": messages
@@ -385,13 +393,19 @@ class AIServiceAdapter {
         let dashScopeUsesCompatibleMode = endpoint.contains("compatible-mode") || endpoint.contains("/chat/completions")
         
         switch profile.protocolType {
-        case .openAI, .azureOpenAI, .someIM, .openRouter, .zhipuAI, .miniMaxCN, .miniMaxGlobal:
-            // OpenAI 格式（智谱、MiniMax 均兼容）
+        case .openAI, .azureOpenAI, .someIM, .openRouter, .zhipuAI, .miniMaxCN, .miniMaxGlobal, .magpie:
+            // OpenAI 格式（智谱、MiniMax、Magpie 均兼容）
             if let choices = json["choices"] as? [[String: Any]],
                let firstChoice = choices.first,
-               let message = firstChoice["message"] as? [String: Any],
-               let content = message["content"] as? String {
-                responseText = content.trimmingCharacters(in: .whitespacesAndNewlines)
+               let message = firstChoice["message"] as? [String: Any] {
+                if let content = message["content"] as? String {
+                    responseText = content.trimmingCharacters(in: .whitespacesAndNewlines)
+                } else if let contentArray = message["content"] as? [[String: Any]] {
+                    let parts = contentArray.compactMap { $0["text"] as? String }
+                    responseText = parts.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
+                } else {
+                    throw AIServiceError.invalidResponse
+                }
             } else {
                 throw AIServiceError.invalidResponse
             }
@@ -542,7 +556,7 @@ extension AIServiceAdapter {
         var result = body
         switch profile.protocolType {
         case .openAI, .azureOpenAI, .someIM, .openRouter, .zhipuAI,
-             .miniMaxCN, .miniMaxGlobal, .custom:
+             .miniMaxCN, .miniMaxGlobal, .magpie, .custom:
             result["stream"] = true
         case .dashScope:
             let endpoint = profile.effectiveEndpoint.lowercased()
@@ -614,7 +628,7 @@ extension AIServiceAdapter {
 
         switch profile.protocolType {
         case .openAI, .azureOpenAI, .someIM, .openRouter, .zhipuAI,
-             .miniMaxCN, .miniMaxGlobal, .custom:
+             .miniMaxCN, .miniMaxGlobal, .magpie, .custom:
             return extractOpenAIDelta(from: json)
         case .dashScope:
             let endpoint = profile.effectiveEndpoint.lowercased()

@@ -38,6 +38,39 @@ struct InputMethodSettingsSection: View {
                     .foregroundStyle(.red)
             }
 
+            VStack(alignment: .leading, spacing: 6) {
+                Toggle(
+                    NSLocalizedString("ime.voice.globalHotkey.toggle", comment: ""),
+                    isOn: Binding(
+                        get: { imeSettings.settings.enablesGlobalVoiceHotkey },
+                        set: { enabled in
+                            imeSettings.setGlobalVoiceHotkeyEnabled(enabled)
+                            if enabled {
+                                AccessibilityTrustWatcher.shared.startIfNeeded()
+                            }
+                        }
+                    )
+                )
+                Text(NSLocalizedString("ime.voice.globalHotkey.hint", comment: ""))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                if imeSettings.settings.enablesGlobalVoiceHotkey && !AccessibilityTrustWatcher.isTrusted {
+                    HStack(spacing: 8) {
+                        Label(
+                            NSLocalizedString("ime.voice.globalHotkey.accessibilityRequired", comment: ""),
+                            systemImage: "exclamationmark.triangle.fill"
+                        )
+                        .font(.caption)
+                        .foregroundStyle(.orange)
+                        Spacer()
+                        Button(NSLocalizedString("open.system.settings", comment: "")) {
+                            AccessibilityTrustWatcher.openSystemSettings()
+                        }
+                        .controlSize(.small)
+                    }
+                }
+            }
+
             Text(NSLocalizedString("ime.shortcuts.hint", comment: ""))
                 .font(.caption)
                 .foregroundStyle(.secondary)

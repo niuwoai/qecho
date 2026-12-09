@@ -689,3 +689,12 @@
 "about.app.museEditor.summary" = "原生、純本地嘅 macOS 程式碼同文字編輯器，支援多分頁同 LSP。";
 "about.app.fileWand.name" = "FileWand";
 "about.app.fileWand.summary" = "本地優先嘅檔案動作工具，Finder 右鍵一鍵轉換同處理。";
+"ime.voice.globalHotkey.toggle" = "全域監聽語音快捷鍵";
+"ime.voice.globalHotkey.hint" = "開啟之後，就算而家冇切換到「輕語輸入法」，都可以直接按快捷鍵（例如 Fn）啟動語音輸入；關閉時淨係喺「輕語輸入法」狀態下先會響應快捷鍵。";
+"ime.voice.globalHotkey.accessibilityRequired" = "全域監聽需要輔助使用權限，否則喺其他輸入法下無法捕捉快捷鍵";
+"ai.magpie.port" = "閘道連接埠";
+"ai.magpie.port.reset" = "恢復 3425";
+"ai.magpie.apikey.optional" = "可選（本地閘道預設留空）";
+"ai.magpie.fetch.models" = "由 Magpie 拎模型列表";
+"ai.magpie.models.available" = "Magpie 閘道可用模型";
+"ai.service.footer.magpie" = "Magpie (getmagpie.ai) 本地 AI 閘道預設喺 3425 連接埠（http://127.0.0.1:3425/v1）運作，可以直接改連接埠或者端點地址，API Key 預設可留空。";

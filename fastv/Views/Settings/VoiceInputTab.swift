@@ -26,6 +26,7 @@ private extension EnvironmentValues {
 /// 以及测试输入框、语音输入统计、语音输入历史（原主窗口内容并入此 tab）。
 struct VoiceInputTab: View {
     @ObservedObject var preferences = UserPreferences.shared
+    @ObservedObject private var imeSettings = InputMethodSettingsStore.shared
     @ObservedObject private var mistakes = CommonMistakeManager.shared
     @ObservedObject private var historyManager = VoiceInputHistoryManager.shared
     @State private var testInputText: String = ""
@@ -99,6 +100,38 @@ struct VoiceInputTab: View {
                 .pickerStyle(.segmented)
                 Text(triggerModeDescription(preferences.hotkeyTriggerMode))
                     .font(.caption).foregroundStyle(.secondary)
+                VStack(alignment: .leading, spacing: 6) {
+                    Toggle(
+                        NSLocalizedString("ime.voice.globalHotkey.toggle", comment: ""),
+                        isOn: Binding(
+                            get: { imeSettings.settings.enablesGlobalVoiceHotkey },
+                            set: { enabled in
+                                imeSettings.setGlobalVoiceHotkeyEnabled(enabled)
+                                if enabled {
+                                    AccessibilityTrustWatcher.shared.startIfNeeded()
+                                }
+                            }
+                        )
+                    )
+                    Text(NSLocalizedString("ime.voice.globalHotkey.hint", comment: ""))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    if imeSettings.settings.enablesGlobalVoiceHotkey && !AccessibilityTrustWatcher.isTrusted {
+                        HStack(spacing: 8) {
+                            Label(
+                                NSLocalizedString("ime.voice.globalHotkey.accessibilityRequired", comment: ""),
+                                systemImage: "exclamationmark.triangle.fill"
+                            )
+                            .font(.caption)
+                            .foregroundStyle(.orange)
+                            Spacer()
+                            Button(NSLocalizedString("open.system.settings", comment: "")) {
+                                AccessibilityTrustWatcher.openSystemSettings()
+                            }
+                            .controlSize(.small)
+                        }
+                    }
+                }
             } header: {
                 Text("settings.voice.shortcuts")
             } footer: {
@@ -323,6 +356,9 @@ struct VoiceInputTab: View {
             }
         }
         .settingsFormStyle()
+        .onAppear {
+            imeSettings.reload()
+        }
     }
 
     // MARK: - 子 tab：统计与历史

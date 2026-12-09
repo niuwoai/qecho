@@ -1,5 +1,24 @@
 # Changelog
 
+## [2.6.0-rc19] - 2026-12-09
+
+### Fixed
+
+- 修复松开 Fn 快捷键后仍持续录制的问题：在 `GlobalShortcutMonitor` 中新增按键按下期 50ms 物理状态看门狗（`CGEventSource.flagsState` + `NSEvent.modifierFlags`，闲置零 CPU），系统漏发松键事件时约 100ms 内自动补发释放；按住 Fn/Control 途中按下其他键变成组合键时立即取消已启动录音；移除松键回调中过严的 `shortcutType` 强匹配拦截；移除悬浮波形窗多余的 `makeKeyAndOrderFront(nil)`。
+- 修复切到「轻语输入法」后按 Fn 无反应、需先打开设置窗才生效的问题：`QechoIME` 改为通过 IMKit 原生通道直接捕获并转发语音快捷键给主 App（经 `CFMessagePort` 与全局监听按时间戳去重，不依赖辅助功能权限）；输入法启动、从其他输入法切入轻语输入法或按下 Fn 时自动清除历史退出抑制并静默后台拉起主 App，冷启动期间按住快捷键自动重试送达。
+- 修复 `OllamaService.optimizeTranscript(profile:)` 未按 `protocolType` 走 `AIServiceAdapter` 导致本地 `/v1` OpenAI 兼容网关被误判为 Ollama `/api/generate` 的问题。
+
+### Added
+
+- 新增「全局监听语音快捷键」开关：默认仅在「轻语输入法」激活状态下响应语音快捷键，开启后在任意输入法下均可全局按 Fn 等快捷键启动语音输入；在「设置 → 输入法与词库」、「设置 → 语音输入」及菜单栏轻语输入法下拉菜单三处同步提供，补齐五语种文案。
+- 网页与待输入控件整段参照读取与回删替换：扩展 `QechoIME` 支持 IMKit 原生读取上下文与区间回删替换，配合增强 Accessibility 与网页通用剪贴板快照/全选替换/退格回删策略，可在网页输入框中读取整段内容交由 AI 参照调整并回删替换为最终内容（含 `[[DELETE]]` 纯删除支持），在「始终 AI 处理」与「AI 快捷键」模式下均可触发。
+- AI 服务管理内置 **Magpie (本地网关)**（`getmagpie.ai`）：默认预置在服务列表中（含老用户一次性自动补种），默认端口 `3425`（`http://127.0.0.1:3425/v1`）、支持快捷修改端口与自定义端点、API Key 非必填，并支持调用 `GET /v1/models` 拉取可用模型列表。
+
+### Engineering
+
+- 新增 `VoiceHotkeyReliabilityTests`、`WebRewriteAndMagpieGatewayTests` 单元测试，覆盖物理看门狗兜底、组合键取消、跨通道去重、作用域策略、网页整段回改及 Magpie 端口/协议/内置补种逻辑。
+- 主 App、输入法、测试 target 与 STT API 同步为 2.6.0-rc19，build 78。
+
 ## [2.6.0-rc18] - 2026-12-09
 
 ### Added

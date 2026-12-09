@@ -689,3 +689,12 @@
 "about.app.museEditor.summary" = "탭과 LSP를 지원하는 네이티브·완전 로컬 macOS 코드 및 텍스트 편집기.";
 "about.app.fileWand.name" = "FileWand";
 "about.app.fileWand.summary" = "Finder 우클릭으로 변환과 처리를 한 번에 실행하는 로컬 우선 파일 도구.";
+"ime.voice.globalHotkey.toggle" = "음성 단축키 전역 감지";
+"ime.voice.globalHotkey.hint" = "켜면 Qecho IME가 선택되지 않은 상태에서도 단축키(예: Fn)로 음성 입력을 시작할 수 있습니다. 끄면 Qecho IME가 활성화된 상태에서만 반응합니다.";
+"ime.voice.globalHotkey.accessibilityRequired" = "전역 감지에는 손쉬운 사용 권한이 필요합니다.";
+"ai.magpie.port" = "게이트웨이 포트";
+"ai.magpie.port.reset" = "3425 복원";
+"ai.magpie.apikey.optional" = "선택 사항 (로컬 게이트웨이는 보통 비워둠)";
+"ai.magpie.fetch.models" = "Magpie 모델 목록 가져오기";
+"ai.magpie.models.available" = "Magpie 사용 가능 모델";
+"ai.service.footer.magpie" = "Magpie (getmagpie.ai) 로컬 AI 게이트웨이는 기본적으로 3425 포트(http://127.0.0.1:3425/v1)에서 동작합니다. 포트와 엔드포인트를 자유롭게 변경할 수 있으며 API Key는 선택 사항입니다.";

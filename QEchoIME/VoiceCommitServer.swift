@@ -46,8 +46,7 @@ final class VoiceCommitServer {
         let callback: CFMessagePortCallBack = { _, messageID, data, info in
             guard let info else { return nil }
             let server = Unmanaged<VoiceCommitServer>.fromOpaque(info).takeUnretainedValue()
-            let reply = server.handleMessage(id: messageID, data: data as Data?)
-            guard let replyData = try? reply.encoded() else { return nil }
+            guard let replyData = server.handleMessageData(id: messageID, data: data as Data?) else { return nil }
             return Unmanaged.passRetained(replyData as CFData)
         }
 
@@ -68,6 +67,17 @@ final class VoiceCommitServer {
         CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
     }
 
+    private func handleMessageData(id messageID: Int32, data: Data?) -> Data? {
+        switch messageID {
+        case InputMethodBridgeContract.readInputContextMessageID:
+            return try? handleReadInputContext(data).encoded()
+        case InputMethodBridgeContract.replaceInputRangeMessageID:
+            return try? handleReplaceInputRange(data).encoded()
+        default:
+            return try? handleMessage(id: messageID, data: data).encoded()
+        }
+    }
+
     private func handleMessage(id messageID: Int32, data: Data?) -> VoiceCommitReply {
         switch messageID {
         case InputMethodBridgeContract.settingsChangedMessageID:
@@ -78,6 +88,42 @@ final class VoiceCommitServer {
         default:
             return VoiceCommitReply(ok: false, reason: "unknown-message-id")
         }
+    }
+
+    private func handleReadInputContext(_ data: Data?) -> InputContextReadReply {
+        let maxLength: Int
+        if let data, !data.isEmpty, let req = try? InputContextReadRequest.decode(data) {
+            maxLength = req.maxLength
+        } else {
+            maxLength = 4000
+        }
+        guard let controller = activeController else {
+            return InputContextReadReply(
+                ok: false, reason: "no-active-client", text: nil,
+                windowLocation: 0, selectionLocation: 0, selectionLength: 0, selectedText: nil
+            )
+        }
+        return controller.readInputContext(maxLength: maxLength)
+    }
+
+    private func handleReplaceInputRange(_ data: Data?) -> VoiceCommitReply {
+        guard let data else {
+            return VoiceCommitReply(ok: false, reason: "empty-request")
+        }
+        let payload: VoiceReplaceRangePayload
+        do {
+            payload = try VoiceReplaceRangePayload.decode(data)
+        } catch {
+            return VoiceCommitReply(ok: false, reason: "decode-failed")
+        }
+        guard let controller = activeController else {
+            return VoiceCommitReply(ok: false, reason: "no-active-client")
+        }
+        let range = NSRange(location: payload.location, length: payload.length)
+        guard controller.replaceText(in: range, with: payload.replacement) else {
+            return VoiceCommitReply(ok: false, reason: "replace-unsupported")
+        }
+        return VoiceCommitReply(ok: true, reason: nil)
     }
 
     private func handleVoiceCommit(_ data: Data?) -> VoiceCommitReply {

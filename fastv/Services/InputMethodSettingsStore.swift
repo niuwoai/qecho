@@ -54,6 +54,33 @@ final class InputMethodSettingsStore: ObservableObject {
         }
     }
 
+    /// 是否允许在非轻语输入法状态下全局监听语音快捷键
+    func setGlobalVoiceHotkeyEnabled(_ enabled: Bool) {
+        update { $0.enableGlobalVoiceHotkey = enabled }
+        NotificationCenter.default.post(name: .globalVoiceHotkeyPreferenceChanged, object: enabled)
+    }
+
+    /// 把主 App 的语音快捷键配置同步到 IME 设置文件，让 QechoIME 原生通道识别自定义快捷键
+    func syncVoiceShortcuts(
+        primaryKeyCode: UInt16,
+        primaryModifiersRawValue: UInt,
+        aiKeyCode: UInt16,
+        aiModifiersRawValue: UInt
+    ) {
+        let primary = VoiceShortcutBinding(
+            keyCode: primaryKeyCode,
+            modifiersRawValue: primaryModifiersRawValue & VoiceShortcutBinding.standardModifierMask
+        )
+        let ai = VoiceShortcutBinding(
+            keyCode: aiKeyCode,
+            modifiersRawValue: aiModifiersRawValue & VoiceShortcutBinding.standardModifierMask
+        )
+        update {
+            $0.primaryVoiceShortcut = primary
+            $0.aiVoiceShortcut = ai
+        }
+    }
+
     /// 以磁盘最新设置为基线，只改调用方拥有的字段，避免覆盖输入法菜单刚写入的方案等。
     private func update(_ mutate: (inout IMESettings) -> Void) {
         var baseline = IMESettings.load()

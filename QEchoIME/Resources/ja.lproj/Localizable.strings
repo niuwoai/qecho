@@ -6,3 +6,4 @@
 "ime.menu.switchToEnglish" = "英字入力に切り替え";
 "ime.menu.switchToChinese" = "中国語入力に切り替え";
 "ime.menu.fullShape" = "全角記号を使用";
+"ime.menu.globalVoiceHotkey" = "音声ショートカットをグローバル監視";

@@ -468,9 +468,11 @@ struct AIProfileEditView: View {
     @State private var defaultModel: String
     @State private var timeout: Double
     
-    // Ollama 模型列表相关
+    // Ollama / Magpie 模型列表相关
     @State private var downloadedModels: [OllamaModelInfo] = []
     @State private var availableLibraryModels: [OllamaModelInfo] = []
+    @State private var magpieModels: [String] = []
+    @State private var magpiePortText: String = "\(MagpieEndpointHelper.defaultPort)"
     @State private var isFetchingModels = false
     @State private var fetchingError: String?
     @State private var downloadingModel: String?
@@ -488,6 +490,7 @@ struct AIProfileEditView: View {
             _apiKey = State(initialValue: profile.apiKey)
             _defaultModel = State(initialValue: profile.defaultModel)
             _timeout = State(initialValue: profile.timeout)
+            _magpiePortText = State(initialValue: "\(MagpieEndpointHelper.extractPort(from: profile.endpoint))")
         } else {
             _name = State(initialValue: "")
             _protocolType = State(initialValue: .ollama)
@@ -495,6 +498,7 @@ struct AIProfileEditView: View {
             _apiKey = State(initialValue: "")
             _defaultModel = State(initialValue: "")
             _timeout = State(initialValue: AIProtocolType.ollama.defaultTimeout)
+            _magpiePortText = State(initialValue: "\(MagpieEndpointHelper.defaultPort)")
         }
     }
     
@@ -527,6 +531,9 @@ struct AIProfileEditView: View {
             if defaultModel.isEmpty {
                 defaultModel = protocolType.recommendedModels.first ?? ""
             }
+            if protocolType == .magpie {
+                magpiePortText = "\(MagpieEndpointHelper.extractPort(from: endpoint))"
+            }
         }
     }
     
@@ -555,6 +562,13 @@ struct AIProfileEditView: View {
                         if timeout == oldValue.defaultTimeout {
                             timeout = newValue.defaultTimeout
                         }
+                        if newValue == .magpie {
+                            if name.isEmpty || name == oldValue.displayName {
+                                name = newValue.displayName
+                            }
+                            magpiePortText = "\(MagpieEndpointHelper.extractPort(from: endpoint))"
+                            fetchingError = nil
+                        }
                     }
                 } header: {
                     Text(NSLocalizedString("ai.service.section.basic", comment: ""))
@@ -571,10 +585,15 @@ struct AIProfileEditView: View {
     @ViewBuilder
     private var connectionConfigSection: some View {
                 Section {
+            if protocolType == .magpie {
+                magpiePortField
+            }
             endpointField
             apiKeyField
             if protocolType == .ollama {
                 ollamaModelSection
+            } else if protocolType == .magpie {
+                magpieModelSection
             } else {
                 modelField
                 recommendedModelsView
@@ -589,12 +608,70 @@ struct AIProfileEditView: View {
         }
     }
     
+    // MARK: - Magpie 端口快捷配置
+    @ViewBuilder
+    private var magpiePortField: some View {
+        HStack(spacing: 8) {
+            TextField(
+                NSLocalizedString("ai.magpie.port", comment: "网关端口"),
+                text: $magpiePortText,
+                prompt: Text(verbatim: "\(MagpieEndpointHelper.defaultPort)")
+            )
+            .textFieldStyle(.roundedBorder)
+            .frame(maxWidth: 180)
+            .onChange(of: magpiePortText) { _, newValue in
+                let digitsOnly = newValue.filter(\.isNumber)
+                if digitsOnly != newValue {
+                    magpiePortText = digitsOnly
+                    return
+                }
+                if let port = Int(digitsOnly), (1...65535).contains(port) {
+                    let updated = MagpieEndpointHelper.replacingPort(in: endpoint, with: port)
+                    if updated != endpoint {
+                        endpoint = updated
+                    }
+                }
+            }
+
+            if magpiePortText != "\(MagpieEndpointHelper.defaultPort)" {
+                Button(NSLocalizedString("ai.magpie.port.reset", comment: "恢复 3425")) {
+                    magpiePortText = "\(MagpieEndpointHelper.defaultPort)"
+                    endpoint = MagpieEndpointHelper.replacingPort(
+                        in: endpoint,
+                        with: MagpieEndpointHelper.defaultPort
+                    )
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+            }
+
+            Spacer()
+
+            Button(action: { openURL(MagpieEndpointHelper.homepageURL) }) {
+                Label("getmagpie.ai", systemImage: "arrow.up.right.square")
+                    .font(.caption)
+            }
+            .buttonStyle(.link)
+        }
+    }
+
     // MARK: - Endpoint 字段
     @ViewBuilder
     private var endpointField: some View {
                     if protocolType.endpointEditable {
-                        TextField(NSLocalizedString("ai.service.endpoint", comment: "API Endpoint"), text: $endpoint, prompt: Text(verbatim: "https://api.example.com/v1"))
+                        TextField(
+                            NSLocalizedString("ai.service.endpoint", comment: "API Endpoint"),
+                            text: $endpoint,
+                            prompt: Text(verbatim: protocolType.defaultEndpoint ?? "https://api.example.com/v1")
+                        )
                             .textFieldStyle(.roundedBorder)
+                            .onChange(of: endpoint) { _, newValue in
+                                guard protocolType == .magpie else { return }
+                                let extracted = "\(MagpieEndpointHelper.extractPort(from: newValue))"
+                                if !magpiePortText.isEmpty && extracted != magpiePortText {
+                                    magpiePortText = extracted
+                                }
+                            }
                     } else {
                         HStack {
                             Text(NSLocalizedString("ai.service.endpoint", comment: "API Endpoint"))
@@ -612,14 +689,17 @@ struct AIProfileEditView: View {
     // MARK: - API Key 字段
     @ViewBuilder
     private var apiKeyField: some View {
-                    if protocolType.requiresAPIKey {
+                    if protocolType.requiresAPIKey || protocolType == .magpie {
+                        let promptText = protocolType == .magpie
+                            ? NSLocalizedString("ai.magpie.apikey.optional", comment: "可选（本地网关默认留空）")
+                            : NSLocalizedString("ai.service.apikey.prompt", comment: "")
                         HStack(spacing: 8) {
                             Group {
                                 if isAPIKeyVisible {
-                                    TextField(NSLocalizedString("ai.service.apikey", comment: "API Key"), text: $apiKey, prompt: Text(NSLocalizedString("ai.service.apikey.prompt", comment: "")))
+                                    TextField(NSLocalizedString("ai.service.apikey", comment: "API Key"), text: $apiKey, prompt: Text(promptText))
                                         .autocorrectionDisabled()
                                 } else {
-                                    SecureField(NSLocalizedString("ai.service.apikey", comment: "API Key"), text: $apiKey, prompt: Text(NSLocalizedString("ai.service.apikey.prompt", comment: "")))
+                                    SecureField(NSLocalizedString("ai.service.apikey", comment: "API Key"), text: $apiKey, prompt: Text(promptText))
                                 }
                             }
                             .textFieldStyle(.roundedBorder)
@@ -865,6 +945,86 @@ struct AIProfileEditView: View {
         }
     }
     
+    // MARK: - Magpie 本地网关模型选择（支持 /v1/models 拉取）
+    @ViewBuilder
+    private var magpieModelSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            TextField(
+                NSLocalizedString("ai.model.default", comment: ""),
+                text: $defaultModel,
+                prompt: Text(NSLocalizedString("ai.model.default.prompt", comment: ""))
+            )
+            .textFieldStyle(.roundedBorder)
+
+            Button(action: fetchMagpieModels) {
+                HStack(spacing: 6) {
+                    if isFetchingModels {
+                        ProgressView()
+                            .scaleEffect(0.8)
+                    } else {
+                        Image(systemName: "arrow.clockwise")
+                    }
+                    Text(NSLocalizedString("ai.magpie.fetch.models", comment: "从 Magpie 获取模型列表"))
+                }
+            }
+            .buttonStyle(.bordered)
+            .controlSize(.small)
+            .disabled(isFetchingModels || effectiveEndpoint.isEmpty)
+
+            if let error = fetchingError {
+                Text(error)
+                    .font(.caption)
+                    .foregroundStyle(.red)
+            }
+
+            let candidates = magpieModels.isEmpty ? protocolType.recommendedModels : magpieModels
+            if !candidates.isEmpty {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(
+                        magpieModels.isEmpty
+                            ? NSLocalizedString("ai.model.recommended", comment: "")
+                            : NSLocalizedString("ai.magpie.models.available", comment: "Magpie 可用模型")
+                    )
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 8) {
+                            ForEach(candidates, id: \.self) { model in
+                                modelButton(for: model)
+                            }
+                        }
+                        .padding(.vertical, 2)
+                    }
+                }
+            }
+        }
+    }
+
+    private func fetchMagpieModels() {
+        isFetchingModels = true
+        fetchingError = nil
+        Task {
+            do {
+                let models = try await OllamaService.shared.fetchOpenAICompatibleModels(
+                    endpoint: effectiveEndpoint,
+                    apiToken: apiKey.isEmpty ? nil : apiKey
+                )
+                await MainActor.run {
+                    magpieModels = models
+                    if defaultModel.isEmpty, let first = models.first {
+                        defaultModel = first
+                    }
+                    isFetchingModels = false
+                }
+            } catch {
+                await MainActor.run {
+                    fetchingError = error.localizedDescription
+                    isFetchingModels = false
+                }
+            }
+        }
+    }
+
     // MARK: - 模型字段
     @ViewBuilder
     private var modelField: some View {
@@ -942,6 +1102,10 @@ struct AIProfileEditView: View {
                             .foregroundStyle(.secondary)
                     } else if protocolType == .gemini {
                         Text(NSLocalizedString("ai.service.footer.gemini", comment: ""))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    } else if protocolType == .magpie {
+                        Text(NSLocalizedString("ai.service.footer.magpie", comment: ""))
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     } else {

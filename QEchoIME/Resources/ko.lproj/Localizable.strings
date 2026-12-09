@@ -6,3 +6,4 @@
 "ime.menu.switchToEnglish" = "영문 입력으로 전환";
 "ime.menu.switchToChinese" = "중국어 입력으로 전환";
 "ime.menu.fullShape" = "전각 기호 사용";
+"ime.menu.globalVoiceHotkey" = "음성 단축키 전역 감지";

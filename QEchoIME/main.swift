@@ -25,5 +25,8 @@ guard let server else {
 QechoPanels.candidateWindow = CandidateWindow()
 
 VoiceCommitServer.shared.start()
+MainAppLauncher.shared.startObservingInputSourceChanges()
+// 切到轻语输入法拉起进程时即刻确保主 App 后台就绪，不必等点击输入框或打开设置窗口
+MainAppLauncher.shared.ensureMainAppRunning()
 
 NSApplication.shared.run()

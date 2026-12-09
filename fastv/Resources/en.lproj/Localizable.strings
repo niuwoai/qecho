@@ -840,3 +840,12 @@
 "about.app.museEditor.summary" = "Native, local-only macOS code and text editor with tabs and LSP.";
 "about.app.fileWand.name" = "FileWand";
 "about.app.fileWand.summary" = "Local-first file action tool with one-click Finder conversions and processing.";
+"ime.voice.globalHotkey.toggle" = "Listen for Voice Shortcut Globally";
+"ime.voice.globalHotkey.hint" = "When enabled, pressing the voice shortcut (such as Fn) starts voice input even when Qecho IME is not selected. When disabled, the shortcut only responds while Qecho IME is active.";
+"ime.voice.globalHotkey.accessibilityRequired" = "Global listening requires Accessibility permission to capture shortcuts outside Qecho IME.";
+"ai.magpie.port" = "Gateway Port";
+"ai.magpie.port.reset" = "Reset 3425";
+"ai.magpie.apikey.optional" = "Optional (leave blank for local gateway unless auth is enabled)";
+"ai.magpie.fetch.models" = "Fetch Models from Magpie";
+"ai.magpie.models.available" = "Available Magpie Models";
+"ai.service.footer.magpie" = "Magpie (getmagpie.ai) local AI gateway listens on port 3425 by default (http://127.0.0.1:3425/v1). You can customize the port or endpoint, and API Key is optional.";

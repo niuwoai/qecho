@@ -127,10 +127,22 @@ class StatusBarManager: NSObject, ObservableObject {
         }
     }
 
+    private func needsAccessibilityWarning() -> Bool {
+        guard !AccessibilityTrustWatcher.isTrusted else { return false }
+        let globalEnabled = IMESettings.load().enablesGlobalVoiceHotkey
+        let isIMEEnabled = MainActor.assumeIsolated {
+            InputMethodInstaller.shared.state == .enabled
+        }
+        return VoiceHotkeyActivationPolicy.requiresAccessibilityPermission(
+            globalHotkeyEnabled: globalEnabled,
+            isIMEInstalledAndEnabled: isIMEEnabled
+        )
+    }
+
     private func applyActivity(_ activity: Activity, to button: NSStatusBarButton) {
-        // 闲置且缺辅助功能权限：全局热键收不到任何事件，按 FN 是彻底没反应的。
-        // 这种「功能已死但界面正常」最坑人，直接用橙色警示图标顶在菜单栏上。
-        if activity == .idle, !AccessibilityTrustWatcher.isTrusted {
+        // 闲置且当前模式依赖辅助功能权限却未授权：全局热键收不到其他应用事件。
+        // 仅输入法内触发模式且轻语输入法已启用时，IMKit 原生通道无需辅助功能权限，不误报。
+        if activity == .idle, needsAccessibilityWarning() {
             let warningTooltip = NSLocalizedString(
                 "statusbar.hotkey.notReady",
                 value: "语音输入未就绪：缺少辅助功能权限，FN 快捷键不会响应",
@@ -187,9 +199,8 @@ class StatusBarManager: NSObject, ObservableObject {
     private func populate(_ menu: NSMenu) {
         menu.removeAllItems()
 
-        // 缺辅助功能权限时全局热键静默失效（按 FN 毫无反应且没有任何提示），
-        // 这条置顶入口负责让「按了没反应」能自证并一键跳到授权页。
-        if !AccessibilityTrustWatcher.isTrusted {
+        // 缺辅助功能权限且当前模式需要全局监听时，置顶入口一键跳到授权页。
+        if needsAccessibilityWarning() {
             let notReadyItem = NSMenuItem(
                 title: NSLocalizedString(
                     "statusbar.hotkey.notReady.menu",
