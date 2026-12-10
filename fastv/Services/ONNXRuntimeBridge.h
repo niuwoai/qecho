@@ -13,6 +13,7 @@
 // 导入 ONNX Runtime C API
 #import "onnxruntime_c_api.h"
 #import "KaldiFbankBridge.h"
+#import "AudioTapBridge.h"
 
 #endif /* ONNXRuntimeBridge_h */
 

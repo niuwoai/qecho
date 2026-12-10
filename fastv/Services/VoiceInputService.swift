@@ -40,16 +40,23 @@ class VoiceInputService: ObservableObject, VoiceCaptureSource {
     private init() {}
 
     /// 资源只在控制边界停止；任何 PCM 队列/锁内都不能调用 stop/removeTap。
-    private nonisolated final class EngineResources: @unchecked Sendable {
+    nonisolated final class EngineResources: @unchecked Sendable {
         let engine: AVAudioEngine
         var tapInstalled = false
+        private let removeTapAction: @Sendable (AVAudioEngine) -> Void
 
-        init(engine: AVAudioEngine) { self.engine = engine }
+        init(
+            engine: AVAudioEngine,
+            removeTapAction: @escaping @Sendable (AVAudioEngine) -> Void = { $0.inputNode.removeTap(onBus: 0) }
+        ) {
+            self.engine = engine
+            self.removeTapAction = removeTapAction
+        }
 
         func stop() {
             engine.stop()
             if tapInstalled {
-                engine.inputNode.removeTap(onBus: 0)
+                removeTapAction(engine)
                 tapInstalled = false
             }
         }
@@ -108,8 +115,12 @@ class VoiceInputService: ObservableObject, VoiceCaptureSource {
             microphone = resource
             resetSessionPresentation()
             let store = buffers
-            input.installTap(onBus: 0, bufferSize: Self.inputBufferSize(for: format, isBluetooth: Self.isBluetoothDevice()),
-                             format: format) { [weak self] buffer, _ in
+            try FastVAudioTapBridge.installTap(
+                on: input,
+                bus: 0,
+                bufferSize: Self.inputBufferSize(for: format, isBluetooth: Self.isBluetoothDevice()),
+                format: format
+            ) { [weak self] buffer, _ in
                 // 在 tap 返回前进入同一边界并完成拷贝，绝不把 AVAudioPCMBuffer 送到异步任务。
                 let event = store.append(engineID: generation, sampleRate: buffer.format.sampleRate) {
                     try VoiceCapturePCM.copyMono(buffer)
@@ -347,9 +358,40 @@ class VoiceInputService: ObservableObject, VoiceCaptureSource {
             : NSLocalizedString("voice.capture.microphoneOnly", value: "仅录制麦克风（安装 BlackHole 可录制系统音频）", comment: "")
     }
 
-    private nonisolated struct SystemAudioSetup {
+    nonisolated struct SystemAudioSetup {
         let deviceAvailable: Bool
         let resources: EngineResources?
+    }
+
+    nonisolated struct SystemAudioDependencies: Sendable {
+        var findBlackHoleDevice: @Sendable () -> AudioDeviceID?
+        var nominalSampleRate: @Sendable (AudioDeviceID) -> Double?
+        var makeEngine: @Sendable () -> AVAudioEngine
+        var setInputDevice: @Sendable (AudioDeviceID, AVAudioEngine) throws -> Void
+        var readFormats: @Sendable (AVAudioEngine) -> (hardware: AVAudioFormat, output: AVAudioFormat)
+        var installTap: @Sendable (AVAudioEngine, AVAudioFrameCount, AVAudioFormat, @escaping AVAudioNodeTapBlock) throws -> Void
+        var removeTap: @Sendable (AVAudioEngine) -> Void
+
+        static let live = SystemAudioDependencies(
+            findBlackHoleDevice: { VoiceInputService.getBlackHoleDeviceID() },
+            nominalSampleRate: { VoiceInputService.getDeviceNominalSampleRate($0) },
+            makeEngine: { AVAudioEngine() },
+            setInputDevice: { try VoiceInputService.setAudioInputDevice($0, for: $1) },
+            readFormats: { engine in
+                let input = engine.inputNode
+                return (hardware: input.inputFormat(forBus: 0), output: input.outputFormat(forBus: 0))
+            },
+            installTap: { engine, bufferSize, format, block in
+                try FastVAudioTapBridge.installTap(
+                    on: engine.inputNode,
+                    bus: 0,
+                    bufferSize: bufferSize,
+                    format: format,
+                    block: block
+                )
+            },
+            removeTap: { $0.inputNode.removeTap(onBus: 0) }
+        )
     }
 
     private func deferSystemAudio(sessionID capturedID: UUID, engineID generation: UUID, systemToken: UUID) {
@@ -358,9 +400,17 @@ class VoiceInputService: ObservableObject, VoiceCaptureSource {
         let store = buffers
         let microphoneRate = sampleRate
         systemStartup = Task { @MainActor [weak self] in
-            let setup = await Task.detached(priority: .utility) {
-                Self.makeSystemAudio(store: store, systemToken: systemToken, sampleRate: microphoneRate)
-            }.value
+            let detached = Task.detached(priority: .utility) {
+                guard !Task.isCancelled else {
+                    return SystemAudioSetup(deviceAvailable: false, resources: nil)
+                }
+                return Self.makeSystemAudio(store: store, systemToken: systemToken, sampleRate: microphoneRate)
+            }
+            let setup = await withTaskCancellationHandler {
+                await detached.value
+            } onCancel: {
+                detached.cancel()
+            }
             guard let self, !Task.isCancelled, self.sessionID == capturedID,
                   self.engineID == generation, self.isRecording, self.systemAudio == nil else {
                 setup.resources?.stop()
@@ -378,24 +428,77 @@ class VoiceInputService: ObservableObject, VoiceCaptureSource {
         }
     }
 
-    private nonisolated static func makeSystemAudio(
-        store: VoiceCaptureBufferStore, systemToken: UUID, sampleRate: Double
+    nonisolated static func isCompatibleSampleRate(_ actual: Double?, expected: Double) -> Bool {
+        guard let actual, actual.isFinite, actual > 0, expected.isFinite, expected > 0 else {
+            return false
+        }
+        return actual == expected
+    }
+
+    nonisolated static func resolveSystemAudioTapFormat(
+        deviceSampleRate: Double?,
+        hardwareFormat: AVAudioFormat,
+        outputFormat: AVAudioFormat,
+        expectedSampleRate: Double
+    ) -> AVAudioFormat? {
+        guard isCompatibleSampleRate(deviceSampleRate, expected: expectedSampleRate) else {
+            return nil
+        }
+        // 切换 AUHAL 输入设备后，outputFormat(forBus: 0) 可能滞后仍为旧默认设备格式；
+        // 必须校验真实硬件格式 inputFormat(forBus: 0)，避免 InstallTapOnNode 触发 Format mismatch 异常。
+        guard isCompatibleSampleRate(hardwareFormat.sampleRate, expected: expectedSampleRate),
+              hardwareFormat.channelCount > 0 else {
+            return nil
+        }
+        if outputFormat.sampleRate == hardwareFormat.sampleRate,
+           outputFormat.channelCount == hardwareFormat.channelCount {
+            return outputFormat
+        }
+        return AVAudioFormat(
+            standardFormatWithSampleRate: hardwareFormat.sampleRate,
+            channels: hardwareFormat.channelCount
+        )
+    }
+
+    nonisolated static func makeSystemAudio(
+        store: VoiceCaptureBufferStore,
+        systemToken: UUID,
+        sampleRate: Double,
+        dependencies: SystemAudioDependencies = .live
     ) -> SystemAudioSetup {
-        guard let device = getBlackHoleDeviceID() else {
+        guard !Task.isCancelled else {
             return SystemAudioSetup(deviceAvailable: false, resources: nil)
         }
-        let resource = EngineResources(engine: AVAudioEngine())
+        guard let device = dependencies.findBlackHoleDevice() else {
+            return SystemAudioSetup(deviceAvailable: false, resources: nil)
+        }
+        // 无跨设备时钟同步时，先通过 CoreAudio 校验目标设备真实采样率，
+        // 不一致时直接跳过，避免创建引擎并在 AUHAL 切换竞态窗口中触发 tap 格式异常。
+        let deviceSampleRate = dependencies.nominalSampleRate(device)
+        guard isCompatibleSampleRate(deviceSampleRate, expected: sampleRate) else {
+            return SystemAudioSetup(deviceAvailable: true, resources: nil)
+        }
+        guard !Task.isCancelled else {
+            return SystemAudioSetup(deviceAvailable: true, resources: nil)
+        }
+        let resource = EngineResources(engine: dependencies.makeEngine(), removeTapAction: dependencies.removeTap)
         do {
-            try setAudioInputDevice(device, for: resource.engine)
-            let input = resource.engine.inputNode
-            let format = input.outputFormat(forBus: 0)
-            // 无跨设备时钟同步时，拒绝不匹配的采样率，避免以错误速度混入录音。
-            guard format.sampleRate == sampleRate, format.channelCount > 0 else {
+            try dependencies.setInputDevice(device, resource.engine)
+            let formats = dependencies.readFormats(resource.engine)
+            guard let tapFormat = resolveSystemAudioTapFormat(
+                deviceSampleRate: deviceSampleRate,
+                hardwareFormat: formats.hardware,
+                outputFormat: formats.output,
+                expectedSampleRate: sampleRate
+            ) else {
                 resource.stop()
                 return SystemAudioSetup(deviceAvailable: true, resources: nil)
             }
-            input.installTap(onBus: 0, bufferSize: inputBufferSize(for: format, isBluetooth: false),
-                             format: format) { buffer, _ in
+            try dependencies.installTap(
+                resource.engine,
+                inputBufferSize(for: tapFormat, isBluetooth: false),
+                tapFormat
+            ) { buffer, _ in
                 store.appendSystem(token: systemToken, sampleRate: buffer.format.sampleRate) {
                     try VoiceCapturePCM.copyMono(buffer)
                 }
@@ -407,6 +510,21 @@ class VoiceInputService: ObservableObject, VoiceCaptureSource {
             logger.error("Optional system audio setup failed: \(error.localizedDescription, privacy: .public)")
             return SystemAudioSetup(deviceAvailable: true, resources: nil)
         }
+    }
+
+    private nonisolated static func getDeviceNominalSampleRate(_ device: AudioDeviceID) -> Double? {
+        var address = AudioObjectPropertyAddress(
+            mSelector: kAudioDevicePropertyNominalSampleRate,
+            mScope: kAudioObjectPropertyScopeGlobal,
+            mElement: kAudioObjectPropertyElementMain
+        )
+        var rate: Float64 = 0
+        var size = UInt32(MemoryLayout<Float64>.size)
+        let status = AudioObjectGetPropertyData(device, &address, 0, nil, &size, &rate)
+        guard status == noErr, rate.isFinite, rate > 0 else {
+            return nil
+        }
+        return rate
     }
 
     private nonisolated static func getBlackHoleDeviceID() -> AudioDeviceID? {

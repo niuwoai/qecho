@@ -1,5 +1,17 @@
 # Changelog
 
+## [2.6.0-rc21] - 2026-12-10
+
+### Fixed
+
+- 修复安装 BlackHole 且采样率与当前麦克风不一致（如 BlackHole 48 kHz vs 麦克风 44.1 kHz）时触发 `SIGABRT` 崩溃的问题：`VoiceInputService.makeSystemAudio` 在创建 `AVAudioEngine` 前先通过 CoreAudio `kAudioDevicePropertyNominalSampleRate` 预校验设备真实采样率，切设备后改为校验真实硬件格式 `inputFormat(forBus: 0)` 而非滞后的 `outputFormat(forBus: 0)`，避免 `AVAudioEngineGraph::InstallTapOnNode` 抛出 `Format mismatch` 异常。
+- 新增 Objective-C 安全挂载桥接 `FastVAudioTapBridge`（`AudioTapBridge.h/.m`），将麦克风与系统音频路径中 `AVAudioNode.installTap` 可能抛出的 Objective-C `NSException` 转为可捕获的 `NSError`，在音频路由热切换竞态下优雅降级而非导致进程闪退；同时将 `deferSystemAudio` 的取消信号传播至后台 `Task.detached`。
+
+### Engineering
+
+- 新增 `VoiceInputSystemAudioSafetyTests` 单元测试（9 项用例），覆盖 `FastVAudioTapBridge` 真实 `AVFAudio` 异常捕获、BlackHole 48 kHz / 44.1 kHz 采样率失配前置拦截、滞后 `outputFormat` 硬件格式回退与异常优雅降级。
+- 主 App、输入法、测试 target 与 STT API 同步为 2.6.0-rc21，build 80。
+
 ## [2.6.0-rc20] - 2026-12-09
 
 ### Added
