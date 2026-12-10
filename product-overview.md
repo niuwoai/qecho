@@ -1,6 +1,6 @@
 # Product Overview
 
-> 最后更新：2026-12-09 | 当前版本：v2.6.0-rc20
+> 最后更新：2026-12-10 | 当前版本：v2.6.0-rc21
 
 ## 当前设计思路
 
@@ -42,6 +42,7 @@
 
 ## 版本记录
 
+- `2.6.0-rc21`：修复 BlackHole 与麦克风采样率不一致（如 48 kHz vs 44.1 kHz）时 `AVAudioNode.installTap` 因滞后 `outputFormat` 触发未捕获 `NSException` 导致 `SIGABRT` 闪退的问题；新增 CoreAudio 标称采样率前置校验、真实硬件格式解析、`FastVAudioTapBridge` ObjC 异常捕获防护与 `VoiceInputSystemAudioSafetyTests` 单测。build 80。
 - `2.6.0-rc20`：语音输入文本历史由 `UserDefaults` 100 条上限升级为本地 SQLite 持久化（支持 10 万条、自动迁移、SQL 聚合统计与 `LazyVStack` 分页加载）；AI 文本优化新增 `<transcript>` 数据隔离与异常回答/跑题幻觉熔断回退，防止口述提问被模型直接回答；修复 `libonnxruntime` 签名脚本直接透传证书指纹。build 79。
 - `2.6.0-rc19`：加固 Fn 释放检测（50ms 物理状态看门狗、组合键立即取消、移除释放类型强校验）；QechoIME 原生通道直传语音快捷键并自动后台唤醒主 App，新增「全局监听语音快捷键」开关（默认仅轻语输入法内响应，支持全局开启）；支持网页/输入框整段参照读取与回删替换；内置 Magpie (`getmagpie.ai`) 本地网关（默认 3425 端口可改，支持拉取模型）。build 78。
 - `2.6.0-rc18`：关于页推荐清单补齐 MuseTerm、MuseEditor、FileWand 及正式图标；WillDeep 改指官网 willdeep.com。build 77。
