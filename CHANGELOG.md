@@ -1,5 +1,38 @@
 # Changelog
 
+## [2.6.0-rc23] - 2026-12-14
+
+### Changed
+
+- AI 配置收敛：删除「AI 文本处理」中的「服务与模型配置」入口与多场景绑定页（移除 `AIScenarioMappingView`、`AIScenario` / `AIScenarioBinding`、`aiScenarioBindings` 持久化与 `UserPreferences.getConfig(for:)` 绑定层），语音 AI 配置统一经 `UserPreferences.getActiveConfig()` 从默认 Provider 解析。升级启动时自动将旧版有效的 `voice_input_optimization` 绑定（含 `modelOverride` / `timeoutOverride`）迁移为默认 Provider 后再一次性清除旧键，避免升级丢配置并保证升降级行为一致。
+- 「管理 AI 服务」改造为「AI Provider 管理」（`AIProviderManagementView` / `AIProviderEditSheet`）：参照 Magpie 自定义供应商表单提供名称、四协议 tabs（OpenAI 兼容 / OpenAI Responses / Anthropic 兼容 / Gemini 兼容，切 tab 自动改写 URL 形态）、Base URL、API Key 与模型配置，并保留既有 Ollama 本地模型下载区、Magpie 网关端口与模型拉取区；旧版专用协议（DashScope / 智谱 / MiniMax / Some.IM / Azure / OpenRouter / 自定义）编辑时默认保留原协议不破坏运行时路径。
+- `AIServiceAdapter` 完整接入 OpenAI Responses API（`AIProtocolType.responses`）：覆盖 `/responses` 路径早退与拼接、请求体 `instructions` / `input` / `max_output_tokens`、非流式响应解析与 SSE `response.output_text.delta` 流式解析；同时补齐 Anthropic `anthropic-version: 2023-06-01` 运行时请求头、修复 Claude `/v1/v1/messages` 重复拼接与 Gemini `/v1beta` 早退问题，五语种本地化文案同步。
+
+### Added
+
+- 端点可用性检查（`AIVendorProbeService.checkEndpoint`）：对当前协议 `/models` 端点发 8 秒超时轻量 GET，明确区分「2xx 可达且认证通过」「400/401/403 端点可达但鉴权或参数异常」与「不可达/超时」。
+- 四协议并发探测（`AIVendorProbeService.detectProtocols`）：并发向 OpenAI Chat Completions、OpenAI Responses、Anthropic Messages、Gemini `generateContent` 发送最小探测请求（16 token，20 秒超时），逐行展示实际 Base URL、状态、耗时或错误详情，并支持「使用检测结果」一键回填表单（不落盘，点保存才生效）。
+- 模型列表拉取与逐模型测试（`AIVendorProbeService.fetchModels` / `testModels`）：按协议拉取模型列表（Gemini 自动过滤支持 `generateContent` 的模型），支持搜索过滤、全选/全不选、逐模型并发测试（并发 ≤ 4、上限 30 个）、状态点与失败原因 tooltip，以及「只保留可用」批量筛选。
+
+### Engineering
+
+- 拆分纯函数层 `AIVendorProbe` 与网络执行层 `AIVendorProbeService`，新增 `AIVendorProbeTests`（11 项用例）与 `VoiceAIConfigResolveTests`（3 项用例），清理已退役的 `AIScenario` 测试用例。
+- 清理死代码：删除 `AIServiceManagementView.swift`、`AIScenarioMappingView.swift`、`AICorrectionDetectionService.swift`、`OllamaService.generateMeetingSummary*`、`fastvApp.isAIServiceConfigured` 与 `OnboardingView.AIConfigurationStep`。
+- 降级提示：若将版本降级到更早旧版，使用新增 `OpenAI Responses` 协议的 Provider 请先切回 `OpenAI 兼容`。
+- 主 App、输入法、测试 target 与 STT API 同步为 2.6.0-rc23，build 82。
+
+## [2.6.0-rc22] - 2026-12-14
+
+### Added
+
+- 「AI 文本处理」新增「AI 处理活动」记录区：AI 语音优化、整段回改与设置页测试每次调用都记录原文、处理后文本、状态（成功/熔断回退/失败）、来源服务、模型与耗时，支持按状态筛选、分页加载与一键清空；新增 `AIProcessingHistoryManager`（`~/Library/Application Support/QEcho/ai_processing_history.json`）持久化，五语种文案同步。
+- AI 输出熔断回退原因可见：`OllamaService.evaluateOptimizationOutput` 返回熔断原因（空输出、异常 Markdown 结构、助手对话套话、异常长度膨胀、跑题幻觉），处理活动区按原因标注「已回退原文」。
+
+### Engineering
+
+- `VoiceAIConfiguration.optimize` 重构为 `optimizeWithOutcome` 统一返回熔断状态，`sanitizeOptimizationOutput` 保留为薄包装兼容既有测试；新增 `AIProcessingHistoryManagerTests` 单元测试。
+- 主 App、输入法、测试 target 与 STT API 同步为 2.6.0-rc22，build 81。
+
 ## [2.6.0-rc21] - 2026-12-10
 
 ### Fixed

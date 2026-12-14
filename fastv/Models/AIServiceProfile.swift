@@ -10,6 +10,7 @@ import Foundation
 /// AI 协议类型
 enum AIProtocolType: String, Codable, CaseIterable {
     case openAI = "openai"
+    case responses = "responses"        // OpenAI Responses API (/v1/responses)
     case azureOpenAI = "azure_openai"
     case dashScope = "dashscope"
     case ollama = "ollama"
@@ -27,6 +28,8 @@ enum AIProtocolType: String, Codable, CaseIterable {
         switch self {
         case .openAI:
             return "OpenAI"
+        case .responses:
+            return "OpenAI Responses"
         case .azureOpenAI:
             return "Azure OpenAI"
         case .dashScope:
@@ -59,6 +62,8 @@ enum AIProtocolType: String, Codable, CaseIterable {
         switch self {
         case .openAI:
             return "sparkles"
+        case .responses:
+            return "bolt.horizontal.circle"
         case .azureOpenAI:
             return "cloud.fill"
         case .dashScope:
@@ -89,7 +94,7 @@ enum AIProtocolType: String, Codable, CaseIterable {
     /// 默认 API Endpoint
     var defaultEndpoint: String? {
         switch self {
-        case .openAI:
+        case .openAI, .responses:
             return "https://api.openai.com/v1"
         case .azureOpenAI:
             return nil // 需要用户提供
@@ -141,7 +146,7 @@ enum AIProtocolType: String, Codable, CaseIterable {
     /// 推荐模型列表
     var recommendedModels: [String] {
         switch self {
-        case .openAI:
+        case .openAI, .responses:
             return ["gpt-4o-mini", "gpt-4o", "gpt-3.5-turbo", "gpt-4-turbo"]
         case .azureOpenAI:
             return ["gpt-4o-mini", "gpt-4o", "gpt-3.5-turbo"]
@@ -178,7 +183,7 @@ enum AIProtocolType: String, Codable, CaseIterable {
             return m.contains("glm-4v") || m.contains("glm-4-plus")
         case .miniMaxCN, .miniMaxGlobal:
             return m.contains("abab6.5s") || m.contains("vision") || m.contains("m2")
-        case .openAI, .azureOpenAI:
+        case .openAI, .responses, .azureOpenAI:
             return m.contains("gpt-4o") || m.contains("gpt-4-vision") || m.contains("gpt-4-turbo")
         case .claude:
             return m.contains("claude-3")
@@ -210,7 +215,7 @@ enum AIProtocolType: String, Codable, CaseIterable {
             return 60.0      // Claude 云端 API
         case .gemini:
             return 60.0      // Gemini 云端 API
-        case .openAI, .azureOpenAI, .openRouter, .someIM:
+        case .openAI, .responses, .azureOpenAI, .openRouter, .someIM:
             return 30.0      // OpenAI 系列通常较快
         case .zhipuAI, .miniMaxCN, .miniMaxGlobal:
             return 60.0      // 国内云端 API
@@ -317,79 +322,6 @@ enum MagpieEndpointHelper {
     }
 }
 
-/// AI 服务使用场景
-enum AIScenario: String, Codable, CaseIterable {
-    case voiceInputOptimization = "voice_input_optimization"  // 语音输入优化
-    case meetingTranscriptRevision = "meeting_transcript_revision"  // 会议转写文本修订（错别字、断句）
-    case meetingSummary = "meeting_summary"                    // 会议摘要（标题、摘要、行动项）
-    case meetingRichDoc = "meeting_rich_doc"                   // 会议图文文档（实时结构化 Markdown）
-    case todoParsing = "todo_parsing"                          // Todo 解析
-    case aiChat = "ai_chat"                                     // AI 聊天
-    case emailTranslate = "email_translate"                     // 邮件翻译
-    case textCorrection = "text_correction"                     // 文本纠错
-    case errorDetection = "error_detection"                    // 错误检测
-
-    /// 当前版本仍在使用的场景，仅这些场景在设置中显示 AI 配置
-    static var activeScenarios: [AIScenario] {
-        [
-            .voiceInputOptimization,
-            .meetingTranscriptRevision,
-            .meetingSummary,
-            .meetingRichDoc,
-            .todoParsing,
-            .aiChat,
-            .emailTranslate,
-        ]
-    }
-
-    var displayName: String {
-        switch self {
-        case .voiceInputOptimization:
-            return NSLocalizedString("ai.scenario.voice_input_optimization", comment: "语音输入优化")
-        case .meetingTranscriptRevision:
-            return NSLocalizedString("ai.scenario.meeting_transcript_revision", comment: "会议转写修订")
-        case .meetingSummary:
-            return NSLocalizedString("ai.scenario.meeting_summary", comment: "会议摘要")
-        case .meetingRichDoc:
-            return NSLocalizedString("ai.scenario.meeting_rich_doc", comment: "会议图文文档")
-        case .todoParsing:
-            return NSLocalizedString("ai.scenario.todo_parsing", comment: "Todo 解析")
-        case .aiChat:
-            return NSLocalizedString("ai.scenario.ai_chat", comment: "AI 聊天")
-        case .emailTranslate:
-            return NSLocalizedString("ai.scenario.email_translate", comment: "邮件翻译")
-        case .textCorrection:
-            return NSLocalizedString("ai.scenario.text_correction", comment: "文本纠错")
-        case .errorDetection:
-            return NSLocalizedString("ai.scenario.error_detection", comment: "错误检测")
-        }
-    }
-
-    /// 场景描述，给用户在设置里看的说明
-    var sceneDescription: String {
-        switch self {
-        case .voiceInputOptimization:
-            return NSLocalizedString("ai.scenario.voice_input_optimization.desc", comment: "")
-        case .meetingTranscriptRevision:
-            return NSLocalizedString("ai.scenario.meeting_transcript_revision.desc", comment: "")
-        case .meetingSummary:
-            return NSLocalizedString("ai.scenario.meeting_summary.desc", comment: "")
-        case .meetingRichDoc:
-            return NSLocalizedString("ai.scenario.meeting_rich_doc.desc", comment: "")
-        case .todoParsing:
-            return NSLocalizedString("ai.scenario.todo_parsing.desc", comment: "")
-        case .aiChat:
-            return NSLocalizedString("ai.scenario.ai_chat.desc", comment: "")
-        case .emailTranslate:
-            return NSLocalizedString("ai.scenario.email_translate.desc", comment: "")
-        case .textCorrection:
-            return NSLocalizedString("ai.scenario.text_correction.desc", comment: "")
-        case .errorDetection:
-            return NSLocalizedString("ai.scenario.error_detection.desc", comment: "")
-        }
-    }
-}
-
 /// AI 服务配置 Profile
 struct AIServiceProfile: Codable, Identifiable, Equatable {
     var id: UUID
@@ -476,21 +408,6 @@ struct AIServiceProfile: Codable, Identifiable, Equatable {
             defaultModel: protocolType.recommendedModels.first ?? "",
             timeout: protocolType.defaultTimeout
         )
-    }
-}
-
-/// 场景配置绑定
-struct AIScenarioBinding: Codable {
-    var scenario: AIScenario
-    var profileId: UUID?
-    var modelOverride: String? // 可选：覆盖 Profile 的默认模型
-    var timeoutOverride: Double? // 可选：覆盖 Profile 的默认超时
-    
-    init(scenario: AIScenario, profileId: UUID? = nil, modelOverride: String? = nil, timeoutOverride: Double? = nil) {
-        self.scenario = scenario
-        self.profileId = profileId
-        self.modelOverride = modelOverride
-        self.timeoutOverride = timeoutOverride
     }
 }
 

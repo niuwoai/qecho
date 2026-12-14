@@ -77,9 +77,7 @@ struct VoiceAIConfiguration {
     @MainActor
     static func resolve() -> VoiceAIConfiguration? {
         let preferences = UserPreferences.shared
-        if let binding = preferences.aiScenarioBindings.first(where: { $0.scenario == .voiceInputOptimization }),
-           let id = binding.profileId, preferences.getProfile(id: id) == nil { return nil }
-        let config = preferences.getConfig(for: .voiceInputOptimization)
+        let config = preferences.getActiveConfig()
         guard let url = URL(string: config.profile.effectiveEndpoint),
               ["http", "https"].contains(url.scheme ?? ""), url.host != nil,
               !config.model.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
@@ -93,15 +91,20 @@ struct VoiceAIConfiguration {
     }
 
     @MainActor
-    func optimize(_ text: String) async throws -> String {
-        let result = try await OllamaService.shared.optimizeTranscript(
+    func optimizeWithOutcome(_ text: String) async throws -> OllamaService.OptimizationSanitizeOutcome {
+        let outcome = try await OllamaService.shared.optimizeTranscriptWithOutcome(
             text: text, profile: profile, model: model, timeout: timeout,
             systemPrompt: prompt.replacingOccurrences(of: "{transcript}", with: text),
             useMistakes: true, useHighFrequencyWords: true, referenceContext: referenceContext)
-        guard !result.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+        guard !outcome.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             throw NSError(domain: "VoiceAI", code: 1,
                 userInfo: [NSLocalizedDescriptionKey: NSLocalizedString("experience.ai.empty", comment: "")])
         }
-        return result
+        return outcome
+    }
+
+    @MainActor
+    func optimize(_ text: String) async throws -> String {
+        try await optimizeWithOutcome(text).text
     }
 }

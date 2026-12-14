@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 import AVFoundation
 
@@ -126,8 +127,7 @@ struct AITriggerSection: View {
             }.pickerStyle(.segmented)
             Text("experience.ai.hint").font(.caption).foregroundStyle(.secondary)
             if preferences.aiTrigger != .off {
-                NavigationLink("experience.ai.services") { AIServiceManagementView() }
-                NavigationLink("experience.ai.binding") { AIScenarioMappingView() }
+                NavigationLink("experience.ai.provider") { AIProviderManagementView() }
                 Toggle("experience.ai.context", isOn: $preferences.allowReferenceContext)
                 Text("experience.ai.privacy").font(.caption).foregroundStyle(.secondary)
             }
@@ -205,6 +205,7 @@ struct AITextProcessingView: View {
                     if !testResult.isEmpty { Text(testResult).textSelection(.enabled) }
                 }
             }
+            AIProcessingActivitySection()
         }.settingsFormStyle()
     }
 
@@ -216,11 +217,419 @@ struct AITextProcessingView: View {
         let input = testText
         Task {
             defer { testing = false }
+            let start = Date()
             do {
-                let start = Date()
-                let output = try await config.optimize(input)
-                testResult = "\(config.profile.name) · \(config.model) · \(String(format: "%.2f s", Date().timeIntervalSince(start)))\n\(output)"
-            } catch { testResult = error.localizedDescription }
+                let outcome = try await config.optimizeWithOutcome(input)
+                let duration = Date().timeIntervalSince(start)
+                AIProcessingHistoryManager.shared.add(
+                    originalText: input,
+                    processedText: outcome.text,
+                    status: outcome.didFallback ? .fallback : .succeeded,
+                    kind: .test,
+                    serviceName: config.profile.name,
+                    model: config.model,
+                    durationSeconds: duration,
+                    errorMessage: outcome.fallbackReason
+                )
+                testResult = "\(config.profile.name) · \(config.model) · \(String(format: "%.2f s", duration))\n\(outcome.text)"
+            } catch {
+                let duration = Date().timeIntervalSince(start)
+                AIProcessingHistoryManager.shared.add(
+                    originalText: input,
+                    processedText: input,
+                    status: .failed,
+                    kind: .test,
+                    serviceName: config.profile.name,
+                    model: config.model,
+                    durationSeconds: duration,
+                    errorMessage: error.localizedDescription
+                )
+                testResult = error.localizedDescription
+            }
+        }
+    }
+}
+
+private struct AIProcessingActivitySection: View {
+    @ObservedObject private var history = AIProcessingHistoryManager.shared
+    @State private var filter: ActivityFilter = .all
+    @State private var confirmClear = false
+    @State private var copiedRecordID: UUID?
+
+    private enum ActivityFilter: String, CaseIterable, Identifiable {
+        case all
+        case succeeded
+        case issue
+
+        var id: Self { self }
+
+        var titleKey: LocalizedStringKey {
+            switch self {
+            case .all: "experience.ai.activity.filter.all"
+            case .succeeded: "experience.ai.activity.filter.succeeded"
+            case .issue: "experience.ai.activity.filter.issue"
+            }
+        }
+    }
+
+    private var filteredRecords: [AIProcessingHistoryRecord] {
+        switch filter {
+        case .all:
+            return history.records
+        case .succeeded:
+            return history.records.filter { $0.status == .succeeded }
+        case .issue:
+            return history.records.filter { $0.status != .succeeded }
+        }
+    }
+
+    var body: some View {
+        Section {
+            if history.totalCount > 0 {
+                summaryBar
+            }
+
+            if history.records.isEmpty {
+                VStack(alignment: .leading, spacing: 6) {
+                    Label("experience.ai.activity.empty", systemImage: "text.badge.star")
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(.secondary)
+                    Text("experience.ai.activity.emptyHint")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(.vertical, 6)
+            } else if filteredRecords.isEmpty {
+                Text("experience.ai.activity.filterEmpty")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .padding(.vertical, 8)
+            } else {
+                ForEach(filteredRecords) { record in
+                    AIProcessingRecordRow(
+                        record: record,
+                        isCopied: copiedRecordID == record.id,
+                        onCopy: { copyProcessedText(record) },
+                        onDelete: { history.remove(record) }
+                    )
+                }
+            }
+
+            if history.hasMoreRecords {
+                let remaining = max(0, history.totalCount - history.records.count)
+                HStack {
+                    Spacer()
+                    Button {
+                        history.loadMore()
+                    } label: {
+                        Text(String(format: NSLocalizedString("experience.ai.activity.loadMore", comment: ""), remaining))
+                            .font(.callout.weight(.medium))
+                    }
+                    .buttonStyle(.borderless)
+                    Spacer()
+                }
+                .padding(.vertical, 4)
+            }
+        } header: {
+            Text("experience.ai.activity")
+        }
+        .confirmationDialog("experience.ai.activity.clearConfirm", isPresented: $confirmClear) {
+            Button("experience.ai.activity.clear", role: .destructive) {
+                history.clear()
+                filter = .all
+            }
+        }
+    }
+
+    private var summaryBar: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 12) {
+                statPill(
+                    title: String(format: NSLocalizedString("experience.ai.activity.stats.total", comment: ""), history.totalCount),
+                    color: .secondary
+                )
+                statPill(
+                    title: String(format: NSLocalizedString("experience.ai.activity.stats.succeeded", comment: ""), history.succeededCount),
+                    color: .green
+                )
+                if history.fallbackCount > 0 {
+                    statPill(
+                        title: String(format: NSLocalizedString("experience.ai.activity.stats.fallback", comment: ""), history.fallbackCount),
+                        color: .orange
+                    )
+                }
+                if history.failedCount > 0 {
+                    statPill(
+                        title: String(format: NSLocalizedString("experience.ai.activity.stats.failed", comment: ""), history.failedCount),
+                        color: .red
+                    )
+                }
+                if let avg = history.averageDurationSeconds {
+                    Text(String(format: NSLocalizedString("experience.ai.activity.stats.avgDuration", comment: ""), avg))
+                        .font(.caption.monospacedDigit())
+                        .foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 0)
+                Button("experience.ai.activity.clear", role: .destructive) {
+                    confirmClear = true
+                }
+                .buttonStyle(.borderless)
+                .controlSize(.small)
+                .foregroundStyle(.red)
+            }
+
+            if history.fallbackCount > 0 || history.failedCount > 0 {
+                Picker("experience.ai.activity.filter", selection: $filter) {
+                    ForEach(ActivityFilter.allCases) { item in
+                        Text(item.titleKey).tag(item)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .frame(maxWidth: 240)
+            }
+        }
+        .padding(.vertical, 2)
+    }
+
+    private func statPill(title: String, color: Color) -> some View {
+        HStack(spacing: 5) {
+            Circle()
+                .fill(color)
+                .frame(width: 6, height: 6)
+            Text(title)
+                .font(.caption.monospacedDigit())
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    private func copyProcessedText(_ record: AIProcessingHistoryRecord) {
+        let textToCopy = record.processedText.isEmpty ? record.originalText : record.processedText
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(textToCopy, forType: .string)
+        copiedRecordID = record.id
+        Task {
+            try? await Task.sleep(nanoseconds: 1_500_000_000)
+            if copiedRecordID == record.id {
+                copiedRecordID = nil
+            }
+        }
+    }
+}
+
+private struct AIProcessingRecordRow: View {
+    let record: AIProcessingHistoryRecord
+    let isCopied: Bool
+    let onCopy: () -> Void
+    let onDelete: () -> Void
+
+    private var statusInfo: (titleKey: String, icon: String, color: Color) {
+        switch record.status {
+        case .succeeded:
+            if record.kind == .rewrite {
+                return ("experience.ai.activity.status.rewritten", "checkmark.circle.fill", .green)
+            }
+            if record.didModifyText {
+                return ("experience.ai.activity.status.optimized", "checkmark.circle.fill", .green)
+            }
+            return ("experience.ai.activity.status.unchanged", "equal.circle.fill", .blue)
+        case .fallback:
+            return ("experience.ai.activity.status.fallback", "exclamationmark.shield.fill", .orange)
+        case .failed:
+            return ("experience.ai.activity.status.failed", "xmark.circle.fill", .red)
+        }
+    }
+
+    private var processedTint: Color {
+        switch record.status {
+        case .succeeded:
+            return record.didModifyText ? Color.accentColor.opacity(0.06) : Color.primary.opacity(0.03)
+        case .fallback:
+            return Color.orange.opacity(0.07)
+        case .failed:
+            return Color.red.opacity(0.07)
+        }
+    }
+
+    private var processedBorder: Color {
+        switch record.status {
+        case .succeeded:
+            return record.didModifyText ? Color.accentColor.opacity(0.22) : Color(nsColor: .separatorColor)
+        case .fallback:
+            return Color.orange.opacity(0.32)
+        case .failed:
+            return Color.red.opacity(0.32)
+        }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            headerRow
+
+            if let instruction = record.instruction,
+               !instruction.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text("experience.ai.activity.instruction")
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(.secondary)
+                    Text(instruction)
+                        .font(.caption)
+                        .foregroundStyle(.primary)
+                        .textSelection(.enabled)
+                }
+            }
+
+            HStack(alignment: .top, spacing: 10) {
+                textBox(
+                    titleKey: "experience.ai.activity.original",
+                    text: record.originalText,
+                    emptyFallbackKey: "experience.evaluation.emptyText",
+                    background: Color.primary.opacity(0.035),
+                    border: Color(nsColor: .separatorColor)
+                )
+
+                Image(systemName: "arrow.right")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.tertiary)
+                    .padding(.top, 26)
+                    .accessibilityHidden(true)
+
+                textBox(
+                    titleKey: "experience.ai.activity.processed",
+                    text: record.processedText,
+                    emptyFallbackKey: record.kind == .rewrite && record.status == .succeeded
+                        ? "experience.ai.activity.deleted"
+                        : "experience.evaluation.emptyText",
+                    background: processedTint,
+                    border: processedBorder
+                )
+            }
+
+            if let errorMessage = record.errorMessage,
+               !errorMessage.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                HStack(alignment: .top, spacing: 6) {
+                    Image(systemName: record.status == .fallback ? "exclamationmark.triangle.fill" : "xmark.octagon.fill")
+                        .font(.caption)
+                        .foregroundStyle(record.status == .fallback ? .orange : .red)
+                        .padding(.top, 1)
+                    Text(errorMessage)
+                        .font(.caption)
+                        .foregroundStyle(record.status == .fallback ? .orange : .red)
+                        .textSelection(.enabled)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
+        .padding(.vertical, 6)
+    }
+
+    private var headerRow: some View {
+        HStack(spacing: 8) {
+            HStack(spacing: 4) {
+                Image(systemName: statusInfo.icon)
+                    .font(.caption2)
+                Text(NSLocalizedString(statusInfo.titleKey, comment: ""))
+                    .font(.caption.weight(.semibold))
+            }
+            .foregroundStyle(statusInfo.color)
+            .padding(.horizontal, 7)
+            .padding(.vertical, 2)
+            .background(statusInfo.color.opacity(0.12), in: Capsule())
+
+            Text(NSLocalizedString(record.kind.localizationKey, comment: ""))
+                .font(.caption2.weight(.medium))
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 6)
+                .padding(.vertical, 2)
+                .background(Color.primary.opacity(0.06), in: Capsule())
+
+            let serviceSummary = [record.serviceName, record.model]
+                .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+                .filter { !$0.isEmpty }
+                .joined(separator: " · ")
+            if !serviceSummary.isEmpty {
+                Text(serviceSummary)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+            }
+
+            if let duration = record.durationSeconds {
+                Text(String(format: "%.2fs", duration))
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(.tertiary)
+            }
+
+            Spacer(minLength: 4)
+
+            Text(record.timestamp, format: .dateTime.month().day().hour().minute().second())
+                .font(.caption.monospacedDigit())
+                .foregroundStyle(.tertiary)
+
+            Button(action: onCopy) {
+                if isCopied {
+                    Image(systemName: "checkmark.circle.fill")
+                        .foregroundStyle(.green)
+                } else {
+                    Image(systemName: "doc.on.doc")
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .buttonStyle(.borderless)
+            .controlSize(.small)
+            .help(Text("experience.ai.activity.copyProcessed"))
+
+            Button(role: .destructive, action: onDelete) {
+                Image(systemName: "trash")
+                    .foregroundStyle(.secondary)
+            }
+            .buttonStyle(.borderless)
+            .controlSize(.small)
+            .help(Text("delete"))
+        }
+    }
+
+    private func textBox(
+        titleKey: LocalizedStringKey,
+        text: String,
+        emptyFallbackKey: LocalizedStringKey,
+        background: Color,
+        border: Color
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            HStack(spacing: 4) {
+                Text(titleKey)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                Spacer(minLength: 0)
+                Text(String(format: NSLocalizedString("experience.ai.activity.charCount", comment: ""), text.count))
+                    .font(.caption2.monospacedDigit())
+                    .foregroundStyle(.tertiary)
+            }
+
+            if text.isEmpty {
+                Text(emptyFallbackKey)
+                    .font(.callout)
+                    .foregroundStyle(.tertiary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            } else {
+                Text(text)
+                    .font(.callout)
+                    .lineSpacing(2)
+                    .textSelection(.enabled)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        .padding(10)
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+        .background(background, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .strokeBorder(border, lineWidth: 1)
+                .allowsHitTesting(false)
         }
     }
 }
