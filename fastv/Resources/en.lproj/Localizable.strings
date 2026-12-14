@@ -754,6 +754,17 @@
 "experience.ai.trigger" = "Activation";
 "experience.ai.hint" = "Off disables AI for all voice shortcuts. Every dictation processes the complete utterance.";
 "experience.ai.provider" = "AI Provider Management";
+"experience.ai.provider.select" = "Voice Correction Provider";
+"experience.ai.provider.manage" = "Manage Providers";
+"experience.ai.provider.empty" = "No AI Provider configured yet. Add one in AI Provider Management.";
+"experience.ai.provider.missingEndpoint" = "The selected provider has no endpoint URL. Update it in AI Provider Management.";
+"experience.ai.provider.missingKey" = "The selected provider requires an API key. Add it in AI Provider Management.";
+"experience.ai.provider.missingModel" = "No model selected yet. Pick one from the list, refresh models, or enter a custom model ID.";
+"experience.ai.model.select" = "Voice Correction Model";
+"experience.ai.model.custom" = "Custom Model…";
+"experience.ai.model.customPlaceholder" = "Enter model ID (e.g. gpt-4o-mini)";
+"experience.ai.model.apply" = "Apply";
+"experience.ai.model.refreshHelp" = "Fetch available models from the selected provider";
 "experience.ai.context" = "Allow short context from the active text field";
 "experience.ai.privacy" = "AI sends text and allowed context to the chosen service. Saving audio does not authorize uploading it.";
 "experience.ai.title" = "Activation & Services";

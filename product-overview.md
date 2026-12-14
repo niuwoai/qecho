@@ -1,6 +1,6 @@
 # Product Overview
 
-> 最后更新：2026-12-14 | 当前版本：v2.6.0-rc23
+> 最后更新：2026-12-15 | 当前版本：v2.6.0-rc24
 
 ## 当前设计思路
 
@@ -25,7 +25,7 @@
 - AI 上下文回改：识别到“修改上一句”“润色这句”“重写”等语音指令时，读取当前 text input / textarea 的内容，只回改选中文本或光标前最近一句。
 - 智能分段转写（可选，默认关闭）：关闭时松键后整段识别并插入；开启时按停顿后台转写，普通语音逐段插入，AI 语音松开后合并优化输出。普通语音与 AI 语音均尊重同一开关，保留已有的显式选择。整段录音不再因超过原 10 MiB 备份上限而删除开头，录音仍在内存中处理；很长的口述会增加内存和松键后的识别时间。
 - 会议记录：支持录音、转写、摘要与导出；录音同时 AI 流式生成「图文并茂」的结构化 Markdown 文档（要点列表、表格、勾选框行动项、mermaid 思维导图）。
-- AI Provider 管理：收敛为语音输入单场景的统一 Provider 管理（移除旧多场景绑定页），提供参照 Magpie 的四协议表单（OpenAI 兼容 / OpenAI Responses / Anthropic 兼容 / Gemini 兼容），支持端点可用性检查、四协议并发探测与结果回填、模型列表拉取/过滤/勾选与逐模型并发测试；同时保留 Ollama 本地模型下载、Magpie 本地网关及历史专用协议兼容。
+- AI Provider 管理：作为设置一级侧边栏独立入口提供参照 Magpie 的四协议表单（OpenAI 兼容 / OpenAI Responses / Anthropic 兼容 / Gemini 兼容），支持端点可用性检查、四协议并发探测与结果回填、模型列表拉取/过滤/勾选持久化与逐模型并发测试，并保留 Ollama 本地模型下载、Magpie 本地网关及历史专用协议兼容；同时在「AI 文本处理」页支持直接选择语音转录校正所调用的 AI Provider 与具体模型（含行内刷新与自定义模型输入）。
 - 邮件、聊天、Todo、视频工具和 MicroAPP 工具集合。
 
 ## 待完成问题
@@ -42,6 +42,7 @@
 
 ## 版本记录
 
+- `2.6.0-rc24`：将「AI Provider 管理」提升为设置左侧一级菜单；在「AI 文本处理 → 触发与服务」新增语音转录校正所用 AI Provider 与模型的直接选择（支持持久化模型列表复用、行内刷新拉取、自定义模型 ID 输入、快捷跳转管理与配置缺项提醒），五语种同步。build 83。
 - `2.6.0-rc23`：收敛 AI 配置——移除「服务与模型配置」多场景绑定页与 `AIScenario` 绑定层（升级自动迁移有效语音绑定至默认 Provider 并清理旧键）；「管理 AI 服务」改造为 Magpie 风格的「AI Provider 管理」，支持四协议 tabs（含完整 OpenAI Responses 运行时与 SSE 流式解析）、端点可用性检查、四协议并发探测、模型列表拉取勾选与逐模型测试，保留 Ollama 本地模型下载与 Magpie 本地网关区。build 82。
 - `2.6.0-rc22`：「AI 文本处理」新增「AI 处理活动」记录区（原文/处理后文本/状态/服务/模型/耗时，按状态筛选、分页与清空，`AIProcessingHistoryManager` JSON 持久化）；AI 输出熔断回退原因可见（空输出、异常结构、对话套话、长度膨胀、跑题幻觉按原因标注）。build 81。
 - `2.6.0-rc21`：修复 BlackHole 与麦克风采样率不一致（如 48 kHz vs 44.1 kHz）时 `AVAudioNode.installTap` 因滞后 `outputFormat` 触发未捕获 `NSException` 导致 `SIGABRT` 闪退的问题；新增 CoreAudio 标称采样率前置校验、真实硬件格式解析、`FastVAudioTapBridge` ObjC 异常捕获防护与 `VoiceInputSystemAudioSafetyTests` 单测。build 80。

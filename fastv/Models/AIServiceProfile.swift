@@ -330,6 +330,7 @@ struct AIServiceProfile: Codable, Identifiable, Equatable {
     var endpoint: String
     var apiKey: String
     var defaultModel: String
+    var availableModels: [String]
     var timeout: Double
     var isDefault: Bool
     var createdAt: Date
@@ -342,6 +343,7 @@ struct AIServiceProfile: Codable, Identifiable, Equatable {
         endpoint: String? = nil,
         apiKey: String = "",
         defaultModel: String = "",
+        availableModels: [String] = [],
         timeout: Double? = nil,
         isDefault: Bool = false,
         createdAt: Date = Date(),
@@ -353,6 +355,7 @@ struct AIServiceProfile: Codable, Identifiable, Equatable {
         self.endpoint = endpoint ?? protocolType.defaultEndpoint ?? ""
         self.apiKey = apiKey
         self.defaultModel = defaultModel.isEmpty ? (protocolType.recommendedModels.first ?? "") : defaultModel
+        self.availableModels = availableModels
         self.timeout = timeout ?? protocolType.defaultTimeout
         self.isDefault = isDefault
         self.createdAt = createdAt
@@ -366,6 +369,7 @@ struct AIServiceProfile: Codable, Identifiable, Equatable {
         case endpoint
         case apiKey
         case defaultModel
+        case availableModels
         case timeout
         case isDefault
         case createdAt
@@ -381,6 +385,7 @@ struct AIServiceProfile: Codable, Identifiable, Equatable {
         endpoint = try container.decodeIfPresent(String.self, forKey: .endpoint) ?? protocolType.defaultEndpoint ?? ""
         apiKey = try container.decodeIfPresent(String.self, forKey: .apiKey) ?? ""
         defaultModel = try container.decodeIfPresent(String.self, forKey: .defaultModel) ?? (protocolType.recommendedModels.first ?? "")
+        availableModels = try container.decodeIfPresent([String].self, forKey: .availableModels) ?? []
         let storedTimeout = try container.decodeIfPresent(Double.self, forKey: .timeout) ?? protocolType.defaultTimeout
         // 迁移：历史 Ollama 配置存的是 5 秒（"本地服务响应快"的旧假设），本地模型光冷加载就不止
         // 5 秒，旧值会让每次 AI 校正都超时失败。只抬升不高于旧默认值的配置，用户手调过的更大值保留。
@@ -398,6 +403,23 @@ struct AIServiceProfile: Codable, Identifiable, Equatable {
             return protocolType.defaultEndpoint!
         }
         return endpoint
+    }
+
+    /// 供界面下拉选择的候选模型列表（优先已保存的拉取/勾选模型，否则回退协议推荐模型，并确保当前 defaultModel 在列表中）
+    var selectableModels: [String] {
+        var result: [String] = []
+        let source = availableModels.isEmpty ? protocolType.recommendedModels : availableModels
+        for item in source {
+            let clean = item.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !clean.isEmpty && !result.contains(clean) {
+                result.append(clean)
+            }
+        }
+        let trimmedDefault = defaultModel.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !trimmedDefault.isEmpty && !result.contains(trimmedDefault) {
+            result.insert(trimmedDefault, at: 0)
+        }
+        return result
     }
     
     /// 创建默认 Profile

@@ -9,6 +9,7 @@ struct SettingsView: View {
         case appearance
         case voice
         case aiModel
+        case aiProviders
         case history
         case data
         case help
@@ -22,6 +23,7 @@ struct SettingsView: View {
             case .appearance: "experience.nav.appearance"
             case .voice: "settings.tab.voice"
             case .aiModel: "experience.nav.ai"
+            case .aiProviders: "experience.ai.provider"
             case .history: "experience.nav.history"
             case .data: "experience.nav.privacy"
             case .help: "settings.tab.help"
@@ -35,6 +37,7 @@ struct SettingsView: View {
             case .appearance: "paintpalette"
             case .voice: "mic"
             case .aiModel: "text.badge.star"
+            case .aiProviders: "server.rack"
             case .history: "clock"
             case .data: "lock.shield"
             case .help: "questionmark.circle"
@@ -134,7 +137,9 @@ struct SettingsView: View {
         case .voice:
             VoiceInputTab()
         case .aiModel:
-            AITextProcessingView()
+            AITextProcessingView(onManageProviders: { selectedTab = .aiProviders })
+        case .aiProviders:
+            AIProviderManagementView(showsTitleHeader: false)
         case .history:
             HistoryEvaluationSettingsView(tab: historyTab)
         case .data:

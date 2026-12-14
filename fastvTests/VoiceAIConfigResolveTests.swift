@@ -148,4 +148,38 @@ struct VoiceAIConfigResolveTests {
         #expect(activeLegacy.model == "qwen2.5:7b")
         #expect(activeLegacy.timeout == AIProtocolType.ollama.defaultTimeout)
     }
+
+    @Test("AIServiceProfile.availableModels 序列化往返与旧版 JSON 兼容解码")
+    func availableModelsCodableAndSelectableModels() throws {
+        // 1. 保存的 availableModels 完整序列化与反序列化，selectableModels 优先展示并补全 defaultModel
+        let profile = AIServiceProfile(
+            name: "Relay",
+            protocolType: .openAI,
+            endpoint: "https://relay.example.com/v1",
+            apiKey: "sk-1",
+            defaultModel: "gpt-4.1-mini",
+            availableModels: ["gpt-4o-mini", "gpt-4o", "gpt-4o-mini"]
+        )
+        let encoded = try JSONEncoder().encode(profile)
+        let decoded = try JSONDecoder().decode(AIServiceProfile.self, from: encoded)
+        #expect(decoded.availableModels == ["gpt-4o-mini", "gpt-4o", "gpt-4o-mini"])
+        #expect(decoded.selectableModels == ["gpt-4.1-mini", "gpt-4o-mini", "gpt-4o"])
+
+        // 2. 旧版 JSON（不含 availableModels 字段）可无痛解码，且回退到协议推荐模型
+        let legacyJSON: [String: Any] = [
+            "id": UUID().uuidString,
+            "name": "Legacy OpenAI",
+            "protocolType": "openai",
+            "endpoint": "https://api.openai.com/v1",
+            "apiKey": "sk-old",
+            "defaultModel": "gpt-4o",
+            "timeout": 30.0,
+            "isDefault": true,
+        ]
+        let legacyData = try JSONSerialization.data(withJSONObject: legacyJSON)
+        let decodedLegacy = try JSONDecoder().decode(AIServiceProfile.self, from: legacyData)
+        #expect(decodedLegacy.availableModels.isEmpty)
+        #expect(decodedLegacy.selectableModels.contains("gpt-4o"))
+        #expect(decodedLegacy.selectableModels.contains("gpt-4o-mini"))
+    }
 }

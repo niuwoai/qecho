@@ -607,6 +607,17 @@
 "experience.ai.trigger" = "Activation";
 "experience.ai.hint" = "Off disables AI for all voice shortcuts. Every dictation processes the complete utterance.";
 "experience.ai.provider" = "AI プロバイダー管理";
+"experience.ai.provider.select" = "音声校正プロバイダー";
+"experience.ai.provider.manage" = "プロバイダーを管理";
+"experience.ai.provider.empty" = "AI プロバイダーが未設定です。「AI プロバイダー管理」で追加してください。";
+"experience.ai.provider.missingEndpoint" = "選択中のプロバイダーにエンドポイントが未設定です。「AI プロバイダー管理」で設定してください。";
+"experience.ai.provider.missingKey" = "選択中のプロバイダーには API Key が必要です。「AI プロバイダー管理」で入力してください。";
+"experience.ai.provider.missingModel" = "校正モデルが未選択です。リストから選択・更新するか、カスタムモデル名を入力してください。";
+"experience.ai.model.select" = "音声校正モデル";
+"experience.ai.model.custom" = "カスタムモデル…";
+"experience.ai.model.customPlaceholder" = "モデル ID を入力（例: gpt-4o-mini）";
+"experience.ai.model.apply" = "適用";
+"experience.ai.model.refreshHelp" = "選択中のプロバイダーから利用可能なモデル一覧を取得";
 "experience.ai.context" = "Allow short context from the active text field";
 "experience.ai.privacy" = "AI sends text and allowed context to the chosen service. Saving audio does not authorize uploading it.";
 "experience.ai.title" = "起動条件とサービス";

@@ -603,6 +603,17 @@
 "experience.ai.trigger" = "Activation";
 "experience.ai.hint" = "Off disables AI for all voice shortcuts. Every dictation processes the complete utterance.";
 "experience.ai.provider" = "AI 프로바이더 관리";
+"experience.ai.provider.select" = "음성 교정 프로바이더";
+"experience.ai.provider.manage" = "프로바이더 관리";
+"experience.ai.provider.empty" = "설정된 AI 프로바이더가 없습니다. ‘AI 프로바이더 관리’에서 추가해 주세요.";
+"experience.ai.provider.missingEndpoint" = "선택한 프로바이더에 엔드포인트 주소가 없습니다. ‘AI 프로바이더 관리’에서 입력해 주세요.";
+"experience.ai.provider.missingKey" = "선택한 프로바이더는 API Key가 필요합니다. ‘AI 프로바이더 관리’에서 설정해 주세요.";
+"experience.ai.provider.missingModel" = "교정 모델이 선택되지 않았습니다. 목록에서 선택하거나 새로고침 또는 직접 입력해 주세요.";
+"experience.ai.model.select" = "음성 교정 모델";
+"experience.ai.model.custom" = "직접 입력…";
+"experience.ai.model.customPlaceholder" = "모델 ID 입력 (예: gpt-4o-mini)";
+"experience.ai.model.apply" = "적용";
+"experience.ai.model.refreshHelp" = "선택한 프로바이더에서 사용 가능한 모델 목록 가져오기";
 "experience.ai.context" = "Allow short context from the active text field";
 "experience.ai.privacy" = "AI sends text and allowed context to the chosen service. Saving audio does not authorize uploading it.";
 "experience.ai.title" = "실행 조건 및 서비스";

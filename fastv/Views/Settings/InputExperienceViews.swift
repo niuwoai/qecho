@@ -117,7 +117,21 @@ struct SpeechModelSettingsView: View {
 }
 
 struct AITriggerSection: View {
+    var onManageProviders: (() -> Void)? = nil
     @ObservedObject private var preferences = InputExperiencePreferences.shared
+    @ObservedObject private var userPreferences = UserPreferences.shared
+
+    @State private var isEditingCustomModel = false
+    @State private var customModelDraft = ""
+    @State private var isFetchingModels = false
+    @State private var modelFetchError: String?
+
+    private static let customModelTag = "__fastv_custom_model__"
+
+    private var activeProfile: AIServiceProfile? {
+        userPreferences.getDefaultProfile()
+    }
+
     var body: some View {
         Section {
             Picker("experience.ai.trigger", selection: $preferences.aiTrigger) {
@@ -127,11 +141,259 @@ struct AITriggerSection: View {
             }.pickerStyle(.segmented)
             Text("experience.ai.hint").font(.caption).foregroundStyle(.secondary)
             if preferences.aiTrigger != .off {
-                NavigationLink("experience.ai.provider") { AIProviderManagementView() }
+                voiceCorrectionServiceRows
                 Toggle("experience.ai.context", isOn: $preferences.allowReferenceContext)
                 Text("experience.ai.privacy").font(.caption).foregroundStyle(.secondary)
             }
         } header: { Text("experience.ai.title") }
+    }
+
+    @ViewBuilder
+    private var voiceCorrectionServiceRows: some View {
+        if userPreferences.aiServiceProfiles.isEmpty {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("experience.ai.provider.empty")
+                    .font(.caption)
+                    .foregroundStyle(.orange)
+                if let onManageProviders {
+                    Button("experience.ai.provider.manage") {
+                        onManageProviders()
+                    }
+                    .buttonStyle(.link)
+                    .font(.caption)
+                } else {
+                    NavigationLink("experience.ai.provider") {
+                        AIProviderManagementView()
+                    }
+                }
+            }
+        } else if let profile = activeProfile {
+            // 1. 选择用于语音转录校正的 AI Provider
+            LabeledContent("experience.ai.provider.select") {
+                HStack(spacing: 8) {
+                    Picker(
+                        "experience.ai.provider.select",
+                        selection: Binding(
+                            get: { profile.id },
+                            set: { newID in
+                                guard let target = userPreferences.getProfile(id: newID) else { return }
+                                userPreferences.setDefaultProfile(target)
+                                isEditingCustomModel = false
+                                customModelDraft = target.defaultModel
+                                modelFetchError = nil
+                            }
+                        )
+                    ) {
+                        ForEach(userPreferences.aiServiceProfiles) { item in
+                            Text(providerDisplayLabel(item)).tag(item.id)
+                        }
+                    }
+                    .labelsHidden()
+                    .frame(maxWidth: 260)
+
+                    if let onManageProviders {
+                        Button("experience.ai.provider.manage") {
+                            onManageProviders()
+                        }
+                        .buttonStyle(.link)
+                        .font(.caption)
+                    } else {
+                        NavigationLink("experience.ai.provider.manage") {
+                            AIProviderManagementView()
+                        }
+                        .font(.caption)
+                    }
+                }
+            }
+
+            // 2. 选择该 Provider 下用于语音转录校正的模型
+            let candidates = profile.selectableModels
+            LabeledContent("experience.ai.model.select") {
+                HStack(spacing: 8) {
+                    if !candidates.isEmpty && !isEditingCustomModel {
+                        Picker(
+                            "experience.ai.model.select",
+                            selection: Binding(
+                                get: {
+                                    let current = profile.defaultModel.trimmingCharacters(in: .whitespacesAndNewlines)
+                                    return candidates.contains(current) ? current : (candidates.first ?? Self.customModelTag)
+                                },
+                                set: { newValue in
+                                    if newValue == Self.customModelTag {
+                                        customModelDraft = profile.defaultModel
+                                        isEditingCustomModel = true
+                                    } else {
+                                        updateModel(newValue, for: profile)
+                                    }
+                                }
+                            )
+                        ) {
+                            ForEach(candidates, id: \.self) { model in
+                                Text(model).tag(model)
+                            }
+                            Divider()
+                            Text("experience.ai.model.custom").tag(Self.customModelTag)
+                        }
+                        .labelsHidden()
+                        .frame(maxWidth: 260)
+                    } else {
+                        HStack(spacing: 6) {
+                            TextField(
+                                "experience.ai.model.customPlaceholder",
+                                text: $customModelDraft
+                            )
+                            .textFieldStyle(.roundedBorder)
+                            .frame(maxWidth: 210)
+                            .onAppear {
+                                if customModelDraft.isEmpty {
+                                    customModelDraft = profile.defaultModel
+                                }
+                            }
+                            .onSubmit {
+                                commitCustomModel(for: profile)
+                            }
+
+                            Button("experience.ai.model.apply") {
+                                commitCustomModel(for: profile)
+                            }
+                            .buttonStyle(.bordered)
+                            .controlSize(.small)
+                            .disabled(customModelDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+
+                            if !candidates.isEmpty {
+                                Button {
+                                    isEditingCustomModel = false
+                                    customModelDraft = profile.defaultModel
+                                } label: {
+                                    Image(systemName: "xmark")
+                                        .font(.caption)
+                                }
+                                .buttonStyle(.plain)
+                                .foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+
+                    Button {
+                        refreshModels(for: profile)
+                    } label: {
+                        if isFetchingModels {
+                            ProgressView()
+                                .scaleEffect(0.6)
+                                .frame(width: 14, height: 14)
+                        } else {
+                            Image(systemName: "arrow.clockwise")
+                                .font(.caption)
+                        }
+                    }
+                    .buttonStyle(.borderless)
+                    .disabled(isFetchingModels || profile.effectiveEndpoint.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    .help(NSLocalizedString("experience.ai.model.refreshHelp", comment: ""))
+                }
+            }
+
+            if let modelFetchError {
+                Text(modelFetchError)
+                    .font(.caption)
+                    .foregroundStyle(.red)
+            } else if let warning = incompleteConfigHint(for: profile) {
+                Text(warning)
+                    .font(.caption)
+                    .foregroundStyle(.orange)
+            }
+        }
+    }
+
+    private func providerDisplayLabel(_ profile: AIServiceProfile) -> String {
+        let name = profile.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let proto = profile.protocolType.displayName
+        if name.isEmpty { return proto }
+        if name.caseInsensitiveCompare(proto) == .orderedSame { return name }
+        return "\(name) · \(proto)"
+    }
+
+    private func updateModel(_ model: String, for profile: AIServiceProfile) {
+        let trimmed = model.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        var updated = profile
+        updated.defaultModel = trimmed
+        if !updated.availableModels.isEmpty && !updated.availableModels.contains(trimmed) {
+            updated.availableModels.insert(trimmed, at: 0)
+        }
+        userPreferences.saveProfile(updated)
+    }
+
+    private func commitCustomModel(for profile: AIServiceProfile) {
+        let trimmed = customModelDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        updateModel(trimmed, for: profile)
+        isEditingCustomModel = false
+    }
+
+    private func incompleteConfigHint(for profile: AIServiceProfile) -> String? {
+        if profile.effectiveEndpoint.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            return NSLocalizedString("experience.ai.provider.missingEndpoint", comment: "")
+        }
+        if profile.protocolType.requiresAPIKey && profile.apiKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            return NSLocalizedString("experience.ai.provider.missingKey", comment: "")
+        }
+        if profile.defaultModel.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            return NSLocalizedString("experience.ai.provider.missingModel", comment: "")
+        }
+        return nil
+    }
+
+    private func refreshModels(for profile: AIServiceProfile) {
+        let endpoint = profile.effectiveEndpoint.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !endpoint.isEmpty else { return }
+        isFetchingModels = true
+        modelFetchError = nil
+        let targetID = profile.id
+        let protocolType = profile.protocolType
+        let apiKey = profile.apiKey
+
+        Task {
+            do {
+                let fetched: [String]
+                if protocolType == .ollama {
+                    let details = try await OllamaService.shared.fetchModelsWithDetails(
+                        endpoint: endpoint,
+                        apiToken: apiKey.isEmpty ? nil : apiKey
+                    )
+                    fetched = details.map(\.name)
+                } else if protocolType == .magpie {
+                    fetched = try await OllamaService.shared.fetchOpenAICompatibleModels(
+                        endpoint: endpoint,
+                        apiToken: apiKey.isEmpty ? nil : apiKey
+                    )
+                } else {
+                    let kind = ProviderProtocolKind(protocolType: protocolType) ?? .chat
+                    fetched = try await AIVendorProbeService.shared.fetchModels(
+                        baseURL: endpoint,
+                        apiKey: apiKey,
+                        kind: kind
+                    )
+                }
+
+                await MainActor.run {
+                    isFetchingModels = false
+                    guard var latest = userPreferences.getProfile(id: targetID) else { return }
+                    if !fetched.isEmpty {
+                        latest.availableModels = fetched
+                        if latest.defaultModel.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                            latest.defaultModel = fetched[0]
+                        }
+                        userPreferences.saveProfile(latest)
+                        isEditingCustomModel = false
+                    }
+                }
+            } catch {
+                await MainActor.run {
+                    isFetchingModels = false
+                    modelFetchError = error.localizedDescription
+                }
+            }
+        }
     }
 }
 
@@ -167,6 +429,7 @@ struct AudioRetentionSection: View {
 }
 
 struct AITextProcessingView: View {
+    var onManageProviders: (() -> Void)? = nil
     @ObservedObject private var preferences = UserPreferences.shared
     @ObservedObject private var workflow = InputExperiencePreferences.shared
     @ObservedObject private var context = ContextProfileManager.shared
@@ -175,7 +438,7 @@ struct AITextProcessingView: View {
     @State private var testing = false
     var body: some View {
         Form {
-            AITriggerSection()
+            AITriggerSection(onManageProviders: onManageProviders)
             if workflow.aiTrigger != .off {
                 Section("experience.ai.prompt") {
                     HStack {
