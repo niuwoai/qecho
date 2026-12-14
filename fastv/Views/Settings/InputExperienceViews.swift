@@ -127,8 +127,7 @@ struct AITriggerSection: View {
             }.pickerStyle(.segmented)
             Text("experience.ai.hint").font(.caption).foregroundStyle(.secondary)
             if preferences.aiTrigger != .off {
-                NavigationLink("experience.ai.services") { AIServiceManagementView() }
-                NavigationLink("experience.ai.binding") { AIScenarioMappingView() }
+                NavigationLink("experience.ai.provider") { AIProviderManagementView() }
                 Toggle("experience.ai.context", isOn: $preferences.allowReferenceContext)
                 Text("experience.ai.privacy").font(.caption).foregroundStyle(.secondary)
             }

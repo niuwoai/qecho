@@ -495,25 +495,42 @@
 "ai.service.test.error.network" = "❌ 네트워크 오류: %@";
 "ai.service.test.error.generic" = "❌ 연결 실패: %@";
 
-// AI 시나리오 이름 + 설명
-"ai.scenario.voice_input_optimization" = "음성 입력 최적화";
-"ai.scenario.voice_input_optimization.desc" = "음성 인식 후 구어체 정리, 문장 부호 보완, 오타 수정을 합니다";
-"ai.scenario.meeting_transcript_revision" = "전사 수정";
-"ai.scenario.meeting_transcript_revision.desc" = "회의 녹음 전사 텍스트의 오타와 문장 구분을 수정합니다 (경량 모델로 충분)";
-"ai.scenario.meeting_summary" = "회의 요약";
-"ai.scenario.meeting_summary.desc" = "전체 회의의 제목, 요약, 실행 항목을 생성합니다";
-"ai.scenario.meeting_rich_doc" = "회의 리치 문서";
-"ai.scenario.meeting_rich_doc.desc" = "녹음하면서 구조화된 Markdown 문서를 생성합니다 (표, 목록, 마인드맵 포함)";
-"ai.scenario.todo_parsing" = "Todo 분석";
-"ai.scenario.todo_parsing.desc" = "자연어 작업을 구조화된 Todo로 분석합니다";
-"ai.scenario.ai_chat" = "AI 채팅";
-"ai.scenario.ai_chat.desc" = "범용 AI 대화";
-"ai.scenario.email_translate" = "메일 번역";
-"ai.scenario.email_translate.desc" = "메일 본문을 대상 언어로 번역합니다. 원래 구조를 유지하며 다시 쓰지 않습니다";
-"ai.scenario.text_correction" = "텍스트 교정";
-"ai.scenario.text_correction.desc" = "범용 텍스트 교정";
-"ai.scenario.error_detection" = "오류 감지";
-"ai.scenario.error_detection.desc" = "오류 감지";
+// AI 프로바이더 관리
+"ai.provider.subtitle" = "음성 입력에 사용할 AI 프로바이더를 설정합니다 (프로토콜 감지, 모델 가져오기, 모델 테스트 지원)";
+"ai.provider.add" = "프로바이더 추가";
+"ai.provider.add.local" = "로컬 / 게이트웨이";
+"ai.provider.add.title" = "AI 프로바이더 추가";
+"ai.provider.edit.title" = "AI 프로바이더 편집";
+"ai.provider.name.placeholder" = "예: OpenAI, 커스텀 프록시, Claude";
+"ai.provider.set_default_toggle" = "기본 프로바이더로 설정 (음성 입력에 사용)";
+"ai.provider.protocol.chat" = "OpenAI 호환";
+"ai.provider.protocol.responses" = "OpenAI Responses";
+"ai.provider.protocol.anthropic" = "Anthropic 호환";
+"ai.provider.protocol.gemini" = "Gemini 호환";
+"ai.provider.urlhint.chat" = "https://api.openai.com/v1";
+"ai.provider.urlhint.responses" = "https://api.openai.com/v1";
+"ai.provider.urlhint.anthropic" = "https://api.anthropic.com";
+"ai.provider.urlhint.gemini" = "https://generativelanguage.googleapis.com/v1beta";
+"ai.provider.legacy.notice" = "기존 엔드포인트 호환성을 위해 레거시 프로토콜을 유지 중입니다. 필요하면 오른쪽에서 표준 프로토콜로 전환하세요.";
+"ai.provider.legacy.switch_standard" = "표준 프로토콜로 전환";
+"ai.provider.check.endpoint" = "엔드포인트 확인";
+"ai.provider.check.ok" = "엔드포인트 연결 및 인증 성공 (%@)";
+"ai.provider.check.auth_error" = "엔드포인트 연결됨, 인증 또는 요청 오류 (HTTP %d, %@)";
+"ai.provider.check.auth_error_detail" = "엔드포인트 연결됨, 인증 또는 요청 오류 (HTTP %d · %@, %@)";
+"ai.provider.detect" = "프로토콜 감지";
+"ai.provider.detect.none" = "응답한 프로토콜이 없습니다. Base URL, API Key 또는 모델 ID를 확인하세요.";
+"ai.provider.use.detected" = "감지 결과 사용";
+"ai.provider.section.models" = "모델";
+"ai.provider.fetch.models" = "모델 가져오기";
+"ai.provider.models.empty" = "반환된 모델이 없습니다";
+"ai.provider.models.filter" = "모델 검색...";
+"ai.provider.models.pick_all" = "전체 선택";
+"ai.provider.models.pick_none" = "선택 해제";
+"ai.provider.test.models" = "모델 테스트";
+"ai.provider.test.summary" = "%2$d개 중 %1$d개 모델이 응답하지 않았습니다";
+"ai.provider.test.summary.all_ok" = "테스트한 %d개 모델이 모두 정상 응답했습니다";
+"ai.provider.test.keep.working" = "정상 모델만 유지";
+"ai.provider.error.invalid_url" = "유효하지 않은 Base URL입니다";
 
 /* 입력기(실험적) */
 "ime.section" = "입력기(실험적)";
@@ -585,8 +602,7 @@
 "experience.download.cancel" = "Cancel download";
 "experience.ai.trigger" = "Activation";
 "experience.ai.hint" = "Off disables AI for all voice shortcuts. Every dictation processes the complete utterance.";
-"experience.ai.services" = "Manage AI services";
-"experience.ai.binding" = "Service and model bindings";
+"experience.ai.provider" = "AI 프로바이더 관리";
 "experience.ai.context" = "Allow short context from the active text field";
 "experience.ai.privacy" = "AI sends text and allowed context to the chosen service. Saving audio does not authorize uploading it.";
 "experience.ai.title" = "실행 조건 및 서비스";

@@ -121,7 +121,8 @@ class UserPreferences: ObservableObject {
         static let voiceInputReleaseTailBufferSeconds = "voiceInputReleaseTailBufferSeconds"
         // AI 服务配置相关（新）
         static let aiServiceProfiles = "aiServiceProfiles"
-        static let aiScenarioBindings = "aiScenarioBindings"
+        /// 历史场景绑定键：启动时若存在有效 voice_input_optimization 绑定，先迁移进默认 provider 再一次性删除
+        static let legacyAIScenarioBindings = "aiScenarioBindings"
         static let hasMigratedAIConfig = "hasMigratedAIConfig"
         static let hasSeededMagpieDefaultProfile = "hasSeededMagpieDefaultProfile"
         // 邮箱相关设置
@@ -596,14 +597,6 @@ class UserPreferences: ObservableObject {
         }
     }
     
-    @Published var aiScenarioBindings: [AIScenarioBinding] {
-        willSet {
-            if let encoded = try? JSONEncoder().encode(newValue) {
-                defaults.set(encoded, forKey: Keys.aiScenarioBindings)
-            }
-        }
-    }
-    
     // 邮箱相关设置
     @Published var emailShowImages: Bool {
         willSet { defaults.set(newValue, forKey: Keys.emailShowImages) }
@@ -948,27 +941,6 @@ class UserPreferences: ObservableObject {
             aiServiceProfiles = []
         }
         
-        if let bindingsData = defaults.data(forKey: Keys.aiScenarioBindings) {
-            // 逐项解码：单条 binding 损坏（例如残留已删除的 AIScenario rawValue）不应让整数组丢失
-            if let bindings = try? JSONDecoder().decode([AIScenarioBinding].self, from: bindingsData) {
-                aiScenarioBindings = bindings
-            } else if let rawArray = try? JSONSerialization.jsonObject(with: bindingsData) as? [Any] {
-                var recovered: [AIScenarioBinding] = []
-                for raw in rawArray {
-                    if let dict = raw as? [String: Any],
-                       let data = try? JSONSerialization.data(withJSONObject: dict),
-                       let one = try? JSONDecoder().decode(AIScenarioBinding.self, from: data) {
-                        recovered.append(one)
-                    }
-                }
-                aiScenarioBindings = recovered
-            } else {
-                aiScenarioBindings = []
-            }
-        } else {
-            aiScenarioBindings = []
-        }
-        
         // 邮箱设置默认值（必须在 isModelDownloaded 之前初始化）
         emailShowImages = defaults.object(forKey: Keys.emailShowImages) as? Bool ?? false
         emailShowAttachments = defaults.object(forKey: Keys.emailShowAttachments) as? Bool ?? false
@@ -1138,6 +1110,72 @@ class UserPreferences: ObservableObject {
         } else {
             seedBuiltInMagpieProfileIfNeeded()
         }
+
+        // 升级迁移：若旧版存有有效的 voice_input_optimization 场景绑定，先折入默认 provider，再一次性清除旧键
+        if let legacyBindingsData = defaults.data(forKey: Keys.legacyAIScenarioBindings) {
+            let migrated = Self.migrateVoiceScenarioBinding(
+                fromBindingsData: legacyBindingsData,
+                into: aiServiceProfiles
+            )
+            if migrated.didMigrate {
+                aiServiceProfiles = migrated.profiles
+                if let encoded = try? JSONEncoder().encode(aiServiceProfiles) {
+                    defaults.set(encoded, forKey: Keys.aiServiceProfiles)
+                }
+                print("✅ [UserPreferences] 已将旧版语音优化场景绑定迁移为默认 AI Provider")
+            }
+            defaults.removeObject(forKey: Keys.legacyAIScenarioBindings)
+        }
+    }
+
+    private struct LegacyScenarioBindingRecord: Decodable {
+        let scenario: String
+        let profileId: UUID?
+        let modelOverride: String?
+        let timeoutOverride: Double?
+    }
+
+    /// 历史 `aiScenarioBindings` 中 `voice_input_optimization` 的升级迁移纯函数：
+    /// 若存在指向有效 profile 的绑定，则把该 profile 设为默认，并把 modelOverride / timeoutOverride 折回 profile。
+    static func migrateVoiceScenarioBinding(
+        fromBindingsData data: Data?,
+        into profiles: [AIServiceProfile]
+    ) -> (profiles: [AIServiceProfile], didMigrate: Bool) {
+        guard let data, !profiles.isEmpty else { return (profiles, false) }
+        var records: [LegacyScenarioBindingRecord] = []
+        if let decoded = try? JSONDecoder().decode([LegacyScenarioBindingRecord].self, from: data) {
+            records = decoded
+        } else if let rawArray = try? JSONSerialization.jsonObject(with: data) as? [Any] {
+            for raw in rawArray {
+                if let dict = raw as? [String: Any],
+                   let itemData = try? JSONSerialization.data(withJSONObject: dict),
+                   let one = try? JSONDecoder().decode(LegacyScenarioBindingRecord.self, from: itemData) {
+                    records.append(one)
+                }
+            }
+        }
+        guard let voiceBinding = records.first(where: { $0.scenario == "voice_input_optimization" }),
+              let targetId = voiceBinding.profileId,
+              let idx = profiles.firstIndex(where: { $0.id == targetId }) else {
+            return (profiles, false)
+        }
+        var updated = profiles.map { profile -> AIServiceProfile in
+            var copy = profile
+            copy.isDefault = false
+            return copy
+        }
+        var target = updated[idx]
+        target.isDefault = true
+        if let modelOverride = voiceBinding.modelOverride?.trimmingCharacters(in: .whitespacesAndNewlines),
+           !modelOverride.isEmpty {
+            target.defaultModel = modelOverride
+        }
+        if let timeoutOverride = voiceBinding.timeoutOverride, timeoutOverride > 0 {
+            target.timeout = timeoutOverride
+        }
+        target.updatedAt = Date()
+        updated[idx] = target
+        return (updated, true)
     }
 
     /// 内置 Magpie (本地网关) 配置补种逻辑：老用户升级后无需手动添加，若用户日后主动删除则不再重复插入。
@@ -1254,35 +1292,41 @@ class UserPreferences: ObservableObject {
         return aiServiceProfiles.first { $0.id == id }
     }
     
-    /// 获取场景配置
-    func getConfig(for scenario: AIScenario) -> (profile: AIServiceProfile, model: String, timeout: Double) {
-        // 查找场景绑定
-        if let binding = aiScenarioBindings.first(where: { $0.scenario == scenario }),
-           let profileId = binding.profileId,
-           let profile = getProfile(id: profileId) {
-            let model = binding.modelOverride ?? profile.defaultModel
-            let timeout = binding.timeoutOverride ?? profile.timeout
-            print("✅ [UserPreferences] 场景 \(scenario.displayName) 使用配置: \(profile.name) (\(model))")
-            return (profile, model, timeout)
-        }
-        
-        // 如果没有绑定，使用默认 Profile
-        if let defaultProfile = getDefaultProfile() {
-            print("ℹ️ [UserPreferences] 场景 \(scenario.displayName) 使用默认配置: \(defaultProfile.name) (\(defaultProfile.defaultModel))")
+    /// 当前生效的语音 AI 配置解析纯函数（默认 Provider → 旧版单一配置兼容回退），便于单元测试。
+    static func resolveActiveConfig(
+        profiles: [AIServiceProfile],
+        legacyEndpoint: String,
+        legacyToken: String,
+        legacyModel: String,
+        legacyTimeout: Double
+    ) -> (profile: AIServiceProfile, model: String, timeout: Double) {
+        if let defaultProfile = profiles.first(where: { $0.isDefault }) ?? profiles.first {
             return (defaultProfile, defaultProfile.defaultModel, defaultProfile.timeout)
         }
-        
-        // 降级：使用旧配置（兼容性）
-        print("⚠️ [UserPreferences] 场景 \(scenario.displayName) 使用兼容配置（旧版配置）")
+        let timeout = legacyTimeout <= AIProtocolType.legacyOllamaTimeout
+            ? AIProtocolType.ollama.defaultTimeout
+            : legacyTimeout
         let fallbackProfile = AIServiceProfile(
             name: "兼容配置（旧版）",
             protocolType: .ollama,
-            endpoint: aiAPIEndpoint,
-            apiKey: aiAPIToken,
-            defaultModel: aiModel,
-            timeout: effectiveLegacyTimeout(for: .ollama)
+            endpoint: legacyEndpoint,
+            apiKey: legacyToken,
+            defaultModel: legacyModel,
+            timeout: timeout
         )
-        return (fallbackProfile, aiModel, fallbackProfile.timeout)
+        return (fallbackProfile, legacyModel, fallbackProfile.timeout)
+    }
+
+    /// 获取当前生效的语音 AI 配置（优先默认 Provider，空列表时降级回退旧版单一配置）
+    func getActiveConfig() -> (profile: AIServiceProfile, model: String, timeout: Double) {
+        let resolved = Self.resolveActiveConfig(
+            profiles: aiServiceProfiles,
+            legacyEndpoint: aiAPIEndpoint,
+            legacyToken: aiAPIToken,
+            legacyModel: aiModel,
+            legacyTimeout: effectiveLegacyTimeout(for: .ollama)
+        )
+        return resolved
     }
 
     /// 旧版单一配置（`aiTimeout`）的超时换算。
@@ -1372,30 +1416,6 @@ class UserPreferences: ObservableObject {
         // 保存到 UserDefaults
         if let encoded = try? JSONEncoder().encode(aiServiceProfiles) {
             defaults.set(encoded, forKey: Keys.aiServiceProfiles)
-        }
-    }
-    
-    /// 保存场景绑定
-    func saveScenarioBinding(_ binding: AIScenarioBinding) {
-        if let index = aiScenarioBindings.firstIndex(where: { $0.scenario == binding.scenario }) {
-            aiScenarioBindings[index] = binding
-        } else {
-            aiScenarioBindings.append(binding)
-        }
-        
-        // 保存到 UserDefaults
-        if let encoded = try? JSONEncoder().encode(aiScenarioBindings) {
-            defaults.set(encoded, forKey: Keys.aiScenarioBindings)
-        }
-    }
-    
-    /// 删除场景绑定
-    func deleteScenarioBinding(for scenario: AIScenario) {
-        aiScenarioBindings.removeAll { $0.scenario == scenario }
-        
-        // 保存到 UserDefaults
-        if let encoded = try? JSONEncoder().encode(aiScenarioBindings) {
-            defaults.set(encoded, forKey: Keys.aiScenarioBindings)
         }
     }
     

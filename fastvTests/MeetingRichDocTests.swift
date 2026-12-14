@@ -47,20 +47,4 @@ struct MeetingRichDocTests {
         }
         #expect(swiftEl != nil)
     }
-
-    // MARK: - AIScenario 新增场景
-
-    @Test func newScenariosAreActive() {
-        let active = Set(AIScenario.activeScenarios)
-        #expect(active.contains(.meetingTranscriptRevision))
-        #expect(active.contains(.meetingRichDoc))
-        #expect(active.contains(.meetingSummary))
-    }
-
-    @Test func newScenariosHaveDisplayNamesAndDescriptions() {
-        #expect(!AIScenario.meetingTranscriptRevision.displayName.isEmpty)
-        #expect(!AIScenario.meetingRichDoc.displayName.isEmpty)
-        #expect(!AIScenario.meetingTranscriptRevision.sceneDescription.isEmpty)
-        #expect(!AIScenario.meetingRichDoc.sceneDescription.isEmpty)
-    }
 }

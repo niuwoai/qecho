@@ -29,7 +29,9 @@ class AIServiceAdapter {
            lowercased.contains("/chat/completions") ||
            lowercased.contains("/v1/chat") ||
            lowercased.contains("/completions") ||
-           lowercased.contains("/v1beta") ||
+           lowercased.contains("/responses") ||
+           lowercased.contains(":generatecontent") ||
+           lowercased.contains(":streamgeneratecontent") ||
            lowercased.contains("/models/") ||
            lowercased.contains("/messages") {
             // 已经包含完整路径，直接使用
@@ -44,6 +46,12 @@ class AIServiceAdapter {
         switch profile.protocolType {
         case .openAI, .azureOpenAI, .someIM, .openRouter:
             path = "/chat/completions"
+        case .responses:
+            if lowercased.hasSuffix("/v1") {
+                path = "/responses"
+            } else {
+                path = "/v1/responses"
+            }
         case .magpie:
             // Magpie (getmagpie.ai) 本地网关默认暴露 http://127.0.0.1:3425/v1；
             // 无论用户填 http://127.0.0.1:3425/v1 还是 http://127.0.0.1:3425 都能正确拼出 /v1/chat/completions
@@ -61,7 +69,7 @@ class AIServiceAdapter {
                 path = "/compatible-mode/v1/chat/completions"
             }
         case .claude:
-            path = "/v1/messages"
+            path = lowercased.hasSuffix("/v1") ? "/messages" : "/v1/messages"
         case .gemini:
             // Gemini 使用 OpenAI 兼容端点或原生端点
             // 如果 endpoint 包含 /v1beta，使用原生格式，否则使用 OpenAI 兼容格式
@@ -218,13 +226,80 @@ class AIServiceAdapter {
                 return body
             }
             
-        case .claude:
-            // Claude 格式
+        case .responses:
+            // OpenAI Responses API 格式：system 抽为 instructions，其余转 input 列表
+            var systemParts: [String] = []
+            var inputItems: [[String: Any]] = []
+            for msg in messages {
+                let role = (msg["role"] as? String) ?? "user"
+                if role == "system" {
+                    if let text = msg["content"] as? String, !text.isEmpty {
+                        systemParts.append(text)
+                    }
+                    continue
+                }
+                var contentBlocks: [[String: Any]] = []
+                if let text = msg["content"] as? String {
+                    let blockType = (role == "assistant") ? "output_text" : "input_text"
+                    contentBlocks.append(["type": blockType, "text": text])
+                } else if let contentArray = msg["content"] as? [[String: Any]] {
+                    for item in contentArray {
+                        if let text = item["text"] as? String {
+                            let blockType = (role == "assistant") ? "output_text" : "input_text"
+                            contentBlocks.append(["type": blockType, "text": text])
+                        }
+                    }
+                }
+                inputItems.append([
+                    "type": "message",
+                    "role": role,
+                    "content": contentBlocks
+                ])
+            }
             var body: [String: Any] = [
                 "model": effectiveModel,
-                "messages": messages,
+                "input": inputItems
+            ]
+            let instructions = systemParts.isEmpty ? systemPrompt : systemParts.joined(separator: "\n\n")
+            if let instructions, !instructions.isEmpty {
+                body["instructions"] = instructions
+            }
+            if let temperature = temperature {
+                body["temperature"] = temperature
+            }
+            if let topP = topP {
+                body["top_p"] = topP
+            }
+            if let maxTokens = adjustedMaxTokens {
+                body["max_output_tokens"] = maxTokens
+            }
+            if let additionalParams = additionalParams {
+                body.merge(additionalParams) { (_, new) in new }
+            }
+            return body
+
+        case .claude:
+            // Claude (Anthropic Messages API) 格式：system 必须置顶，messages 只含 user/assistant
+            var systemParts: [String] = []
+            var nonSystemMessages: [[String: Any]] = []
+            for msg in messages {
+                if (msg["role"] as? String) == "system" {
+                    if let text = msg["content"] as? String, !text.isEmpty {
+                        systemParts.append(text)
+                    }
+                } else {
+                    nonSystemMessages.append(msg)
+                }
+            }
+            var body: [String: Any] = [
+                "model": effectiveModel,
+                "messages": nonSystemMessages.isEmpty ? messages : nonSystemMessages,
                 "max_tokens": adjustedMaxTokens ?? 1024
             ]
+            let combinedSystem = systemParts.isEmpty ? systemPrompt : systemParts.joined(separator: "\n\n")
+            if let combinedSystem, !combinedSystem.isEmpty {
+                body["system"] = combinedSystem
+            }
             if let temperature = temperature {
                 body["temperature"] = temperature
             }
@@ -243,9 +318,16 @@ class AIServiceAdapter {
             
             if isNativeFormat {
                 // 原生 Gemini API 格式
+                var systemParts: [String] = []
                 var contents: [[String: Any]] = []
                 for msg in messages {
                     if let role = msg["role"] as? String {
+                        if role == "system" {
+                            if let text = msg["content"] as? String, !text.isEmpty {
+                                systemParts.append(text)
+                            }
+                            continue
+                        }
                         var parts: [[String: Any]] = []
                         if let content = msg["content"] as? String {
                             parts.append(["text": content])
@@ -269,14 +351,22 @@ class AIServiceAdapter {
                 var body: [String: Any] = [
                     "contents": contents
                 ]
+                let combinedSystem = systemParts.isEmpty ? systemPrompt : systemParts.joined(separator: "\n\n")
+                if let combinedSystem, !combinedSystem.isEmpty {
+                    body["systemInstruction"] = ["parts": [["text": combinedSystem]]]
+                }
+                var generationConfig: [String: Any] = [:]
                 if let temperature = temperature {
-                    body["temperature"] = temperature
+                    generationConfig["temperature"] = temperature
                 }
                 if let topP = topP {
-                    body["topP"] = topP
+                    generationConfig["topP"] = topP
                 }
                 if let maxTokens = adjustedMaxTokens {
-                    body["maxOutputTokens"] = maxTokens
+                    generationConfig["maxOutputTokens"] = maxTokens
+                }
+                if !generationConfig.isEmpty {
+                    body["generationConfig"] = generationConfig
                 }
                 if let additionalParams = additionalParams {
                     body.merge(additionalParams) { (_, new) in new }
@@ -374,6 +464,11 @@ class AIServiceAdapter {
             let headerValue = profile.protocolType.formatAuthHeader(apiKey: profile.apiKey)
             headers[headerName] = headerValue
         }
+
+        // 官方 Anthropic Messages API 必需版本头，与探针 AIVendorProbe.requestHeaders 对齐
+        if profile.protocolType == .claude {
+            headers["anthropic-version"] = "2023-06-01"
+        }
         
         return headers
     }
@@ -410,6 +505,50 @@ class AIServiceAdapter {
                 throw AIServiceError.invalidResponse
             }
             
+        case .responses:
+            // OpenAI Responses API 格式：优先读 output[].content[].text 或顶层 output_text，兜底 chat choices
+            if let outputText = json["output_text"] as? String, !outputText.isEmpty {
+                responseText = outputText.trimmingCharacters(in: .whitespacesAndNewlines)
+            } else if let outputItems = json["output"] as? [[String: Any]] {
+                var textParts: [String] = []
+                var thinkingParts: [String] = []
+                for item in outputItems {
+                    let itemType = item["type"] as? String
+                    if itemType == "reasoning",
+                       let summaries = item["summary"] as? [[String: Any]] {
+                        for summary in summaries {
+                            if let text = summary["text"] as? String, !text.isEmpty {
+                                thinkingParts.append(text)
+                            }
+                        }
+                        continue
+                    }
+                    if let contentArray = item["content"] as? [[String: Any]] {
+                        for block in contentArray {
+                            if let text = block["text"] as? String, !text.isEmpty {
+                                textParts.append(text)
+                            }
+                        }
+                    } else if let text = item["text"] as? String, !text.isEmpty {
+                        textParts.append(text)
+                    }
+                }
+                guard !textParts.isEmpty else {
+                    throw AIServiceError.invalidResponse
+                }
+                responseText = textParts.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
+                if !thinkingParts.isEmpty {
+                    thinking = thinkingParts.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
+                }
+            } else if let choices = json["choices"] as? [[String: Any]],
+                      let firstChoice = choices.first,
+                      let message = firstChoice["message"] as? [String: Any],
+                      let content = message["content"] as? String {
+                responseText = content.trimmingCharacters(in: .whitespacesAndNewlines)
+            } else {
+                throw AIServiceError.invalidResponse
+            }
+
         case .dashScope:
             if dashScopeUsesCompatibleMode {
                 // 兼容模式使用 OpenAI 格式
@@ -555,7 +694,7 @@ extension AIServiceAdapter {
     func enableStreaming(in body: [String: Any], for profile: AIServiceProfile) -> [String: Any] {
         var result = body
         switch profile.protocolType {
-        case .openAI, .azureOpenAI, .someIM, .openRouter, .zhipuAI,
+        case .openAI, .responses, .azureOpenAI, .someIM, .openRouter, .zhipuAI,
              .miniMaxCN, .miniMaxGlobal, .magpie, .custom:
             result["stream"] = true
         case .dashScope:
@@ -629,6 +768,16 @@ extension AIServiceAdapter {
         switch profile.protocolType {
         case .openAI, .azureOpenAI, .someIM, .openRouter, .zhipuAI,
              .miniMaxCN, .miniMaxGlobal, .magpie, .custom:
+            return extractOpenAIDelta(from: json)
+        case .responses:
+            // OpenAI Responses API SSE：response.output_text.delta 的 delta 字段是增量文本
+            if let type = json["type"] as? String {
+                if (type == "response.output_text.delta" || type == "content_part.delta"),
+                   let delta = json["delta"] as? String {
+                    return delta
+                }
+                return ""
+            }
             return extractOpenAIDelta(from: json)
         case .dashScope:
             let endpoint = profile.effectiveEndpoint.lowercased()

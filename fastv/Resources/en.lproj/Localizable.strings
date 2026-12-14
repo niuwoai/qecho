@@ -646,25 +646,42 @@
 "ai.service.test.error.network" = "❌ Network error: %@";
 "ai.service.test.error.generic" = "❌ Connection failed: %@";
 
-// AI scenario names + descriptions
-"ai.scenario.voice_input_optimization" = "Voice Input Optimization";
-"ai.scenario.voice_input_optimization.desc" = "Clean up colloquialisms, add punctuation and fix typos after voice transcription";
-"ai.scenario.meeting_transcript_revision" = "Transcript Revision";
-"ai.scenario.meeting_transcript_revision.desc" = "Fix typos and sentence breaks in meeting transcripts (a lightweight model is fine)";
-"ai.scenario.meeting_summary" = "Meeting Summary";
-"ai.scenario.meeting_summary.desc" = "Generate a title, summary and action items for the whole meeting";
-"ai.scenario.meeting_rich_doc" = "Rich Meeting Doc";
-"ai.scenario.meeting_rich_doc.desc" = "Produce a structured Markdown document while recording (with tables, lists, mind maps)";
-"ai.scenario.todo_parsing" = "Todo Parsing";
-"ai.scenario.todo_parsing.desc" = "Parse natural-language tasks into structured todos";
-"ai.scenario.ai_chat" = "AI Chat";
-"ai.scenario.ai_chat.desc" = "General AI conversation";
-"ai.scenario.email_translate" = "Email Translation";
-"ai.scenario.email_translate.desc" = "Translate the email body into the target language while keeping the original structure, without rewriting";
-"ai.scenario.text_correction" = "Text Correction";
-"ai.scenario.text_correction.desc" = "General text correction";
-"ai.scenario.error_detection" = "Error Detection";
-"ai.scenario.error_detection.desc" = "Error detection";
+// AI Provider Management
+"ai.provider.subtitle" = "Configure AI providers for voice input with protocol detection, model fetching, and per-model testing";
+"ai.provider.add" = "Add Provider";
+"ai.provider.add.local" = "Local / Gateway";
+"ai.provider.add.title" = "Add AI Provider";
+"ai.provider.edit.title" = "Edit AI Provider";
+"ai.provider.name.placeholder" = "e.g. OpenAI, Custom Relay, Claude";
+"ai.provider.set_default_toggle" = "Set as default provider (used for voice input)";
+"ai.provider.protocol.chat" = "OpenAI Compatible";
+"ai.provider.protocol.responses" = "OpenAI Responses";
+"ai.provider.protocol.anthropic" = "Anthropic Compatible";
+"ai.provider.protocol.gemini" = "Gemini Compatible";
+"ai.provider.urlhint.chat" = "https://api.openai.com/v1";
+"ai.provider.urlhint.responses" = "https://api.openai.com/v1";
+"ai.provider.urlhint.anthropic" = "https://api.anthropic.com";
+"ai.provider.urlhint.gemini" = "https://generativelanguage.googleapis.com/v1beta";
+"ai.provider.legacy.notice" = "Legacy protocol preserved for runtime endpoint compatibility. Switch to a standard protocol on the right if needed.";
+"ai.provider.legacy.switch_standard" = "Switch to Standard";
+"ai.provider.check.endpoint" = "Check Endpoint";
+"ai.provider.check.ok" = "Endpoint reachable and authenticated (%@)";
+"ai.provider.check.auth_error" = "Endpoint reachable, auth or request error (HTTP %d, %@)";
+"ai.provider.check.auth_error_detail" = "Endpoint reachable, auth or request error (HTTP %d · %@, %@)";
+"ai.provider.detect" = "Detect Protocols";
+"ai.provider.detect.none" = "No protocol responded with 2xx. Check Base URL, API Key, or enter a valid model ID and retry.";
+"ai.provider.use.detected" = "Use These";
+"ai.provider.section.models" = "Models";
+"ai.provider.fetch.models" = "Fetch Models";
+"ai.provider.models.empty" = "No models returned by endpoint";
+"ai.provider.models.filter" = "Filter models...";
+"ai.provider.models.pick_all" = "Pick all";
+"ai.provider.models.pick_none" = "Pick none";
+"ai.provider.test.models" = "Test Models";
+"ai.provider.test.summary" = "%1$d of %2$d models didn't answer";
+"ai.provider.test.summary.all_ok" = "All %d tested models answered";
+"ai.provider.test.keep.working" = "Keep working only";
+"ai.provider.error.invalid_url" = "Invalid Base URL";
 
 /* Input Method (Experimental) */
 "ime.section" = "Input Method (Experimental)";
@@ -736,8 +753,7 @@
 "experience.download.cancel" = "Cancel download";
 "experience.ai.trigger" = "Activation";
 "experience.ai.hint" = "Off disables AI for all voice shortcuts. Every dictation processes the complete utterance.";
-"experience.ai.services" = "Manage AI services";
-"experience.ai.binding" = "Service and model bindings";
+"experience.ai.provider" = "AI Provider Management";
 "experience.ai.context" = "Allow short context from the active text field";
 "experience.ai.privacy" = "AI sends text and allowed context to the chosen service. Saving audio does not authorize uploading it.";
 "experience.ai.title" = "Activation & Services";

@@ -1038,9 +1038,9 @@ struct fastvApp: App {
         )
     }
 
-    /// AI 校正若绑定的是本地 Ollama，则在录音开始时并行预热该模型（失败静默跳过）
+    /// AI 校正若使用本地 Ollama，则在录音开始时并行预热该模型（失败静默跳过）
     private static func warmUpLocalAIModelIfNeeded() {
-        let config = UserPreferences.shared.getConfig(for: .voiceInputOptimization)
+        let config = UserPreferences.shared.getActiveConfig()
         guard config.profile.protocolType == .ollama else { return }
         Task { @MainActor in
             await OllamaService.shared.warmUpModel(
@@ -1580,12 +1580,6 @@ private static func finishVoiceInputSession(_ session: VoiceInputSession) async 
         }
         
         // 重置狀態
-    }
-    
-    /// 檢查 AI 服務是否已配置
-    @MainActor
-    private static func isAIServiceConfigured() -> Bool {
-        hasConfiguredAIService()
     }
 }
 

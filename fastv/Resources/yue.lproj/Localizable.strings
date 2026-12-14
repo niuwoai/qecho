@@ -495,25 +495,42 @@
 "ai.service.test.error.network" = "❌ 網絡錯誤：%@";
 "ai.service.test.error.generic" = "❌ 連線失敗：%@";
 
-// AI 場景名稱 + 描述
-"ai.scenario.voice_input_optimization" = "語音輸入優化";
-"ai.scenario.voice_input_optimization.desc" = "語音轉寫之後做口語清理、標點補全、錯字修正";
-"ai.scenario.meeting_transcript_revision" = "會議轉寫修訂";
-"ai.scenario.meeting_transcript_revision.desc" = "幫會議錄音嘅轉寫文字做錯字同斷句修訂（輕量模型就得）";
-"ai.scenario.meeting_summary" = "會議摘要";
-"ai.scenario.meeting_summary.desc" = "為成個會議生成標題、摘要、行動項";
-"ai.scenario.meeting_rich_doc" = "會議圖文文檔";
-"ai.scenario.meeting_rich_doc.desc" = "邊錄邊出圖文並茂嘅結構化 Markdown 文檔（含表格、清單、心智圖）";
-"ai.scenario.todo_parsing" = "Todo 解析";
-"ai.scenario.todo_parsing.desc" = "將自然語言任務解析成結構化嘅 Todo";
-"ai.scenario.ai_chat" = "AI 對話";
-"ai.scenario.ai_chat.desc" = "通用 AI 對話";
-"ai.scenario.email_translate" = "郵件翻譯";
-"ai.scenario.email_translate.desc" = "將郵件正文翻譯成目標語言，保留原本結構，唔會改寫";
-"ai.scenario.text_correction" = "文字糾錯";
-"ai.scenario.text_correction.desc" = "通用文字糾錯";
-"ai.scenario.error_detection" = "錯誤偵測";
-"ai.scenario.error_detection.desc" = "錯誤偵測";
+// AI Provider 管理
+"ai.provider.subtitle" = "設定語音輸入法用嘅 AI 供應商，支援協議探測、拉取模型同逐個模型測試";
+"ai.provider.add" = "新增 Provider";
+"ai.provider.add.local" = "本地 / 網關";
+"ai.provider.add.title" = "新增 AI Provider";
+"ai.provider.edit.title" = "編輯 AI Provider";
+"ai.provider.name.placeholder" = "例如：OpenAI、中轉站、Claude";
+"ai.provider.set_default_toggle" = "設為預設 Provider（語音輸入法會用呢個）";
+"ai.provider.protocol.chat" = "OpenAI 兼容";
+"ai.provider.protocol.responses" = "OpenAI Responses";
+"ai.provider.protocol.anthropic" = "Anthropic 兼容";
+"ai.provider.protocol.gemini" = "Gemini 兼容";
+"ai.provider.urlhint.chat" = "https://api.openai.com/v1";
+"ai.provider.urlhint.responses" = "https://api.openai.com/v1";
+"ai.provider.urlhint.anthropic" = "https://api.anthropic.com";
+"ai.provider.urlhint.gemini" = "https://generativelanguage.googleapis.com/v1beta";
+"ai.provider.legacy.notice" = "依家保留舊版專用協議確保路徑兼容，如果要改用標準四協議可以喺右邊切換。";
+"ai.provider.legacy.switch_standard" = "轉為標準協議";
+"ai.provider.check.endpoint" = "檢查端點";
+"ai.provider.check.ok" = "端點可達且認證通過（%@）";
+"ai.provider.check.auth_error" = "端點可達但認證或參數異常（HTTP %d，%@）";
+"ai.provider.check.auth_error_detail" = "端點可達但認證或參數異常（HTTP %d · %@，%@）";
+"ai.provider.detect" = "檢測協議";
+"ai.provider.detect.none" = "四個協議都冇返回 2xx，請檢查 Base URL、API Key 或者先填一個可用模型名再試。";
+"ai.provider.use.detected" = "使用檢測結果";
+"ai.provider.section.models" = "模型";
+"ai.provider.fetch.models" = "獲取模型";
+"ai.provider.models.empty" = "冇獲取到任何可用模型";
+"ai.provider.models.filter" = "搜尋或過濾模型...";
+"ai.provider.models.pick_all" = "全選";
+"ai.provider.models.pick_none" = "全唔選";
+"ai.provider.test.models" = "測試模型";
+"ai.provider.test.summary" = "%2$d 個模型入面有 %1$d 個冇回應";
+"ai.provider.test.summary.all_ok" = "已測 %d 個模型全部回應正常";
+"ai.provider.test.keep.working" = "只保留可用";
+"ai.provider.error.invalid_url" = "無效嘅 Base URL";
 
 /* 輸入法（實驗性） */
 "ime.section" = "輸入法（實驗性）";
@@ -585,8 +602,7 @@
 "experience.download.cancel" = "取消下载";
 "experience.ai.trigger" = "触发方式";
 "experience.ai.hint" = "关闭时所有语音快捷键都不调用 AI；每次语音模式在说完后统一处理。";
-"experience.ai.services" = "管理 AI 服务";
-"experience.ai.binding" = "服务与模型配置";
+"experience.ai.provider" = "AI Provider 管理";
 "experience.ai.context" = "允许使用当前输入框的短上下文";
 "experience.ai.privacy" = "AI 向选定服务发送文本及允许的上下文。保存音频不代表允许上传音频。";
 "experience.ai.title" = "觸發與服務";

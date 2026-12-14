@@ -499,25 +499,42 @@
 "ai.service.test.error.network" = "❌ ネットワークエラー：%@";
 "ai.service.test.error.generic" = "❌ 接続失敗：%@";
 
-// AI シーン名 + 説明
-"ai.scenario.voice_input_optimization" = "音声入力の最適化";
-"ai.scenario.voice_input_optimization.desc" = "音声文字起こし後に口語表現を整え、句読点の補完や誤字の修正を行います";
-"ai.scenario.meeting_transcript_revision" = "文字起こしの修正";
-"ai.scenario.meeting_transcript_revision.desc" = "会議録音の文字起こしの誤字や区切りを修正します（軽量モデルで十分）";
-"ai.scenario.meeting_summary" = "会議の要約";
-"ai.scenario.meeting_summary.desc" = "会議全体のタイトル・要約・アクションアイテムを生成します";
-"ai.scenario.meeting_rich_doc" = "会議リッチ文書";
-"ai.scenario.meeting_rich_doc.desc" = "録音しながら構造化された Markdown 文書を生成します（表・リスト・マインドマップを含む）";
-"ai.scenario.todo_parsing" = "Todo 解析";
-"ai.scenario.todo_parsing.desc" = "自然言語のタスクを構造化された Todo に解析します";
-"ai.scenario.ai_chat" = "AI チャット";
-"ai.scenario.ai_chat.desc" = "汎用 AI 対話";
-"ai.scenario.email_translate" = "メール翻訳";
-"ai.scenario.email_translate.desc" = "メール本文を対象言語に翻訳します。元の構造を保ち、書き換えは行いません";
-"ai.scenario.text_correction" = "テキスト校正";
-"ai.scenario.text_correction.desc" = "汎用テキスト校正";
-"ai.scenario.error_detection" = "エラー検出";
-"ai.scenario.error_detection.desc" = "エラー検出";
+// AI プロバイダー管理
+"ai.provider.subtitle" = "音声入力で使用する AI プロバイダーを管理します（プロトコル検出・モデル取得・モデルテスト対応）";
+"ai.provider.add" = "プロバイダーを追加";
+"ai.provider.add.local" = "ローカル / ゲートウェイ";
+"ai.provider.add.title" = "AI プロバイダーを追加";
+"ai.provider.edit.title" = "AI プロバイダーを編集";
+"ai.provider.name.placeholder" = "例：OpenAI、カスタムリレー、Claude";
+"ai.provider.set_default_toggle" = "デフォルトプロバイダーに設定（音声入力で使用）";
+"ai.provider.protocol.chat" = "OpenAI 互換";
+"ai.provider.protocol.responses" = "OpenAI Responses";
+"ai.provider.protocol.anthropic" = "Anthropic 互換";
+"ai.provider.protocol.gemini" = "Gemini 互換";
+"ai.provider.urlhint.chat" = "https://api.openai.com/v1";
+"ai.provider.urlhint.responses" = "https://api.openai.com/v1";
+"ai.provider.urlhint.anthropic" = "https://api.anthropic.com";
+"ai.provider.urlhint.gemini" = "https://generativelanguage.googleapis.com/v1beta";
+"ai.provider.legacy.notice" = "実行時の互換性を保つため旧プロトコルを維持しています。標準プロトコルへ移行する場合は右側から切り替えてください。";
+"ai.provider.legacy.switch_standard" = "標準プロトコルへ切替";
+"ai.provider.check.endpoint" = "エンドポイント確認";
+"ai.provider.check.ok" = "エンドポイント到達・認証成功（%@）";
+"ai.provider.check.auth_error" = "到達可能ですが認証またはリクエストエラー（HTTP %d、%@）";
+"ai.provider.check.auth_error_detail" = "到達可能ですが認証またはリクエストエラー（HTTP %d · %@、%@）";
+"ai.provider.detect" = "プロトコルを検出";
+"ai.provider.detect.none" = "応答したプロトコルはありません。Base URL・API Key またはモデル名を確認してください。";
+"ai.provider.use.detected" = "検出結果を使う";
+"ai.provider.section.models" = "モデル";
+"ai.provider.fetch.models" = "モデルを取得";
+"ai.provider.models.empty" = "利用可能なモデルが返されませんでした";
+"ai.provider.models.filter" = "モデルを検索...";
+"ai.provider.models.pick_all" = "すべて選択";
+"ai.provider.models.pick_none" = "選択解除";
+"ai.provider.test.models" = "モデルをテスト";
+"ai.provider.test.summary" = "%2$d 個中 %1$d 個のモデルが応答しませんでした";
+"ai.provider.test.summary.all_ok" = "テストした %d 個のモデルすべてが正常に応答しました";
+"ai.provider.test.keep.working" = "利用可能なもののみ残す";
+"ai.provider.error.invalid_url" = "無効な Base URL です";
 
 /* 入力メソッド（実験的） */
 "ime.section" = "入力メソッド（実験的）";
@@ -589,8 +606,7 @@
 "experience.download.cancel" = "Cancel download";
 "experience.ai.trigger" = "Activation";
 "experience.ai.hint" = "Off disables AI for all voice shortcuts. Every dictation processes the complete utterance.";
-"experience.ai.services" = "Manage AI services";
-"experience.ai.binding" = "Service and model bindings";
+"experience.ai.provider" = "AI プロバイダー管理";
 "experience.ai.context" = "Allow short context from the active text field";
 "experience.ai.privacy" = "AI sends text and allowed context to the chosen service. Saving audio does not authorize uploading it.";
 "experience.ai.title" = "起動条件とサービス";

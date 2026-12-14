@@ -77,9 +77,7 @@ struct VoiceAIConfiguration {
     @MainActor
     static func resolve() -> VoiceAIConfiguration? {
         let preferences = UserPreferences.shared
-        if let binding = preferences.aiScenarioBindings.first(where: { $0.scenario == .voiceInputOptimization }),
-           let id = binding.profileId, preferences.getProfile(id: id) == nil { return nil }
-        let config = preferences.getConfig(for: .voiceInputOptimization)
+        let config = preferences.getActiveConfig()
         guard let url = URL(string: config.profile.effectiveEndpoint),
               ["http", "https"].contains(url.scheme ?? ""), url.host != nil,
               !config.model.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
