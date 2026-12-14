@@ -1,5 +1,17 @@
 # Changelog
 
+## [2.6.0-rc22] - 2026-12-14
+
+### Added
+
+- 「AI 文本处理」新增「AI 处理活动」记录区：AI 语音优化、整段回改与设置页测试每次调用都记录原文、处理后文本、状态（成功/熔断回退/失败）、来源服务、模型与耗时，支持按状态筛选、分页加载与一键清空；新增 `AIProcessingHistoryManager`（`~/Library/Application Support/QEcho/ai_processing_history.json`）持久化，五语种文案同步。
+- AI 输出熔断回退原因可见：`OllamaService.evaluateOptimizationOutput` 返回熔断原因（空输出、异常 Markdown 结构、助手对话套话、异常长度膨胀、跑题幻觉），处理活动区按原因标注「已回退原文」。
+
+### Engineering
+
+- `VoiceAIConfiguration.optimize` 重构为 `optimizeWithOutcome` 统一返回熔断状态，`sanitizeOptimizationOutput` 保留为薄包装兼容既有测试；新增 `AIProcessingHistoryManagerTests` 单元测试。
+- 主 App、输入法、测试 target 与 STT API 同步为 2.6.0-rc22，build 81。
+
 ## [2.6.0-rc21] - 2026-12-10
 
 ### Fixed

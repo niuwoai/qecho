@@ -201,7 +201,8 @@ class OllamaService {
     ///   - useMistakes: 是否使用常错词
     ///   - useHighFrequencyWords: 是否使用高频词
     /// - Returns: 优化后的文本
-    func optimizeTranscript(
+    /// 优化转录文本并返回包含熔断状态的结果
+    func optimizeTranscriptWithOutcome(
         text: String,
         profile: AIServiceProfile,
         model: String? = nil,
@@ -211,13 +212,13 @@ class OllamaService {
         useHighFrequencyWords: Bool = true,
         referenceContext: String? = nil,
         isRawUserPrompt: Bool = false
-    ) async throws -> String {
+    ) async throws -> OptimizationSanitizeOutcome {
         let effectiveModel = model ?? profile.defaultModel
         let effectiveTimeout = timeout ?? profile.timeout
 
         // Ollama 走原有轻量原生路径；Magpie 与其他协议走 AIServiceAdapter 精确按 protocolType 构建与解析
         if profile.protocolType == .ollama {
-            return try await optimizeTranscriptLegacy(
+            return try await optimizeTranscriptLegacyWithOutcome(
                 text: text,
                 endpoint: profile.effectiveEndpoint,
                 model: effectiveModel,
@@ -231,7 +232,7 @@ class OllamaService {
             )
         }
 
-        return try await optimizeTranscriptViaAdapter(
+        return try await optimizeTranscriptViaAdapterWithOutcome(
             text: text,
             profile: profile,
             model: effectiveModel,
@@ -244,7 +245,32 @@ class OllamaService {
         )
     }
 
-    private func optimizeTranscriptViaAdapter(
+    /// 优化转录文本（使用指定配置 Profile）
+    func optimizeTranscript(
+        text: String,
+        profile: AIServiceProfile,
+        model: String? = nil,
+        timeout: Double? = nil,
+        systemPrompt: String,
+        useMistakes: Bool = true,
+        useHighFrequencyWords: Bool = true,
+        referenceContext: String? = nil,
+        isRawUserPrompt: Bool = false
+    ) async throws -> String {
+        try await optimizeTranscriptWithOutcome(
+            text: text,
+            profile: profile,
+            model: model,
+            timeout: timeout,
+            systemPrompt: systemPrompt,
+            useMistakes: useMistakes,
+            useHighFrequencyWords: useHighFrequencyWords,
+            referenceContext: referenceContext,
+            isRawUserPrompt: isRawUserPrompt
+        ).text
+    }
+
+    private func optimizeTranscriptViaAdapterWithOutcome(
         text: String,
         profile: AIServiceProfile,
         model: String,
@@ -254,7 +280,7 @@ class OllamaService {
         useHighFrequencyWords: Bool,
         referenceContext: String?,
         isRawUserPrompt: Bool = false
-    ) async throws -> String {
+    ) async throws -> OptimizationSanitizeOutcome {
         var enhancedSystemPrompt = systemPrompt
         enhancedSystemPrompt += Self.correctionHintSection(
             text: text, manager: CommonMistakeManager.shared, enabled: useMistakes
@@ -302,9 +328,10 @@ class OllamaService {
             throw OllamaError.requestFailed(httpResponse.statusCode, errorMessage)
         }
         let parsed = try adapter.parseResponse(data: data, for: profile)
-        return isRawUserPrompt
-            ? parsed.content
-            : Self.sanitizeOptimizationOutput(parsed.content, originalText: text)
+        if isRawUserPrompt {
+            return OptimizationSanitizeOutcome(text: parsed.content, fallbackReason: nil)
+        }
+        return Self.evaluateOptimizationOutput(parsed.content, originalText: text)
     }
 
     /// 获取 OpenAI 兼容网关（如 Magpie `GET /v1/models`）暴露的可用模型列表
@@ -430,6 +457,32 @@ class OllamaService {
         referenceContext: String? = nil,
         isRawUserPrompt: Bool = false
     ) async throws -> String {
+        try await optimizeTranscriptLegacyWithOutcome(
+            text: text,
+            endpoint: endpoint,
+            model: model,
+            apiToken: apiToken,
+            timeout: timeout,
+            systemPrompt: systemPrompt,
+            useMistakes: useMistakes,
+            useHighFrequencyWords: useHighFrequencyWords,
+            referenceContext: referenceContext,
+            isRawUserPrompt: isRawUserPrompt
+        ).text
+    }
+
+    private func optimizeTranscriptLegacyWithOutcome(
+        text: String,
+        endpoint: String,
+        model: String,
+        apiToken: String?,
+        timeout: TimeInterval = 5.0,
+        systemPrompt: String,
+        useMistakes: Bool = true,
+        useHighFrequencyWords: Bool = true,
+        referenceContext: String? = nil,
+        isRawUserPrompt: Bool = false
+    ) async throws -> OptimizationSanitizeOutcome {
         print("🤖 [OllamaService] 开始优化文本，长度: \(text.count)")
         print("🤖 [OllamaService] API 端点: \(endpoint)")
         print("🤖 [OllamaService] 模型: \(model)")
@@ -615,12 +668,12 @@ class OllamaService {
             throw OllamaError.invalidResponse
         }
         
-        let sanitized = isRawUserPrompt
-            ? finalText
-            : Self.sanitizeOptimizationOutput(finalText, originalText: text)
-        print("✅ [OllamaService] 文本优化完成（\(apiTypeName)），优化后长度: \(sanitized.count)")
+        let outcome = isRawUserPrompt
+            ? OptimizationSanitizeOutcome(text: finalText, fallbackReason: nil)
+            : Self.evaluateOptimizationOutput(finalText, originalText: text)
+        print("✅ [OllamaService] 文本优化完成（\(apiTypeName)），优化后长度: \(outcome.text.count)")
         
-        return sanitized
+        return outcome
     }
 
     /// 构建防指令劫持的语音优化 user prompt：用 `<transcript>` 明确隔离待处理文本数据，
@@ -652,25 +705,48 @@ class OllamaService {
 """
     }
 
+    /// AI 文本优化输出校验结果
+    struct OptimizationSanitizeOutcome: Equatable, Sendable {
+        let text: String
+        /// 非 nil 表示触发安全熔断并回退到原文，附带原因说明
+        let fallbackReason: String?
+
+        var didFallback: Bool { fallbackReason != nil }
+    }
+
     /// 清洗并校验 AI 文本优化结果；若检测到指令劫持（直接回答问题、输出 Markdown 报告/表格、
     /// 异常扩写）或完全跑题的中文幻觉，自动熔断回退到原文。
     static func sanitizeOptimizationOutput(_ rawOutput: String, originalText: String) -> String {
+        evaluateOptimizationOutput(rawOutput, originalText: originalText).text
+    }
+
+    /// 清洗并校验 AI 文本优化结果，返回最终文本以及是否触发安全熔断的原因。
+    static func evaluateOptimizationOutput(_ rawOutput: String, originalText: String) -> OptimizationSanitizeOutcome {
         let trimmedOriginal = originalText.trimmingCharacters(in: .whitespacesAndNewlines)
         var cleaned = stripWrapperTagsAndFences(rawOutput)
         guard !cleaned.isEmpty else {
-            return trimmedOriginal
+            return OptimizationSanitizeOutcome(
+                text: trimmedOriginal,
+                fallbackReason: NSLocalizedString("experience.ai.fallback.empty", comment: "")
+            )
         }
 
         // 1. 检测原文中不存在的 Markdown 结构（标题、分割线、表格）——典型的「回答问题」输出
         if containsInjectedMarkdownStructure(cleaned, original: trimmedOriginal) {
             print("⚠️ [OllamaService] 检测到疑似回答型 Markdown 结构，熔断回退原文（原文 \(trimmedOriginal.count) 字，输出 \(cleaned.count) 字）")
-            return trimmedOriginal
+            return OptimizationSanitizeOutcome(
+                text: trimmedOriginal,
+                fallbackReason: NSLocalizedString("experience.ai.fallback.markdown", comment: "")
+            )
         }
 
         // 2. 检测明显的助手对话套话（且原文中不包含）
         if containsAssistantMetaTalk(cleaned, original: trimmedOriginal) {
             print("⚠️ [OllamaService] 检测到疑似助手对话回复，熔断回退原文（原文 \(trimmedOriginal.count) 字，输出 \(cleaned.count) 字）")
-            return trimmedOriginal
+            return OptimizationSanitizeOutcome(
+                text: trimmedOriginal,
+                fallbackReason: NSLocalizedString("experience.ai.fallback.assistantReply", comment: "")
+            )
         }
 
         // 3. 检测异常长度膨胀（语音文本优化以去口水词/纠错为主，不应把一句话扩写成大段回复）
@@ -678,7 +754,10 @@ class OllamaService {
             let maxAllowed = max(Int(Double(trimmedOriginal.count) * 1.6) + 15, trimmedOriginal.count + 40)
             if cleaned.count > maxAllowed {
                 print("⚠️ [OllamaService] 检测到输出异常膨胀，熔断回退原文（原文 \(trimmedOriginal.count) 字，输出 \(cleaned.count) 字，阈值 \(maxAllowed)）")
-                return trimmedOriginal
+                return OptimizationSanitizeOutcome(
+                    text: trimmedOriginal,
+                    fallbackReason: NSLocalizedString("experience.ai.fallback.expansion", comment: "")
+                )
             }
         }
 
@@ -693,13 +772,22 @@ class OllamaService {
                 let overlapRatio = Double(matched) / Double(outCJK.count)
                 if overlapRatio < 0.25 {
                     print("⚠️ [OllamaService] 检测到严重跑题幻觉（中文重合率 \(String(format: "%.0f%%", overlapRatio * 100))），熔断回退原文")
-                    return trimmedOriginal
+                    return OptimizationSanitizeOutcome(
+                        text: trimmedOriginal,
+                        fallbackReason: NSLocalizedString("experience.ai.fallback.hallucination", comment: "")
+                    )
                 }
             }
         }
 
         cleaned = cleaned.trimmingCharacters(in: .whitespacesAndNewlines)
-        return cleaned.isEmpty ? trimmedOriginal : cleaned
+        if cleaned.isEmpty {
+            return OptimizationSanitizeOutcome(
+                text: trimmedOriginal,
+                fallbackReason: NSLocalizedString("experience.ai.fallback.empty", comment: "")
+            )
+        }
+        return OptimizationSanitizeOutcome(text: cleaned, fallbackReason: nil)
     }
 
     private static func stripWrapperTagsAndFences(_ text: String) -> String {

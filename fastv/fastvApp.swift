@@ -278,6 +278,7 @@ private func performContextualRewriteIfNeeded(
 
         print("✍️ [fastvApp] 触发 AI 上下文回改，目标片段长度: \(context.targetText.count)，范围: \(context.targetRange.location)+\(context.targetRange.length)，scope=\(context.scope)")
         waveformManager.setAICorrecting()
+        let rewriteStartTime = Date()
 
         do {
             let rawResult = try await OllamaService.shared.rewriteActiveInputFragment(
@@ -287,26 +288,69 @@ private func performContextualRewriteIfNeeded(
                 configuration: configuration
             )
             let normalized = ActiveTextInputTextAnalyzer.normalizeRewriteResult(rawResult)
+            let rewriteDuration = Date().timeIntervalSince(rewriteStartTime)
             let success = contextService.replaceTarget(
                 in: context,
                 with: normalized.text,
                 isDelete: normalized.isDelete
             )
             if success {
+                AIProcessingHistoryManager.shared.add(
+                    originalText: context.targetText,
+                    processedText: normalized.isDelete ? "" : normalized.text,
+                    status: .succeeded,
+                    kind: .rewrite,
+                    serviceName: configuration.profile.name,
+                    model: configuration.model,
+                    durationSeconds: rewriteDuration,
+                    instruction: spokenText
+                )
                 waveformManager.setAICorrected()
                 print("✅ [fastvApp] AI 上下文回改完成，isDelete=\(normalized.isDelete)，结果长度: \(normalized.text.count)")
                 return ContextualRewriteOutcome(attempted: true, rewrittenText: normalized.text)
             } else if !normalized.isDelete && contextService.selectTarget(in: context) {
                 insertVoiceText(normalized.text, preferences: preferences)
+                AIProcessingHistoryManager.shared.add(
+                    originalText: context.targetText,
+                    processedText: normalized.text,
+                    status: .succeeded,
+                    kind: .rewrite,
+                    serviceName: configuration.profile.name,
+                    model: configuration.model,
+                    durationSeconds: rewriteDuration,
+                    instruction: spokenText
+                )
                 waveformManager.setAICorrected()
                 print("✅ [fastvApp] AI 上下文回改通过选区替换完成，结果长度: \(normalized.text.count)")
                 return ContextualRewriteOutcome(attempted: true, rewrittenText: normalized.text)
             } else {
+                AIProcessingHistoryManager.shared.add(
+                    originalText: context.targetText,
+                    processedText: normalized.isDelete ? "" : normalized.text,
+                    status: .failed,
+                    kind: .rewrite,
+                    serviceName: configuration.profile.name,
+                    model: configuration.model,
+                    durationSeconds: rewriteDuration,
+                    errorMessage: NSLocalizedString("experience.ai.activity.rewriteWritebackFailed", comment: ""),
+                    instruction: spokenText
+                )
                 waveformManager.setAICorrectionFailed()
                 print("⚠️ [fastvApp] AI 上下文回改失败：当前输入框不支持直接回写")
                 return ContextualRewriteOutcome(attempted: false, rewrittenText: nil)
             }
         } catch {
+            AIProcessingHistoryManager.shared.add(
+                originalText: context.targetText,
+                processedText: context.targetText,
+                status: .failed,
+                kind: .rewrite,
+                serviceName: configuration.profile.name,
+                model: configuration.model,
+                durationSeconds: Date().timeIntervalSince(rewriteStartTime),
+                errorMessage: error.localizedDescription,
+                instruction: spokenText
+            )
             waveformManager.setAICorrectionFailed()
             print("⚠️ [fastvApp] AI 上下文回改失败: \(error.localizedDescription)")
             return ContextualRewriteOutcome(attempted: false, rewrittenText: nil)
@@ -1309,16 +1353,40 @@ private static func finishVoiceInputSession(_ session: VoiceInputSession) async 
                 }
             }
 
-            if shouldDoAI {
+            if shouldDoAI, let config = aiConfiguration {
                 waveformManager.setAICorrecting()
+                let inputBeforeAI = text
+                let aiStartTime = Date()
                 do {
                     // Power Mode：按前台 App / 浏览器 URL 选 prompt 模板，未启用或未命中走默认。
-                    evaluation?.record.correctedText = text
-                    text = try await aiConfiguration!.optimize(text)
-                    evaluation?.record.status = "ai"
+                    evaluation?.record.correctedText = inputBeforeAI
+                    let outcome = try await config.optimizeWithOutcome(inputBeforeAI)
+                    let aiDuration = Date().timeIntervalSince(aiStartTime)
+                    text = outcome.text
+                    evaluation?.record.status = outcome.didFallback ? "aiFallback" : "ai"
+                    AIProcessingHistoryManager.shared.add(
+                        originalText: inputBeforeAI,
+                        processedText: outcome.text,
+                        status: outcome.didFallback ? .fallback : .succeeded,
+                        kind: .optimization,
+                        serviceName: config.profile.name,
+                        model: config.model,
+                        durationSeconds: aiDuration,
+                        errorMessage: outcome.fallbackReason
+                    )
                     waveformManager.setAICorrected()
                 } catch {
                     evaluation?.record.status = "aiFailed"
+                    AIProcessingHistoryManager.shared.add(
+                        originalText: inputBeforeAI,
+                        processedText: inputBeforeAI,
+                        status: .failed,
+                        kind: .optimization,
+                        serviceName: config.profile.name,
+                        model: config.model,
+                        durationSeconds: Date().timeIntervalSince(aiStartTime),
+                        errorMessage: error.localizedDescription
+                    )
                     print("⚠️ [fastvApp] AI 優化失敗，使用原始文本: \(error.localizedDescription)")
                     waveformManager.setAICorrectionFailed()
                 }
@@ -1420,20 +1488,32 @@ private static func finishVoiceInputSession(_ session: VoiceInputSession) async 
                 }
             }
             
-            if shouldDoAI {
+            if shouldDoAI, let config = aiConfiguration {
                 print("🤖 [fastvApp] AI 優化已觸發（通過快捷鍵），開始優化文本（超時: \(preferences.aiTimeout)秒）...")
                 // 設置AI修正中狀態
                 waveformManager.setAICorrecting()
                 
+                let inputBeforeAI = text
                 let aiStartTime = Date()
                 do {
                     // Power Mode：上下文路由 prompt 模板，未命中走默认。
-                    evaluation?.record.correctedText = text
-                    let optimizedText = try await aiConfiguration!.optimize(text)
-                    evaluation?.record.status = "ai"
+                    evaluation?.record.correctedText = inputBeforeAI
+                    let outcome = try await config.optimizeWithOutcome(inputBeforeAI)
+                    let optimizedText = outcome.text
+                    evaluation?.record.status = outcome.didFallback ? "aiFallback" : "ai"
                     let aiDuration = Date().timeIntervalSince(aiStartTime)
                     print("✅ [fastvApp] AI 優化完成，耗時: \(String(format: "%.2f", aiDuration))秒")
-                    print("📝 [fastvApp] AI 优化文本长度: \(text.count) -> \(optimizedText.count)")
+                    print("📝 [fastvApp] AI 优化文本长度: \(inputBeforeAI.count) -> \(optimizedText.count)")
+                    AIProcessingHistoryManager.shared.add(
+                        originalText: inputBeforeAI,
+                        processedText: optimizedText,
+                        status: outcome.didFallback ? .fallback : .succeeded,
+                        kind: .optimization,
+                        serviceName: config.profile.name,
+                        model: config.model,
+                        durationSeconds: aiDuration,
+                        errorMessage: outcome.fallbackReason
+                    )
                     text = optimizedText
                     
                     // AI修正成功：設置成功狀態（會自動在1秒後隱藏窗口）
@@ -1442,6 +1522,16 @@ private static func finishVoiceInputSession(_ session: VoiceInputSession) async 
                     autoreleasepool { }
                 } catch {
                     evaluation?.record.status = "aiFailed"
+                    AIProcessingHistoryManager.shared.add(
+                        originalText: inputBeforeAI,
+                        processedText: inputBeforeAI,
+                        status: .failed,
+                        kind: .optimization,
+                        serviceName: config.profile.name,
+                        model: config.model,
+                        durationSeconds: Date().timeIntervalSince(aiStartTime),
+                        errorMessage: error.localizedDescription
+                    )
                     print("⚠️ [fastvApp] AI 優化失敗，使用原始文本: \(error.localizedDescription)")
                     // AI 優化失敗不影響主流程，繼續使用原始文本
                     // AI修正失敗：設置失敗狀態（會自動在0.8秒後隱藏窗口）
