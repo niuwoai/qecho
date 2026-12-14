@@ -603,6 +603,17 @@
 "experience.ai.trigger" = "触发方式";
 "experience.ai.hint" = "关闭时所有语音快捷键都不调用 AI；每次语音模式在说完后统一处理。";
 "experience.ai.provider" = "AI Provider 管理";
+"experience.ai.provider.select" = "語音校正 Provider";
+"experience.ai.provider.manage" = "管理 Provider";
+"experience.ai.provider.empty" = "未設定 AI Provider，請先喺「AI Provider 管理」入面新增。";
+"experience.ai.provider.missingEndpoint" = "目前 Provider 未填寫介面地址，請去「AI Provider 管理」補充。";
+"experience.ai.provider.missingKey" = "目前 Provider 仲未填寫 API Key，請去「AI Provider 管理」設定。";
+"experience.ai.provider.missingModel" = "仲未揀校正模型，請由列表揀選、撳重新整理或輸入自訂模型名。";
+"experience.ai.model.select" = "語音校正模型";
+"experience.ai.model.custom" = "自訂模型…";
+"experience.ai.model.customPlaceholder" = "輸入模型 ID（例如 gpt-4o-mini）";
+"experience.ai.model.apply" = "套用";
+"experience.ai.model.refreshHelp" = "由目前 Provider 拎最新可用模型列表";
 "experience.ai.context" = "允许使用当前输入框的短上下文";
 "experience.ai.privacy" = "AI 向选定服务发送文本及允许的上下文。保存音频不代表允许上传音频。";
 "experience.ai.title" = "觸發與服務";

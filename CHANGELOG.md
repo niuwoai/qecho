@@ -1,5 +1,21 @@
 # Changelog
 
+## [2.6.0-rc24] - 2026-12-15
+
+### Changed
+
+- 设置一级侧边栏新增「AI Provider 管理」独立标签页（位于「AI 文本处理」下方），从「AI 文本处理 → 触发与服务」中移出二级跳转行，管理供应商更直观；作为一级标签展示时自动复用外层页头，避免标题重复。
+- 「AI 文本处理 → 触发与服务」原入口位置新增语音转录校正服务直选：可直接切换用于语音转录校正的「AI Provider」与该 Provider 下的「语音校正模型」（支持从已拉取/勾选模型或协议推荐模型下拉选择、随时点击刷新拉取最新模型、以及自定义输入模型 ID），并附「管理 Provider」快捷跳转与缺项提示（缺失地址 / API Key / 模型），五语种本地化同步。
+
+### Added
+
+- `AIServiceProfile` 新增向后兼容的 `availableModels` 字段与 `selectableModels` 计算属性，保存 Provider 编辑页或行内刷新拉取的模型列表，供「AI 文本处理」页模型下拉框直接复用。
+
+### Engineering
+
+- `VoiceAIConfigResolveTests` 新增 `availableModels` 序列化往返与旧版 JSON 兼容解码单元测试。
+- 主 App、输入法、测试 target 与 STT API 同步为 2.6.0-rc24，build 83。
+
 ## [2.6.0-rc23] - 2026-12-14
 
 ### Changed

@@ -12,6 +12,7 @@ import AppKit
 
 /// AI Provider 管理主视图
 struct AIProviderManagementView: View {
+    var showsTitleHeader: Bool = true
     @ObservedObject var preferences = UserPreferences.shared
     @State private var selectedProfileID: UUID?
     @State private var editingProfile: AIServiceProfile?
@@ -31,22 +32,24 @@ struct AIProviderManagementView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            // 标题区
+            // 标题区（作为 SettingsView 一级页签时由外层 pageHeader 显示主标题，此处仅保留说明副标题）
             VStack(alignment: .leading, spacing: 4) {
-                Text(NSLocalizedString("experience.ai.provider", comment: "AI Provider 管理"))
-                    .font(.system(size: 22, weight: .semibold))
-                    .foregroundStyle(.primary)
+                if showsTitleHeader {
+                    Text(NSLocalizedString("experience.ai.provider", comment: "AI Provider 管理"))
+                        .font(.system(size: 22, weight: .semibold))
+                        .foregroundStyle(.primary)
+                }
                 Text(NSLocalizedString("ai.provider.subtitle", comment: ""))
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 24)
-            .padding(.top, 24)
-            .padding(.bottom, 16)
+            .padding(.horizontal, showsTitleHeader ? 24 : SettingsLayout.gutter)
+            .padding(.top, showsTitleHeader ? 24 : 16)
+            .padding(.bottom, showsTitleHeader ? 16 : 12)
 
             Divider()
-                .padding(.horizontal, 24)
+                .padding(.horizontal, showsTitleHeader ? 24 : SettingsLayout.gutter)
 
             // Provider 列表
             if preferences.aiServiceProfiles.isEmpty {
@@ -173,6 +176,7 @@ struct AIProviderManagementView: View {
                                 endpoint: profile.endpoint,
                                 apiKey: profile.apiKey,
                                 defaultModel: profile.defaultModel,
+                                availableModels: profile.availableModels,
                                 timeout: profile.timeout
                             )
                             preferences.saveProfile(copy)
@@ -1208,6 +1212,14 @@ struct AIProviderEditSheet: View {
             defaultModel = profile.defaultModel
             timeout = profile.timeout
             isDefault = profile.isDefault
+            if !profile.availableModels.isEmpty {
+                fetchedModels = profile.availableModels
+                pickedModels = Set(profile.availableModels)
+            }
+            let trimmedDefault = profile.defaultModel.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !trimmedDefault.isEmpty {
+                pickedModels.insert(trimmedDefault)
+            }
             if let mapped = ProviderProtocolKind(protocolType: profile.protocolType) {
                 legacyProtocol = nil
                 protocolKind = mapped
@@ -1513,13 +1525,16 @@ struct AIProviderEditSheet: View {
         }
 
         let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmedDefaultModel = defaultModel.trimmingCharacters(in: .whitespacesAndNewlines)
+        let savedModels = resolvedAvailableModels(defaultModel: trimmedDefaultModel)
         let saved = AIServiceProfile(
             id: profile?.id ?? UUID(),
             name: trimmedName.isEmpty ? finalProtocol.displayName : trimmedName,
             protocolType: finalProtocol,
             endpoint: finalEndpoint,
             apiKey: apiKey.trimmingCharacters(in: .whitespacesAndNewlines),
-            defaultModel: defaultModel.trimmingCharacters(in: .whitespacesAndNewlines),
+            defaultModel: trimmedDefaultModel,
+            availableModels: savedModels,
             timeout: timeout,
             isDefault: isDefault,
             createdAt: profile?.createdAt ?? Date(),
@@ -1527,6 +1542,47 @@ struct AIProviderEditSheet: View {
         )
 
         onSave(saved)
+    }
+
+    private func resolvedAvailableModels(defaultModel: String) -> [String] {
+        var ordered: [String] = []
+        func appendUnique(_ item: String) {
+            let clean = item.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !clean.isEmpty && !ordered.contains(clean) {
+                ordered.append(clean)
+            }
+        }
+
+        if isOllama {
+            if !downloadedOllamaModels.isEmpty {
+                for model in downloadedOllamaModels {
+                    appendUnique(model.name)
+                }
+            } else if let existing = profile?.availableModels {
+                for model in existing {
+                    appendUnique(model)
+                }
+            }
+        } else if !fetchedModels.isEmpty {
+            let pickedOrdered = fetchedModels.filter { pickedModels.contains($0) }
+            let source = pickedOrdered.isEmpty ? fetchedModels : pickedOrdered
+            for model in source {
+                appendUnique(model)
+            }
+        } else if !pickedModels.isEmpty {
+            for model in pickedModels.sorted() {
+                appendUnique(model)
+            }
+        } else if let existing = profile?.availableModels {
+            for model in existing {
+                appendUnique(model)
+            }
+        }
+
+        if !ordered.isEmpty && !defaultModel.isEmpty {
+            appendUnique(defaultModel)
+        }
+        return ordered
     }
 
     private func openURL(_ urlString: String) {
