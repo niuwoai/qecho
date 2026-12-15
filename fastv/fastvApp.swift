@@ -399,6 +399,9 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         print("📱 [AppDelegate] 应用启动完成，初始化状态栏")
         StatusBarManager.shared.show()
 
+        // 启动本地 MCP 桥接端口：供外部 `QEcho --mcp` stdio 子进程实时同步读写主 App 状态
+        MCPAppBridgeServer.shared.start()
+
         let isBackgroundLaunch = BackgroundLaunchController.shared.isBackgroundLaunch
         if isBackgroundLaunch {
             print("🤫 [AppDelegate] 静默启动（由输入法拉起）：只起托盘与全局热键，不显示主窗口")
@@ -676,6 +679,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             appIsActiveObserver = nil
         }
 
+        MCPAppBridgeServer.shared.stop()
         WaveformWindowManager.shared.cleanup()
         StatusBarManager.shared.cleanup()
     }
@@ -717,6 +721,15 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 }
 
 @main
+enum QEchoAppEntryPoint {
+    static func main() {
+        if MCPCommandLine.shouldRunStdioServer(arguments: CommandLine.arguments) {
+            MCPStdioServer.runAndExit()
+        }
+        fastvApp.main()
+    }
+}
+
 struct fastvApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
 

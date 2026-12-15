@@ -12,6 +12,7 @@ struct SettingsView: View {
         case aiProviders
         case history
         case data
+        case mcp
         case help
         case about
 
@@ -26,6 +27,7 @@ struct SettingsView: View {
             case .aiProviders: "experience.ai.provider"
             case .history: "experience.nav.history"
             case .data: "experience.nav.privacy"
+            case .mcp: "settings.tab.mcp"
             case .help: "settings.tab.help"
             case .about: "settings.tab.about"
             }
@@ -40,6 +42,7 @@ struct SettingsView: View {
             case .aiProviders: "server.rack"
             case .history: "clock"
             case .data: "lock.shield"
+            case .mcp: "terminal"
             case .help: "questionmark.circle"
             case .about: "info.circle"
             }
@@ -144,6 +147,8 @@ struct SettingsView: View {
             HistoryEvaluationSettingsView(tab: historyTab)
         case .data:
             PrivacyStorageSettingsView()
+        case .mcp:
+            MCPSettingsView()
         case .help:
             HelpTab()
         case .about:

@@ -148,6 +148,109 @@ class VoiceInputHistoryManager: ObservableObject {
         hasMoreRecords = records.count < totalCount
     }
 
+    /// 按关键词与时间区间分页检索语音转写历史（供 MCP 等外部查询使用，直接查询 SQLite，不改变界面分页窗口）
+    func queryRecords(
+        query: String? = nil,
+        since: Date? = nil,
+        until: Date? = nil,
+        limit: Int = 20,
+        offset: Int = 0
+    ) -> (records: [VoiceInputHistoryRecord], totalMatching: Int) {
+        guard let db else { return ([], 0) }
+        let safeLimit = min(max(1, limit), 200)
+        let safeOffset = max(0, offset)
+        let trimmedQuery = query?.trimmingCharacters(in: .whitespacesAndNewlines)
+
+        var conditions: [String] = []
+        if let trimmedQuery, !trimmedQuery.isEmpty {
+            conditions.append("text LIKE ? ESCAPE '\\'")
+        }
+        if since != nil {
+            conditions.append("timestamp >= ?")
+        }
+        if until != nil {
+            conditions.append("timestamp <= ?")
+        }
+        let whereClause = conditions.isEmpty ? "" : "WHERE " + conditions.joined(separator: " AND ")
+
+        func bindFilters(_ stmt: OpaquePointer) -> Int32 {
+            var idx: Int32 = 1
+            if let trimmedQuery, !trimmedQuery.isEmpty {
+                let escaped = trimmedQuery
+                    .replacingOccurrences(of: "\\", with: "\\\\")
+                    .replacingOccurrences(of: "%", with: "\\%")
+                    .replacingOccurrences(of: "_", with: "\\_")
+                sqlite3_bind_text(stmt, idx, "%\(escaped)%", -1, sqliteTransientDestructor)
+                idx += 1
+            }
+            if let since {
+                sqlite3_bind_double(stmt, idx, since.timeIntervalSinceReferenceDate)
+                idx += 1
+            }
+            if let until {
+                sqlite3_bind_double(stmt, idx, until.timeIntervalSinceReferenceDate)
+                idx += 1
+            }
+            return idx
+        }
+
+        var totalMatching = 0
+        let countSQL = "SELECT COUNT(*) FROM voice_input_history \(whereClause);"
+        var countStmt: OpaquePointer?
+        if sqlite3_prepare_v2(db, countSQL, -1, &countStmt, nil) == SQLITE_OK, let countStmt {
+            defer { sqlite3_finalize(countStmt) }
+            _ = bindFilters(countStmt)
+            if sqlite3_step(countStmt) == SQLITE_ROW {
+                totalMatching = Int(sqlite3_column_int64(countStmt, 0))
+            }
+        }
+
+        let sql = """
+            SELECT id, text, timestamp, audio_duration_seconds, transcription_duration_seconds
+            FROM voice_input_history
+            \(whereClause)
+            ORDER BY timestamp DESC, rowid DESC
+            LIMIT ? OFFSET ?;
+            """
+        var stmt: OpaquePointer?
+        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK, let stmt else {
+            return ([], totalMatching)
+        }
+        defer { sqlite3_finalize(stmt) }
+
+        let nextIdx = bindFilters(stmt)
+        sqlite3_bind_int64(stmt, nextIdx, Int64(safeLimit))
+        sqlite3_bind_int64(stmt, nextIdx + 1, Int64(safeOffset))
+
+        var result: [VoiceInputHistoryRecord] = []
+        while sqlite3_step(stmt) == SQLITE_ROW {
+            guard let idCString = sqlite3_column_text(stmt, 0),
+                  let textCString = sqlite3_column_text(stmt, 1) else {
+                continue
+            }
+            let id = UUID(uuidString: String(cString: idCString)) ?? UUID()
+            let text = String(cString: textCString)
+            let timestamp = Date(timeIntervalSinceReferenceDate: sqlite3_column_double(stmt, 2))
+            let audioDuration: TimeInterval? = sqlite3_column_type(stmt, 3) == SQLITE_NULL
+                ? nil
+                : sqlite3_column_double(stmt, 3)
+            let transcriptionDuration: TimeInterval? = sqlite3_column_type(stmt, 4) == SQLITE_NULL
+                ? nil
+                : sqlite3_column_double(stmt, 4)
+
+            result.append(
+                VoiceInputHistoryRecord(
+                    id: id,
+                    text: text,
+                    timestamp: timestamp,
+                    audioDurationSeconds: audioDuration,
+                    transcriptionDurationSeconds: transcriptionDuration
+                )
+            )
+        }
+        return (result, totalMatching)
+    }
+
     /// 刷新统计数据（例如跨零点重新进入历史页面时更新「今日」统计）
     func refreshStats() {
         let totals = queryAggregates(from: nil, to: nil)
