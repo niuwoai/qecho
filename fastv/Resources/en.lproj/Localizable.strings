@@ -953,3 +953,29 @@
 "mcp.settings.resourceCount" = "%d resources";
 "mcp.settings.badge.read" = "Read";
 "mcp.settings.badge.write" = "Write";
+
+
+"experience.ai.vocabulary.title" = "Error-Prone Words (Custom Vocabulary & Near-Sounds)";
+"experience.ai.vocabulary.enable" = "Use error-prone vocabulary during AI correction";
+"experience.ai.vocabulary.hint" = "Maintain frequent names, product terms, or easily misheard words. Pinyin/phonetics are auto-generated for Chinese and editable; you can also add near-sound aliases so AI matches homophones and similar-sounding misrecognitions.";
+"experience.ai.vocabulary.wordPlaceholder" = "Correct word (e.g. QEcho, Magpie)";
+"experience.ai.vocabulary.phoneticPlaceholder" = "Phonetic / Pinyin (auto, editable)";
+"experience.ai.vocabulary.similarPlaceholder" = "Near-sound aliases (optional, comma-separated)";
+"experience.ai.vocabulary.add" = "Add";
+"experience.ai.vocabulary.batchImport" = "Batch Import";
+"experience.ai.vocabulary.stats" = "%d words · %d enabled";
+"experience.ai.vocabulary.searchPlaceholder" = "Search word, phonetic, or alias";
+"experience.ai.vocabulary.searchEmpty" = "No matching words";
+"experience.ai.vocabulary.clear" = "Clear All";
+"experience.ai.vocabulary.clearConfirm" = "Clear all error-prone vocabulary words?";
+"experience.ai.vocabulary.empty" = "No error-prone words yet";
+"experience.ai.vocabulary.emptyExample" = "Examples: 轻语 (qing yu · near-sounds: 清语, 轻雨), Magpie (mai ge pai · near-sounds: 麦格派)";
+"experience.ai.vocabulary.similarLabel" = "Near-sounds:";
+"experience.ai.vocabulary.editTitle" = "Edit Word";
+"experience.ai.vocabulary.wordLabel" = "Correct Word";
+"experience.ai.vocabulary.phoneticLabel" = "Phonetic / Pinyin";
+"experience.ai.vocabulary.autoPhonetic" = "Auto Pinyin";
+"experience.ai.vocabulary.notePlaceholder" = "Context note (optional, e.g. product name)";
+"experience.ai.vocabulary.importTitle" = "Batch Import Words";
+"experience.ai.vocabulary.importHint" = "One entry per line. Supported formats:\n1) Word (auto-pinyin): 轻语\n2) Word: alias1, alias2\n3) Word | phonetic | alias1, alias2 | note";
+"experience.ai.vocabulary.importConfirm" = "Import";

@@ -459,6 +459,9 @@ struct AITextProcessingView: View {
                     Text("experience.ai.rulesHint").font(.caption).foregroundStyle(.secondary)
                     Toggle("experience.ai.rewrite", isOn: $preferences.enableAIContextualRewrite)
                 }
+            }
+            AIVocabularySection()
+            if workflow.aiTrigger != .off {
                 Section("experience.ai.test") {
                     TextField("experience.ai.testPlaceholder", text: $testText, axis: .vertical)
                         .lineLimit(2...5)

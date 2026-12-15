@@ -309,6 +309,75 @@ nonisolated enum MCPToolCatalog {
             requiresWriteAccess: false
         ),
 
+        MCPToolCatalogItem(
+            definition: MCPToolDefinition(
+                name: "list_ai_vocabulary",
+                description: "List custom AI error-prone vocabulary words (with auto/custom phonetic readings and near-sound aliases) used during AI voice correction.",
+                inputSchema: schema(
+                    properties: [
+                        "query": prop("string", "Optional keyword to filter by word, phonetic reading, similar sounds, or note.")
+                    ]
+                ),
+                annotations: readOnlyAnnotations
+            ),
+            category: .aiProviders,
+            requiresWriteAccess: false
+        ),
+        MCPToolCatalogItem(
+            definition: MCPToolDefinition(
+                name: "add_ai_vocabulary",
+                description: "Add (or merge) a custom AI error-prone vocabulary word with optional phonetic reading (auto-generated pinyin for Chinese if omitted) and near-sound misrecognition aliases.",
+                inputSchema: schema(
+                    properties: [
+                        "word": prop("string", "Correct target word (required)."),
+                        "phonetic": prop("string", "Optional phonetic / pinyin reading (auto-generated for Chinese if omitted)."),
+                        "similar_sounds": stringArrayProp("Optional list of near-sound / commonly misheard aliases."),
+                        "note": prop("string", "Optional short context note."),
+                        "is_enabled": prop("boolean", "Whether this entry is enabled (default true).")
+                    ],
+                    required: ["word"]
+                ),
+                annotations: writeAnnotations(destructive: false, idempotent: true)
+            ),
+            category: .aiProviders,
+            requiresWriteAccess: true
+        ),
+        MCPToolCatalogItem(
+            definition: MCPToolDefinition(
+                name: "update_ai_vocabulary",
+                description: "Update an existing custom AI vocabulary entry by id or word.",
+                inputSchema: schema(
+                    properties: [
+                        "id": prop("string", "UUID of the vocabulary entry."),
+                        "word": prop("string", "Current word to look up (used if id is omitted)."),
+                        "new_word": prop("string", "Optional updated correct word."),
+                        "phonetic": prop("string", "Optional updated phonetic / pinyin reading (empty string regenerates auto-pinyin)."),
+                        "similar_sounds": stringArrayProp("Optional updated list of near-sound aliases."),
+                        "note": prop("string", "Optional updated note."),
+                        "is_enabled": prop("boolean", "Optional enabled state.")
+                    ]
+                ),
+                annotations: writeAnnotations(destructive: false, idempotent: true)
+            ),
+            category: .aiProviders,
+            requiresWriteAccess: true
+        ),
+        MCPToolCatalogItem(
+            definition: MCPToolDefinition(
+                name: "delete_ai_vocabulary",
+                description: "Delete a custom AI vocabulary entry by id or word.",
+                inputSchema: schema(
+                    properties: [
+                        "id": prop("string", "UUID of the vocabulary entry to delete."),
+                        "word": prop("string", "Word to delete (used if id is omitted).")
+                    ]
+                ),
+                annotations: writeAnnotations(destructive: true, idempotent: true)
+            ),
+            category: .aiProviders,
+            requiresWriteAccess: true
+        ),
+
         // MARK: - 应用设置读写
         MCPToolCatalogItem(
             definition: MCPToolDefinition(
@@ -345,6 +414,7 @@ nonisolated enum MCPToolCatalog {
                         "allow_reference_context": prop("boolean", "Allow passing short cursor context from active app to AI."),
                         "enable_ai_contextual_rewrite": prop("boolean", "Allow AI hotkey to rewrite selected text or previous sentence."),
                         "enable_power_mode": prop("boolean", "Enable Power Mode app/URL context prompt rules."),
+                        "enable_ai_vocabulary": prop("boolean", "Enable AI custom error-prone vocabulary with phonetic / near-sound matching."),
                         "retain_audio": prop("boolean", "Retain local WAV audio files for evaluation archive."),
                         "audio_retention_policy": enumProp(Self.supportedAudioRetentionPolicies, "Audio archive retention limit (recent500 or fiveGB)."),
                         "record_candidate_usage": prop("boolean", "Record local IME candidate adoption statistics."),

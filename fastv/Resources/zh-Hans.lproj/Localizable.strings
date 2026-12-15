@@ -953,3 +953,29 @@
 "mcp.settings.resourceCount" = "%d 个资源";
 "mcp.settings.badge.read" = "只读";
 "mcp.settings.badge.write" = "可写";
+
+
+"experience.ai.vocabulary.title" = "易错词（常用词与近音）";
+"experience.ai.vocabulary.enable" = "AI 校正时启用易错词词库";
+"experience.ai.vocabulary.hint" = "维护常用人名、产品名、术语或易被语音误听的词。中文词会自动生成拼音读音，也可手动修改读音并补充近音/误听词；AI 校正时将按同音与近音自动匹配参考。";
+"experience.ai.vocabulary.wordPlaceholder" = "正确词（如：轻语、Magpie）";
+"experience.ai.vocabulary.phoneticPlaceholder" = "读音/拼音（自动生成，可改）";
+"experience.ai.vocabulary.similarPlaceholder" = "近音/常见误听词，可选，逗号或顿号分隔（如：清语、轻雨）";
+"experience.ai.vocabulary.add" = "添加";
+"experience.ai.vocabulary.batchImport" = "批量导入";
+"experience.ai.vocabulary.stats" = "共 %d 个词 · 已启用 %d 个";
+"experience.ai.vocabulary.searchPlaceholder" = "搜索词、拼音或近音";
+"experience.ai.vocabulary.searchEmpty" = "未找到匹配的易错词";
+"experience.ai.vocabulary.clear" = "清空词库";
+"experience.ai.vocabulary.clearConfirm" = "确定要清空全部易错词吗？";
+"experience.ai.vocabulary.empty" = "尚未添加易错词";
+"experience.ai.vocabulary.emptyExample" = "例如：轻语（qing yu · 近音：清语、轻雨）、近音（jin yin · 近音：间音、金音）、Magpie（mai ge pai · 近音：麦格派）";
+"experience.ai.vocabulary.similarLabel" = "近音：";
+"experience.ai.vocabulary.editTitle" = "编辑易错词";
+"experience.ai.vocabulary.wordLabel" = "正确词";
+"experience.ai.vocabulary.phoneticLabel" = "读音/拼音";
+"experience.ai.vocabulary.autoPhonetic" = "自动生成拼音";
+"experience.ai.vocabulary.notePlaceholder" = "备注/语境说明（可选，如：产品名、人名）";
+"experience.ai.vocabulary.importTitle" = "批量导入易错词";
+"experience.ai.vocabulary.importHint" = "每行一条，支持三种格式：\n1) 正确词（自动生成拼音），如：轻语\n2) 正确词：近音1、近音2，如：近音：间音、金音\n3) 正确词 | 读音 | 近音1、近音2 | 备注，如：Magpie | mai ge pai | 麦格派 | 本地网关";
+"experience.ai.vocabulary.importConfirm" = "导入";

@@ -802,3 +802,29 @@
 "mcp.settings.resourceCount" = "%d 個資源";
 "mcp.settings.badge.read" = "唯讀";
 "mcp.settings.badge.write" = "可寫";
+
+
+"experience.ai.vocabulary.title" = "易錯詞（常用詞同近音）";
+"experience.ai.vocabulary.enable" = "AI 校正時啟用易錯詞詞庫";
+"experience.ai.vocabulary.hint" = "維護常用人名、產品名、術語或易被語音聽錯嘅詞。中文詞會自動生成拼音讀音，亦可以手動改讀音同補充近音／誤聽詞，AI 校正時會按同音同近音自動匹配參考。";
+"experience.ai.vocabulary.wordPlaceholder" = "正確詞（例如：輕語、Magpie）";
+"experience.ai.vocabulary.phoneticPlaceholder" = "讀音／拼音（自動生成，可改）";
+"experience.ai.vocabulary.similarPlaceholder" = "近音／常見誤聽詞，可選，用逗號或頓號分隔";
+"experience.ai.vocabulary.add" = "新增";
+"experience.ai.vocabulary.batchImport" = "批量匯入";
+"experience.ai.vocabulary.stats" = "共 %d 個詞 · 已啟用 %d 個";
+"experience.ai.vocabulary.searchPlaceholder" = "搜尋詞、拼音或近音";
+"experience.ai.vocabulary.searchEmpty" = "搵唔到符合嘅易錯詞";
+"experience.ai.vocabulary.clear" = "清空詞庫";
+"experience.ai.vocabulary.clearConfirm" = "確定要清空全部易錯詞？";
+"experience.ai.vocabulary.empty" = "未新增易錯詞";
+"experience.ai.vocabulary.emptyExample" = "例如：輕語（qing yu · 近音：清語、輕雨）、近音（jin yin · 近音：間音、金音）、Magpie（mai ge pai · 近音：麥格派）";
+"experience.ai.vocabulary.similarLabel" = "近音：";
+"experience.ai.vocabulary.editTitle" = "編輯易錯詞";
+"experience.ai.vocabulary.wordLabel" = "正確詞";
+"experience.ai.vocabulary.phoneticLabel" = "讀音／拼音";
+"experience.ai.vocabulary.autoPhonetic" = "自動生成拼音";
+"experience.ai.vocabulary.notePlaceholder" = "備註／語境說明（可選）";
+"experience.ai.vocabulary.importTitle" = "批量匯入易錯詞";
+"experience.ai.vocabulary.importHint" = "每行一條，支援三種格式：\n1) 正確詞（自動生成拼音）\n2) 正確詞：近音1、近音2\n3) 正確詞 | 讀音 | 近音1、近音2 | 備註";
+"experience.ai.vocabulary.importConfirm" = "匯入";
