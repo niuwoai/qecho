@@ -26,6 +26,7 @@ struct MCPStdioServerTests {
         let aiHistory: AIProcessingHistoryManager
         let contextProfiles: ContextProfileManager
         let commonMistakes: CommonMistakeManager
+        let aiVocabulary: AIVocabularyManager
         let imeState: IMEBox
         let service: MCPToolService
         let dispatcher: MCPMessageDispatcher
@@ -57,6 +58,7 @@ struct MCPStdioServerTests {
             )
             contextProfiles = ContextProfileManager(defaults: defaults)
             commonMistakes = CommonMistakeManager(defaults: defaults)
+            aiVocabulary = AIVocabularyManager(defaults: defaults)
             imeState = IMEBox()
 
             let box = imeState
@@ -78,6 +80,7 @@ struct MCPStdioServerTests {
                 aiHistory: aiHistory,
                 contextProfiles: contextProfiles,
                 commonMistakes: commonMistakes,
+                aiVocabulary: aiVocabulary,
                 defaults: defaults,
                 imeBridge: imeBridge,
                 applyInterfaceLanguage: { box.lastLanguageApplied = $0 }
@@ -455,5 +458,43 @@ struct MCPStdioServerTests {
         let codex = MCPSetupHelper.configSnippet(for: .codex, executablePath: path)
         #expect(codex.contains("[mcp_servers.qecho]"))
         #expect(codex.contains("--mcp"))
+    }
+
+    @Test("MCP 易错词工具支持新增、查询、更新与删除")
+    func mcpAIVocabularyTools() async throws {
+        let fixture = try TestFixture()
+        defer { fixture.cleanup() }
+
+        let addRes = await fixture.service.callTool(
+            name: "add_ai_vocabulary",
+            arguments: [
+                "word": .string("轻语"),
+                "similar_sounds": .array([.string("清语"), .string("轻雨")]),
+                "note": .string("产品名")
+            ]
+        )
+        let addJSON = try decodeToolJSON(addRes)
+        let entry = try #require(addJSON["entry"]?.objectValue)
+        let entryID = try #require(entry["id"]?.stringValue)
+        #expect(entry["phonetic"]?.stringValue == "qing yu")
+        #expect(entry["similar_sounds"]?.stringArrayValue == ["清语", "轻雨"])
+
+        let listRes = await fixture.service.callTool(name: "list_ai_vocabulary", arguments: ["query": .string("qing")])
+        let listJSON = try decodeToolJSON(listRes)
+        #expect(listJSON["matched_count"]?.intValue == 1)
+
+        let updRes = await fixture.service.callTool(
+            name: "update_ai_vocabulary",
+            arguments: [
+                "id": .string(entryID),
+                "similar_sounds": .array([.string("清语"), .string("青语")])
+            ]
+        )
+        let updJSON = try decodeToolJSON(updRes)
+        #expect(updJSON["entry"]?.objectValue?["similar_sounds"]?.stringArrayValue == ["清语", "青语"])
+
+        let delRes = await fixture.service.callTool(name: "delete_ai_vocabulary", arguments: ["id": .string(entryID)])
+        let delJSON = try decodeToolJSON(delRes)
+        #expect(delJSON["remaining_count"]?.intValue == 0)
     }
 }

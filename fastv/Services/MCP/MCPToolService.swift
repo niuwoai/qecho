@@ -50,6 +50,7 @@ final class MCPToolService {
     let aiHistory: AIProcessingHistoryManager
     let contextProfiles: ContextProfileManager
     let commonMistakes: CommonMistakeManager
+    let aiVocabulary: AIVocabularyManager
     let defaults: UserDefaults
     let imeBridge: MCPIMESettingsBridge
     let applyInterfaceLanguage: (String) -> Void
@@ -62,6 +63,7 @@ final class MCPToolService {
         aiHistory: .shared,
         contextProfiles: .shared,
         commonMistakes: .shared,
+        aiVocabulary: .shared,
         defaults: .standard,
         imeBridge: .live,
         applyInterfaceLanguage: { lang in
@@ -77,6 +79,7 @@ final class MCPToolService {
         aiHistory: AIProcessingHistoryManager,
         contextProfiles: ContextProfileManager,
         commonMistakes: CommonMistakeManager,
+        aiVocabulary: AIVocabularyManager = .shared,
         defaults: UserDefaults = .standard,
         imeBridge: MCPIMESettingsBridge,
         applyInterfaceLanguage: @escaping (String) -> Void = { _ in }
@@ -88,6 +91,7 @@ final class MCPToolService {
         self.aiHistory = aiHistory
         self.contextProfiles = contextProfiles
         self.commonMistakes = commonMistakes
+        self.aiVocabulary = aiVocabulary
         self.defaults = defaults
         self.imeBridge = imeBridge
         self.applyInterfaceLanguage = applyInterfaceLanguage
@@ -137,6 +141,14 @@ final class MCPToolService {
             return handleSetActiveAIModel(arguments)
         case "fetch_ai_provider_models":
             return await handleFetchAIProviderModels(arguments)
+        case "list_ai_vocabulary":
+            return handleListAIVocabulary(arguments)
+        case "add_ai_vocabulary":
+            return handleAddAIVocabulary(arguments)
+        case "update_ai_vocabulary":
+            return handleUpdateAIVocabulary(arguments)
+        case "delete_ai_vocabulary":
+            return handleDeleteAIVocabulary(arguments)
         case "get_settings":
             return handleGetSettings()
         case "update_settings":
@@ -693,6 +705,11 @@ final class MCPToolService {
                 "built_in_rules": .from(commonMistakes.builtInRulesCount()),
                 "custom_rules": .from(commonMistakes.customRulesCount())
             ]),
+            "ai_vocabulary": .object([
+                "enabled": .bool(aiVocabulary.isEnabled),
+                "count": .from(aiVocabulary.words.count),
+                "words": .array(aiVocabulary.words.map { serializeVocabularyWord($0) })
+            ]),
             "speech_recognition": .object([
                 "voice_input_language": .string(userPreferences.voiceInputLanguage),
                 "preferred_speech_model": .string(preferredSpeechModel),
@@ -1003,6 +1020,115 @@ final class MCPToolService {
         ])
     }
 
+    // MARK: - AI Vocabulary (易错词)
+
+    private func handleListAIVocabulary(_ args: [String: JSONValue]) -> MCPToolCallResult {
+        let query = args["query"]?.stringValue?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let matched: [AIVocabularyWord]
+        if query.isEmpty {
+            matched = aiVocabulary.words
+        } else {
+            matched = aiVocabulary.words.filter { entry in
+                entry.word.localizedCaseInsensitiveContains(query)
+                    || entry.effectivePhonetic.localizedCaseInsensitiveContains(query)
+                    || entry.similarSounds.contains(where: { $0.localizedCaseInsensitiveContains(query) })
+                    || entry.note.localizedCaseInsensitiveContains(query)
+            }
+        }
+        return .json(.object([
+            "enabled": .bool(aiVocabulary.isEnabled),
+            "total_count": .from(aiVocabulary.words.count),
+            "matched_count": .from(matched.count),
+            "words": .array(matched.map { serializeVocabularyWord($0) })
+        ]))
+    }
+
+    private func handleAddAIVocabulary(_ args: [String: JSONValue]) -> MCPToolCallResult {
+        guard let word = args["word"]?.stringValue?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !word.isEmpty else {
+            return .error("Missing or empty required parameter 'word'.")
+        }
+        let phonetic = args["phonetic"]?.stringValue
+        let similarSounds = args["similar_sounds"]?.stringArrayValue ?? []
+        let note = args["note"]?.stringValue ?? ""
+        let enabled = args["is_enabled"]?.boolValue ?? true
+
+        guard let saved = aiVocabulary.add(
+            word: word,
+            phonetic: phonetic,
+            similarSounds: similarSounds,
+            note: note,
+            isEnabled: enabled
+        ) else {
+            return .error("Failed to save vocabulary word.")
+        }
+        return .json(.object([
+            "entry": serializeVocabularyWord(saved),
+            "total_count": .from(aiVocabulary.words.count)
+        ]))
+    }
+
+    private func handleUpdateAIVocabulary(_ args: [String: JSONValue]) -> MCPToolCallResult {
+        guard var target = findVocabularyEntry(idString: args["id"]?.stringValue, word: args["word"]?.stringValue) else {
+            return .error("AI vocabulary entry not found. Specify a valid 'id' or 'word'.")
+        }
+        if let newWord = args["new_word"]?.stringValue?.trimmingCharacters(in: .whitespacesAndNewlines), !newWord.isEmpty {
+            target.word = newWord
+        }
+        if let phonetic = args["phonetic"]?.stringValue {
+            target.phonetic = phonetic
+        }
+        if let similar = args["similar_sounds"]?.stringArrayValue {
+            target.similarSounds = similar
+        }
+        if let note = args["note"]?.stringValue {
+            target.note = note
+        }
+        if let enabled = args["is_enabled"]?.boolValue {
+            target.isEnabled = enabled
+        }
+        aiVocabulary.update(target)
+        let updated = aiVocabulary.words.first(where: { $0.id == target.id }) ?? target
+        return .json(.object([
+            "entry": serializeVocabularyWord(updated)
+        ]))
+    }
+
+    private func handleDeleteAIVocabulary(_ args: [String: JSONValue]) -> MCPToolCallResult {
+        guard let target = findVocabularyEntry(idString: args["id"]?.stringValue, word: args["word"]?.stringValue) else {
+            return .error("AI vocabulary entry not found. Specify a valid 'id' or 'word'.")
+        }
+        aiVocabulary.remove(id: target.id)
+        return .json(.object([
+            "deleted_id": .string(target.id.uuidString),
+            "deleted_word": .string(target.word),
+            "remaining_count": .from(aiVocabulary.words.count)
+        ]))
+    }
+
+    private func findVocabularyEntry(idString: String?, word: String?) -> AIVocabularyWord? {
+        if let idString, let uuid = UUID(uuidString: idString) {
+            return aiVocabulary.words.first(where: { $0.id == uuid })
+        }
+        if let word = word?.trimmingCharacters(in: .whitespacesAndNewlines), !word.isEmpty {
+            return aiVocabulary.words.first(where: { $0.word.caseInsensitiveCompare(word) == .orderedSame })
+        }
+        return nil
+    }
+
+    private func serializeVocabularyWord(_ entry: AIVocabularyWord) -> JSONValue {
+        .object([
+            "id": .string(entry.id.uuidString),
+            "word": .string(entry.word),
+            "phonetic": .string(entry.effectivePhonetic),
+            "similar_sounds": .array(entry.similarSounds.map { .string($0) }),
+            "note": .string(entry.note),
+            "is_enabled": .bool(entry.isEnabled),
+            "created_at": .string(formatISO8601(entry.createdAt)),
+            "updated_at": .string(formatISO8601(entry.updatedAt))
+        ])
+    }
+
     // MARK: - Settings Read & Update
 
     private func handleGetSettings() -> MCPToolCallResult {
@@ -1042,7 +1168,8 @@ final class MCPToolService {
                 "ai_system_prompt": .string(userPreferences.aiSystemPrompt),
                 "allow_reference_context": .bool(experiencePreferences.allowReferenceContext),
                 "enable_ai_contextual_rewrite": .bool(userPreferences.enableAIContextualRewrite),
-                "enable_power_mode": .bool(contextProfiles.enablePowerMode)
+                "enable_power_mode": .bool(contextProfiles.enablePowerMode),
+                "enable_ai_vocabulary": .bool(aiVocabulary.isEnabled)
             ]),
             "privacy": .object([
                 "retain_audio": .bool(experiencePreferences.retainAudio),
@@ -1192,6 +1319,11 @@ final class MCPToolService {
         if let val = args["enable_power_mode"]?.boolValue {
             contextProfiles.enablePowerMode = val
             updatedFields.append("enable_power_mode")
+        }
+
+        if let val = args["enable_ai_vocabulary"]?.boolValue {
+            aiVocabulary.isEnabled = val
+            updatedFields.append("enable_ai_vocabulary")
         }
 
         if let val = args["retain_audio"]?.boolValue {

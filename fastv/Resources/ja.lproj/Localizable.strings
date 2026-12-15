@@ -806,3 +806,29 @@
 "mcp.settings.resourceCount" = "%d 件のリソース";
 "mcp.settings.badge.read" = "読取";
 "mcp.settings.badge.write" = "書込";
+
+
+"experience.ai.vocabulary.title" = "誤認識しやすい語（常用語・類似音）";
+"experience.ai.vocabulary.enable" = "AI 補正時に誤認識しやすい語辞書を使う";
+"experience.ai.vocabulary.hint" = "よく使う固有名詞・製品名・人名などを登録します。読み（ピンイン）は自動生成・手動編集でき、類似音や誤認識例も追加できます。";
+"experience.ai.vocabulary.wordPlaceholder" = "正しい表記（例：QEcho、軽語）";
+"experience.ai.vocabulary.phoneticPlaceholder" = "読み／ピンイン（自動生成・編集可）";
+"experience.ai.vocabulary.similarPlaceholder" = "類似音・誤認識例（任意、カンマ区切り）";
+"experience.ai.vocabulary.add" = "追加";
+"experience.ai.vocabulary.batchImport" = "一括インポート";
+"experience.ai.vocabulary.stats" = "全 %d 件 · 有効 %d 件";
+"experience.ai.vocabulary.searchPlaceholder" = "単語・読み・類似音で検索";
+"experience.ai.vocabulary.searchEmpty" = "一致する語がありません";
+"experience.ai.vocabulary.clear" = "すべて削除";
+"experience.ai.vocabulary.clearConfirm" = "登録した語をすべて削除しますか？";
+"experience.ai.vocabulary.empty" = "登録された語はまだありません";
+"experience.ai.vocabulary.emptyExample" = "例：軽語（qing yu · 類似音：清語、軽雨）、Magpie（mai ge pai）";
+"experience.ai.vocabulary.similarLabel" = "類似音：";
+"experience.ai.vocabulary.editTitle" = "語を編集";
+"experience.ai.vocabulary.wordLabel" = "正しい表記";
+"experience.ai.vocabulary.phoneticLabel" = "読み／ピンイン";
+"experience.ai.vocabulary.autoPhonetic" = "ピンイン自動生成";
+"experience.ai.vocabulary.notePlaceholder" = "メモ／文脈（任意）";
+"experience.ai.vocabulary.importTitle" = "一括インポート";
+"experience.ai.vocabulary.importHint" = "1 行に 1 件ずつ入力します：\n1) 正しい表記\n2) 正しい表記：類似音1、類似音2\n3) 正しい表記 | 読み | 類似音1、類似音2 | メモ";
+"experience.ai.vocabulary.importConfirm" = "インポート";

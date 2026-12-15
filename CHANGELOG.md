@@ -1,5 +1,18 @@
 # Changelog
 
+## [2.6.0-rc26] - 2026-12-15
+
+### Added
+
+- 设置「AI 文本处理」新增 **易错词（常用词与近音）** 维护区块（`AIVocabularySection` / `AIVocabularyWord` / `AIVocabularyManager`）：支持维护常用专有名词、人名、产品名或易误听词；中文词自动生成无声调拼音读音并可手工修改，支持填写多个近音/常见误听词、备注、单条启用开关、行内快速添加、搜索过滤与多格式批量导入，五语种本地化同步。
+- 新增 `PhoneticHelper` 拼音与近音匹配引擎（精确近音别名 → 精确同音拼音 → 平翘舌/前后鼻音/n-l 模糊近音 → 多音节近编辑距离滑窗），统一接入 `OllamaService` 全部协议通道、AI 上下文回改与效果测试，将命中的近音候选词优先注入 AI 校正 prompt。
+- stdio MCP 同步新增 4 个易错词管理工具（`list_ai_vocabulary`、`add_ai_vocabulary`、`update_ai_vocabulary`、`delete_ai_vocabulary`，工具总数增至 20 个），并在 `get_ai_config` 与 `get_settings`/`update_settings`（`enable_ai_vocabulary`）中暴露。
+
+### Engineering
+
+- 新增 `AIVocabularyTests` 单元测试并扩展 `MCPStdioServerTests`，覆盖自动拼音、同音与模糊近音匹配、批量导入持久化、prompt 拼装及 MCP CRUD 工具。
+- 主 App、输入法、测试 target 与 STT API 同步为 2.6.0-rc26，build 85。
+
 ## [2.6.0-rc25] - 2026-12-15
 
 ### Added

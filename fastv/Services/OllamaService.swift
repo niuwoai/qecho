@@ -242,6 +242,9 @@ class OllamaService {
         enhancedSystemPrompt += Self.correctionHintSection(
             text: text, manager: CommonMistakeManager.shared, enabled: useMistakes
         )
+        enhancedSystemPrompt += Self.vocabularyHintSection(
+            text: text, manager: AIVocabularyManager.shared, enabled: useMistakes
+        )
         if useHighFrequencyWords {
             let wordExtractor = HighFrequencyWordExtractor.shared
             if !wordExtractor.highFrequencyWords.isEmpty {
@@ -405,6 +408,11 @@ class OllamaService {
         return "\n\n用户常错词映射（语音识别错误 -> 正确词）：\(mappings)"
     }
 
+    static func vocabularyHintSection(text: String, manager: AIVocabularyManager, enabled: Bool) -> String {
+        guard enabled else { return "" }
+        return manager.promptHintSection(for: text)
+    }
+
     func optimizeTranscriptLegacy(
         text: String,
         endpoint: String,
@@ -452,6 +460,9 @@ class OllamaService {
         
         enhancedSystemPrompt += Self.correctionHintSection(
             text: text, manager: CommonMistakeManager.shared, enabled: useMistakes
+        )
+        enhancedSystemPrompt += Self.vocabularyHintSection(
+            text: text, manager: AIVocabularyManager.shared, enabled: useMistakes
         )
         
         if useHighFrequencyWords {

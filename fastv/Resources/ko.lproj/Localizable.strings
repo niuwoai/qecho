@@ -802,3 +802,29 @@
 "mcp.settings.resourceCount" = "리소스 %d개";
 "mcp.settings.badge.read" = "읽기";
 "mcp.settings.badge.write" = "쓰기";
+
+
+"experience.ai.vocabulary.title" = "오인식 빈발 어휘 (자주 쓰는 단어 및 유사 발음)";
+"experience.ai.vocabulary.enable" = "AI 보정 시 오인식 어휘 사전 사용";
+"experience.ai.vocabulary.hint" = "자주 사용하는 고유명사, 제품명, 인명 등을 관리합니다. 발음(병음)이 자동 생성되며 유사 발음/오인식 별칭을 추가해 AI가 문맥과 발음으로 보정할 수 있습니다.";
+"experience.ai.vocabulary.wordPlaceholder" = "올바른 단어 (예: QEcho, Magpie)";
+"experience.ai.vocabulary.phoneticPlaceholder" = "발음/병음 (자동 생성, 편집 가능)";
+"experience.ai.vocabulary.similarPlaceholder" = "유사 발음/오인식 단어 (선택, 쉼표 구분)";
+"experience.ai.vocabulary.add" = "추가";
+"experience.ai.vocabulary.batchImport" = "일괄 가져오기";
+"experience.ai.vocabulary.stats" = "총 %d개 · 활성화 %d개";
+"experience.ai.vocabulary.searchPlaceholder" = "단어, 발음 또는 유사 발음 검색";
+"experience.ai.vocabulary.searchEmpty" = "일치하는 단어가 없습니다";
+"experience.ai.vocabulary.clear" = "전체 삭제";
+"experience.ai.vocabulary.clearConfirm" = "등록된 단어를 모두 삭제하시겠습니까?";
+"experience.ai.vocabulary.empty" = "등록된 단어가 없습니다";
+"experience.ai.vocabulary.emptyExample" = "예: 轻语 (qing yu · 유사 발음: 清语, 轻雨), Magpie (mai ge pai)";
+"experience.ai.vocabulary.similarLabel" = "유사 발음:";
+"experience.ai.vocabulary.editTitle" = "단어 편집";
+"experience.ai.vocabulary.wordLabel" = "올바른 단어";
+"experience.ai.vocabulary.phoneticLabel" = "발음/병음";
+"experience.ai.vocabulary.autoPhonetic" = "병음 자동 생성";
+"experience.ai.vocabulary.notePlaceholder" = "메모/문맥 설명 (선택)";
+"experience.ai.vocabulary.importTitle" = "단어 일괄 가져오기";
+"experience.ai.vocabulary.importHint" = "한 줄에 하나씩 입력합니다:\n1) 올바른 단어\n2) 올바른 단어: 유사음1, 유사음2\n3) 올바른 단어 | 발음 | 유사음1, 유사음2 | 메모";
+"experience.ai.vocabulary.importConfirm" = "가져오기";
