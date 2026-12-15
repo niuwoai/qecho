@@ -1,5 +1,22 @@
 # Changelog
 
+## [2.6.0-rc25] - 2026-12-15
+
+### Added
+
+- 新增 **stdio MCP** 协议支持（`QEcho.app/Contents/MacOS/QEcho --mcp`）：启动早期即切入无 GUI、无 stdout 污染的 JSON-RPC 2.0 stdio 模式（兼容 `2025-06-18` / `2025-03-26` / `2024-11-05`），通过本地后台 `CFMessagePort`（`MCPAppBridge`）与运行中的主 App 实时同步，主 App 未运行时自动回退同源本地存储直读写。
+- 暴露 16 个 MCP 工具与 6 类 MCP 资源（`qecho://settings`、`qecho://ai/config`、`qecho://voice/archives`、`qecho://voice/transcripts/recent`、`qecho://ai/history/recent`、`qecho://voice/archive/{id}/audio`）：
+  - 语音存档与转写文字：`list_voice_archives`、`get_voice_archive`（支持 WAV 路径、导出及 base64/`audio/wav` 内容块）、`update_voice_archive_reference`（含 CER 计算）、`list_voice_transcripts`（SQLite 分页检索与统计）。
+  - AI 校正前后结果与测试：`list_ai_processing_history`、`get_ai_processing_record`、`test_ai_correction`。
+  - AI 配置与 Provider 管理：`get_ai_config`（API Key 默认脱敏）、`list_ai_providers`、`add_ai_provider`、`update_ai_provider`、`delete_ai_provider`、`set_active_ai_model`、`fetch_ai_provider_models`。
+  - 应用设置读写：`get_settings`、`update_settings`（覆盖通用、语音、AI、隐私与 QechoIME 设置）。
+- 设置窗口左侧一级导航新增「stdio MCP」标签页（`MCPSettingsView`）：提供服务总开关、只读/可写权限开关、实时同步桥接状态、启动命令与 JSON / Claude Code / Codex 客户端配置一键复制、端到端握手自检与工具/资源清单，五语种本地化同步。
+
+### Engineering
+
+- 新增 `MCPStdioServerTests` 单元测试套件覆盖 CLI 触发识别、协议生命周期、语音存档与 WAV 获取、转写与 AI 校正历史查询、AI Provider 增删改与活跃模型切换、设置修改与读写权限控制。
+- 主 App、输入法、测试 target 与 STT API 同步为 2.6.0-rc25，build 84。
+
 ## [2.6.0-rc24] - 2026-12-15
 
 ### Changed

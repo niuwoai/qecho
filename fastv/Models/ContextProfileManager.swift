@@ -15,9 +15,10 @@ import Combine
 final class ContextProfileManager: ObservableObject {
     static let shared = ContextProfileManager()
 
+    private let defaults: UserDefaults
     @Published var profiles: [ContextProfile] = []
     @Published var enablePowerMode: Bool {
-        didSet { UserDefaults.standard.set(enablePowerMode, forKey: Keys.enablePowerMode) }
+        didSet { defaults.set(enablePowerMode, forKey: Keys.enablePowerMode) }
     }
 
     private enum Keys {
@@ -29,8 +30,9 @@ final class ContextProfileManager: ObservableObject {
         static let hasMigratedShortReferenceContext = "contextProfiles_hasMigratedShortReferenceContext_v1"
     }
 
-    private init() {
-        enablePowerMode = UserDefaults.standard.object(forKey: Keys.enablePowerMode) as? Bool ?? UserDefaults.standard.bool(forKey: "hasCompletedOnboarding")
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        enablePowerMode = defaults.object(forKey: Keys.enablePowerMode) as? Bool ?? defaults.bool(forKey: "hasCompletedOnboarding")
         load()
         initializeBuiltInsIfNeeded()
         migrateBuiltInsForLightStructureIfNeeded()
@@ -100,12 +102,12 @@ final class ContextProfileManager: ObservableObject {
 
     private func save() {
         if let data = try? JSONEncoder().encode(profiles) {
-            UserDefaults.standard.set(data, forKey: Keys.profiles)
+            defaults.set(data, forKey: Keys.profiles)
         }
     }
 
     private func load() {
-        guard let data = UserDefaults.standard.data(forKey: Keys.profiles),
+        guard let data = defaults.data(forKey: Keys.profiles),
               let decoded = try? JSONDecoder().decode([ContextProfile].self, from: data) else {
             profiles = []
             return
@@ -114,17 +116,17 @@ final class ContextProfileManager: ObservableObject {
     }
 
     private func initializeBuiltInsIfNeeded() {
-        guard !UserDefaults.standard.bool(forKey: Keys.hasInitializedBuiltIns) else { return }
+        guard !defaults.bool(forKey: Keys.hasInitializedBuiltIns) else { return }
         // 先去重 / 移除可能残留的旧 isBuiltIn
         profiles.removeAll { $0.isBuiltIn }
         profiles.append(contentsOf: Self.builtInDefaults())
-        UserDefaults.standard.set(true, forKey: Keys.hasInitializedBuiltIns)
+        defaults.set(true, forKey: Keys.hasInitializedBuiltIns)
         save()
     }
 
     /// 仅迁移仍保持旧出厂文案的内置预设；用户改过 promptTemplate 的预设不动。
     private func migrateBuiltInsForLightStructureIfNeeded() {
-        guard !UserDefaults.standard.bool(forKey: Keys.hasMigratedLightStructure) else { return }
+        guard !defaults.bool(forKey: Keys.hasMigratedLightStructure) else { return }
 
         let legacyDefaults = Self.legacyBuiltInDefaults()
         let currentDefaults = Self.builtInDefaults()
@@ -140,7 +142,7 @@ final class ContextProfileManager: ObservableObject {
             didChange = true
         }
 
-        UserDefaults.standard.set(true, forKey: Keys.hasMigratedLightStructure)
+        defaults.set(true, forKey: Keys.hasMigratedLightStructure)
         if didChange {
             save()
         }
@@ -148,7 +150,7 @@ final class ContextProfileManager: ObservableObject {
 
     /// 仅迁移仍保持出厂文案的内置预设；用户改过 promptTemplate 的预设不动。
     private func migrateBuiltInsForMixedLanguageTermsIfNeeded() {
-        guard !UserDefaults.standard.bool(forKey: Keys.hasMigratedMixedLanguageTerms) else { return }
+        guard !defaults.bool(forKey: Keys.hasMigratedMixedLanguageTerms) else { return }
 
         let previousDefaults = Self.builtInDefaults(
             includeLightStructure: true,
@@ -168,7 +170,7 @@ final class ContextProfileManager: ObservableObject {
             didChange = true
         }
 
-        UserDefaults.standard.set(true, forKey: Keys.hasMigratedMixedLanguageTerms)
+        defaults.set(true, forKey: Keys.hasMigratedMixedLanguageTerms)
         if didChange {
             save()
         }
@@ -176,7 +178,7 @@ final class ContextProfileManager: ObservableObject {
 
     /// 仅迁移仍保持出厂文案的内置预设；用户改过 promptTemplate 的预设不动。
     private func migrateBuiltInsForShortReferenceContextIfNeeded() {
-        guard !UserDefaults.standard.bool(forKey: Keys.hasMigratedShortReferenceContext) else { return }
+        guard !defaults.bool(forKey: Keys.hasMigratedShortReferenceContext) else { return }
 
         let previousDefaults = Self.builtInDefaults(
             includeLightStructure: true,
@@ -196,7 +198,7 @@ final class ContextProfileManager: ObservableObject {
             didChange = true
         }
 
-        UserDefaults.standard.set(true, forKey: Keys.hasMigratedShortReferenceContext)
+        defaults.set(true, forKey: Keys.hasMigratedShortReferenceContext)
         if didChange {
             save()
         }

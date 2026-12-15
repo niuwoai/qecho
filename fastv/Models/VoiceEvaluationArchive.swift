@@ -112,9 +112,23 @@ final class VoiceEvaluationArchive: ObservableObject {
     static let shared = VoiceEvaluationArchive()
     static let directory = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         .appendingPathComponent("QEcho/VoiceEvaluation", isDirectory: true)
-    private let repository = VoiceEvaluationRepository(directory: directory)
+    let archiveDirectory: URL
+    private let repository: VoiceEvaluationRepository
     @Published private(set) var records: [VoiceEvaluationRecord] = []
     @Published var errorMessage: String?
+
+    init(directory: URL = VoiceEvaluationArchive.directory) {
+        self.archiveDirectory = directory
+        self.repository = VoiceEvaluationRepository(directory: directory)
+    }
+
+    func fetchAllRecords() async throws -> [VoiceEvaluationRecord] {
+        try await repository.records()
+    }
+
+    func audioURL(for id: UUID) -> URL {
+        archiveDirectory.appendingPathComponent(id.uuidString).appendingPathComponent("audio.wav")
+    }
 
     func refresh() async {
         do { records = try await repository.records() }
@@ -161,7 +175,7 @@ final class VoiceEvaluationArchive: ObservableObject {
     }
 
     func audioURL(_ record: VoiceEvaluationRecord) -> URL {
-        Self.directory.appendingPathComponent(record.id.uuidString).appendingPathComponent("audio.wav")
+        audioURL(for: record.id)
     }
 }
 

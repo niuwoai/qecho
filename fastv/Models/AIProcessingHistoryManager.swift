@@ -145,6 +145,163 @@ final class AIProcessingHistoryManager: ObservableObject {
         hasMoreRecords = records.count < totalCount
     }
 
+    /// 按条件检索 AI 文本处理历史记录（供 MCP 查询 AI 校正前后结果）
+    func queryRecords(
+        status: AIProcessingStatus? = nil,
+        kind: AIProcessingKind? = nil,
+        query: String? = nil,
+        onlyModified: Bool? = nil,
+        since: Date? = nil,
+        until: Date? = nil,
+        limit: Int = 20,
+        offset: Int = 0
+    ) -> (records: [AIProcessingHistoryRecord], totalMatching: Int) {
+        guard let db else { return ([], 0) }
+        let safeLimit = min(max(1, limit), 200)
+        let safeOffset = max(0, offset)
+        let trimmedQuery = query?.trimmingCharacters(in: .whitespacesAndNewlines)
+
+        var conditions: [String] = []
+        if status != nil { conditions.append("status = ?") }
+        if kind != nil { conditions.append("kind = ?") }
+        if let trimmedQuery, !trimmedQuery.isEmpty {
+            conditions.append("(original_text LIKE ? ESCAPE '\\' OR processed_text LIKE ? ESCAPE '\\' OR service_name LIKE ? ESCAPE '\\' OR model LIKE ? ESCAPE '\\' OR COALESCE(error_message, '') LIKE ? ESCAPE '\\')")
+        }
+        if let onlyModified {
+            conditions.append(onlyModified ? "TRIM(original_text) != TRIM(processed_text)" : "TRIM(original_text) = TRIM(processed_text)")
+        }
+        if since != nil { conditions.append("timestamp >= ?") }
+        if until != nil { conditions.append("timestamp <= ?") }
+        let whereClause = conditions.isEmpty ? "" : "WHERE " + conditions.joined(separator: " AND ")
+
+        func bindFilters(_ stmt: OpaquePointer) -> Int32 {
+            var idx: Int32 = 1
+            if let status {
+                sqlite3_bind_text(stmt, idx, status.rawValue, -1, aiHistoryTransientDestructor)
+                idx += 1
+            }
+            if let kind {
+                sqlite3_bind_text(stmt, idx, kind.rawValue, -1, aiHistoryTransientDestructor)
+                idx += 1
+            }
+            if let trimmedQuery, !trimmedQuery.isEmpty {
+                let escaped = trimmedQuery
+                    .replacingOccurrences(of: "\\", with: "\\\\")
+                    .replacingOccurrences(of: "%", with: "\\%")
+                    .replacingOccurrences(of: "_", with: "\\_")
+                let pattern = "%\(escaped)%"
+                for _ in 0..<5 {
+                    sqlite3_bind_text(stmt, idx, pattern, -1, aiHistoryTransientDestructor)
+                    idx += 1
+                }
+            }
+            if let since {
+                sqlite3_bind_double(stmt, idx, since.timeIntervalSinceReferenceDate)
+                idx += 1
+            }
+            if let until {
+                sqlite3_bind_double(stmt, idx, until.timeIntervalSinceReferenceDate)
+                idx += 1
+            }
+            return idx
+        }
+
+        var totalMatching = 0
+        let countSQL = "SELECT COUNT(*) FROM ai_processing_history \(whereClause);"
+        var countStmt: OpaquePointer?
+        if sqlite3_prepare_v2(db, countSQL, -1, &countStmt, nil) == SQLITE_OK, let countStmt {
+            defer { sqlite3_finalize(countStmt) }
+            _ = bindFilters(countStmt)
+            if sqlite3_step(countStmt) == SQLITE_ROW {
+                totalMatching = Int(sqlite3_column_int64(countStmt, 0))
+            }
+        }
+
+        let sql = """
+            SELECT id, timestamp, original_text, processed_text, status, kind, service_name, model, duration_seconds, error_message, instruction
+            FROM ai_processing_history
+            \(whereClause)
+            ORDER BY timestamp DESC, rowid DESC
+            LIMIT ? OFFSET ?;
+            """
+        var stmt: OpaquePointer?
+        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK, let stmt else {
+            return ([], totalMatching)
+        }
+        defer { sqlite3_finalize(stmt) }
+
+        let nextIdx = bindFilters(stmt)
+        sqlite3_bind_int64(stmt, nextIdx, Int64(safeLimit))
+        sqlite3_bind_int64(stmt, nextIdx + 1, Int64(safeOffset))
+
+        return (decodeRecords(from: stmt), totalMatching)
+    }
+
+    /// 按 ID 获取单条 AI 文本处理记录
+    func record(id: UUID) -> AIProcessingHistoryRecord? {
+        guard let db else { return nil }
+        let sql = """
+            SELECT id, timestamp, original_text, processed_text, status, kind, service_name, model, duration_seconds, error_message, instruction
+            FROM ai_processing_history
+            WHERE id = ?
+            LIMIT 1;
+            """
+        var stmt: OpaquePointer?
+        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK, let stmt else {
+            return nil
+        }
+        defer { sqlite3_finalize(stmt) }
+        sqlite3_bind_text(stmt, 1, id.uuidString, -1, aiHistoryTransientDestructor)
+        return decodeRecords(from: stmt).first
+    }
+
+    private func decodeRecords(from stmt: OpaquePointer) -> [AIProcessingHistoryRecord] {
+        var result: [AIProcessingHistoryRecord] = []
+        while sqlite3_step(stmt) == SQLITE_ROW {
+            guard let idCString = sqlite3_column_text(stmt, 0),
+                  let origCString = sqlite3_column_text(stmt, 2),
+                  let procCString = sqlite3_column_text(stmt, 3),
+                  let statusCString = sqlite3_column_text(stmt, 4),
+                  let kindCString = sqlite3_column_text(stmt, 5) else {
+                continue
+            }
+            let id = UUID(uuidString: String(cString: idCString)) ?? UUID()
+            let timestamp = Date(timeIntervalSinceReferenceDate: sqlite3_column_double(stmt, 1))
+            let originalText = String(cString: origCString)
+            let processedText = String(cString: procCString)
+            let status = AIProcessingStatus(rawValue: String(cString: statusCString)) ?? .succeeded
+            let kind = AIProcessingKind(rawValue: String(cString: kindCString)) ?? .optimization
+            let serviceName = sqlite3_column_text(stmt, 6).map { String(cString: $0) } ?? ""
+            let model = sqlite3_column_text(stmt, 7).map { String(cString: $0) } ?? ""
+            let duration: TimeInterval? = sqlite3_column_type(stmt, 8) == SQLITE_NULL
+                ? nil
+                : sqlite3_column_double(stmt, 8)
+            let errorMessage: String? = sqlite3_column_type(stmt, 9) == SQLITE_NULL
+                ? nil
+                : sqlite3_column_text(stmt, 9).map { String(cString: $0) }
+            let instruction: String? = sqlite3_column_type(stmt, 10) == SQLITE_NULL
+                ? nil
+                : sqlite3_column_text(stmt, 10).map { String(cString: $0) }
+
+            result.append(
+                AIProcessingHistoryRecord(
+                    id: id,
+                    timestamp: timestamp,
+                    originalText: originalText,
+                    processedText: processedText,
+                    status: status,
+                    kind: kind,
+                    serviceName: serviceName,
+                    model: model,
+                    durationSeconds: duration,
+                    errorMessage: errorMessage,
+                    instruction: instruction
+                )
+            )
+        }
+        return result
+    }
+
     /// 刷新统计指标
     func refreshStats() {
         let stats = queryStats()

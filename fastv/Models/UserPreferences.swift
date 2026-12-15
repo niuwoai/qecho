@@ -43,7 +43,7 @@ struct MainWindowSkinPalette {
 class UserPreferences: ObservableObject {
     static let shared = UserPreferences()
     
-    private let defaults = UserDefaults.standard
+    private let defaults: UserDefaults
     
     // MARK: - Keys
     private enum Keys {
@@ -171,6 +171,9 @@ class UserPreferences: ObservableObject {
         static let lastWatermarkFontURL = "lastWatermarkFontURL" // 上次使用的字体文件路径
         // 通用 / 外观
         static let hideDockIcon = "hideDockIcon" // 在 Dock 中隐藏图标（仅保留菜单栏图标常驻）
+        // stdio MCP 服务
+        static let enableStdioMCP = "enableStdioMCP"
+        static let mcpAllowWrite = "mcpAllowWrite"
     }
 
     static let defaultAISystemPrompt = """
@@ -336,6 +339,16 @@ class UserPreferences: ObservableObject {
             defaults.set(newValue, forKey: Keys.hideDockIcon)
             NotificationCenter.default.post(name: .hideDockIconPreferenceChanged, object: newValue)
         }
+    }
+
+    /// 是否允许通过 stdio MCP 访问本机数据与配置（默认开启；仅在用户配置外部 MCP 客户端拉起 `--mcp` 时运行，不开放网络端口）
+    @Published var enableStdioMCP: Bool {
+        willSet { defaults.set(newValue, forKey: Keys.enableStdioMCP) }
+    }
+
+    /// 是否允许 MCP 客户端修改配置、AI Provider 与活跃模型（关闭后进入只读模式）
+    @Published var mcpAllowWrite: Bool {
+        willSet { defaults.set(newValue, forKey: Keys.mcpAllowWrite) }
     }
 
     @Published var extractFirstFrame: Bool {
@@ -736,9 +749,12 @@ class UserPreferences: ObservableObject {
 
     // MARK: - Initialization
     
-    private init() {
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
         // 加载默认值
         hideDockIcon = defaults.object(forKey: Keys.hideDockIcon) as? Bool ?? false
+        enableStdioMCP = defaults.object(forKey: Keys.enableStdioMCP) as? Bool ?? true
+        mcpAllowWrite = defaults.object(forKey: Keys.mcpAllowWrite) as? Bool ?? true
         extractFirstFrame = defaults.object(forKey: Keys.extractFirstFrame) as? Bool ?? true
         extractLastFrame = defaults.object(forKey: Keys.extractLastFrame) as? Bool ?? true
         extractAudio = defaults.object(forKey: Keys.extractAudio) as? Bool ?? true
