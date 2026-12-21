@@ -6,6 +6,7 @@
 //
 
 import Foundation
+import SQLite3
 
 /// 常错词分析服务
 @MainActor
@@ -284,6 +285,403 @@ enum MistakeAnalyzerError: LocalizedError {
         case .invalidResponse:
             return "AI返回格式无效"
         }
+    }
+}
+
+/// 从 AI 校正前后记录中提炼可审核的术语纠错候选。
+///
+/// 只使用本地已经存在的 originalText → processedText 对照，不联网，也不会自动写入词库。
+/// 用户在设置页审核后，才会把选中的候选加入术语包。
+enum TerminologyCandidateAnalyzer {
+    private static let maxTokenCount = 180
+    private static let maxCandidateLength = 64
+
+    static func analyze(
+        records: [AIProcessingHistoryRecord],
+        existingRules: [CommonMistake] = []
+    ) -> [CommonMistake] {
+        let existingKeys = Set(existingRules.map { normalizedKey(wrong: $0.wrong, correct: $0.correct) })
+        var aggregated: [String: CommonMistake] = [:]
+
+        for record in records where record.status == .succeeded && record.didModifyText {
+            for pair in changedPairs(original: record.originalText, processed: record.processedText) {
+                guard isUsefulCandidate(wrong: pair.wrong, correct: pair.correct) else { continue }
+
+                let key = normalizedKey(wrong: pair.wrong, correct: pair.correct)
+                guard !existingKeys.contains(key) else { continue }
+
+                if var existing = aggregated[key] {
+                    existing.frequency += 1
+                    existing.confidence = confidence(for: existing.frequency)
+                    existing.lastUpdated = Date()
+                    aggregated[key] = existing
+                } else {
+                    aggregated[key] = CommonMistake(
+                        wrong: pair.wrong,
+                        correct: pair.correct,
+                        frequency: 1,
+                        confidence: confidence(for: 1),
+                        category: .terminology
+                    )
+                }
+            }
+        }
+
+        return aggregated.values.sorted {
+            if $0.frequency != $1.frequency { return $0.frequency > $1.frequency }
+            return $0.correct.localizedCaseInsensitiveCompare($1.correct) == .orderedAscending
+        }
+    }
+
+    private static func normalizedKey(wrong: String, correct: String) -> String {
+        "\(wrong.lowercased())\u{0}\(correct.lowercased())"
+    }
+
+    private static func confidence(for frequency: Int) -> Double {
+        min(0.95, 0.45 + Double(max(0, frequency - 1)) * 0.12)
+    }
+
+    private static func isUsefulCandidate(wrong: String, correct: String) -> Bool {
+        guard !wrong.isEmpty, !correct.isEmpty, wrong != correct,
+              wrong.count <= maxCandidateLength, correct.count <= maxCandidateLength else {
+            return false
+        }
+
+        let technicalSignal = CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789")
+        return wrong.unicodeScalars.contains(where: technicalSignal.contains)
+            || correct.unicodeScalars.contains(where: technicalSignal.contains)
+    }
+
+    private static func changedPairs(original: String, processed: String) -> [(wrong: String, correct: String)] {
+        let originalTokens = tokens(in: original)
+        let processedTokens = tokens(in: processed)
+        guard !originalTokens.isEmpty, !processedTokens.isEmpty,
+              originalTokens.count <= maxTokenCount, processedTokens.count <= maxTokenCount else {
+            return []
+        }
+
+        var lcs = Array(
+            repeating: Array(repeating: 0, count: processedTokens.count + 1),
+            count: originalTokens.count + 1
+        )
+        for i in stride(from: originalTokens.count - 1, through: 0, by: -1) {
+            for j in stride(from: processedTokens.count - 1, through: 0, by: -1) {
+                if originalTokens[i] == processedTokens[j] {
+                    lcs[i][j] = lcs[i + 1][j + 1] + 1
+                } else {
+                    lcs[i][j] = max(lcs[i + 1][j], lcs[i][j + 1])
+                }
+            }
+        }
+
+        var i = 0
+        var j = 0
+        var removed: [String] = []
+        var added: [String] = []
+        var pairs: [(wrong: String, correct: String)] = []
+
+        func flush() {
+            guard !removed.isEmpty, !added.isEmpty else {
+                removed.removeAll(keepingCapacity: true)
+                added.removeAll(keepingCapacity: true)
+                return
+            }
+            pairs.append((removed.joined(separator: " "), added.joined(separator: " ")))
+            removed.removeAll(keepingCapacity: true)
+            added.removeAll(keepingCapacity: true)
+        }
+
+        while i < originalTokens.count || j < processedTokens.count {
+            if i < originalTokens.count, j < processedTokens.count,
+               originalTokens[i] == processedTokens[j] {
+                flush()
+                i += 1
+                j += 1
+            } else if j == processedTokens.count
+                        || (i < originalTokens.count && lcs[i + 1][j] >= lcs[i][j + 1]) {
+                removed.append(originalTokens[i])
+                i += 1
+            } else {
+                added.append(processedTokens[j])
+                j += 1
+            }
+        }
+        flush()
+        return pairs
+    }
+
+    private static func tokens(in text: String) -> [String] {
+        guard let regex = try? NSRegularExpression(
+            pattern: #"[A-Za-z0-9]+(?:[._/+:#-][A-Za-z0-9]+)*|[\p{Han}]+"#
+        ) else { return [] }
+
+        let nsText = text as NSString
+        let range = NSRange(location: 0, length: nsText.length)
+        return regex.matches(in: text, range: range).map { nsText.substring(with: $0.range) }
+    }
+}
+
+/// 可以安全读取的本地外部记录来源。
+///
+/// 这些来源只在用户点击“扫描外部记录”时读取；扫描结果是词频，不会把原始对话写入 QEcho。
+enum ExternalTerminologySource: String, CaseIterable, Hashable, Identifiable, Sendable {
+    case claudeCode
+    case codex
+    case chatGPT
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .claudeCode: "Claude Code"
+        case .codex: "Codex"
+        case .chatGPT: "ChatGPT"
+        }
+    }
+}
+
+/// 外部对话中出现的高频技术词。term 是候选正确写法，不等同于可直接启用的纠错规则。
+struct ExternalTerminologyToken: Identifiable, Equatable, Sendable {
+    let id: UUID
+    let term: String
+    let frequency: Int
+    let sources: Set<ExternalTerminologySource>
+
+    nonisolated init(id: UUID = UUID(), term: String, frequency: Int, sources: Set<ExternalTerminologySource>) {
+        self.id = id
+        self.term = term
+        self.frequency = frequency
+        self.sources = sources
+    }
+}
+
+/// 外部来源扫描器：Claude Code JSONL、Codex 本地线程库，以及 ChatGPT 桌面端可读的本地 JSON。
+/// 不读取凭据文件，不记录原文，不会自动修改术语包。
+enum ExternalTerminologyScanner {
+    private nonisolated static let maxFileBytes = 8 * 1024 * 1024
+    private nonisolated static let commonWords: Set<String> = [
+        "the", "and", "for", "with", "from", "this", "that", "have", "your", "you", "are", "was",
+        "will", "can", "not", "but", "use", "using", "into", "then", "than", "also", "just", "here",
+        "there", "what", "when", "where", "how", "why", "all", "some", "only", "true", "false", "null",
+        "return", "value", "values", "text", "file", "files", "data", "user", "input", "output"
+    ]
+
+    /// 读取已知来源并返回按频率倒序的技术词。
+    nonisolated static func scan(sources: Set<ExternalTerminologySource>) -> [ExternalTerminologyToken] {
+        var counts: [String: Int] = [:]
+        var sourceMap: [String: Set<ExternalTerminologySource>] = [:]
+        var displayMap: [String: String] = [:]
+
+        for source in sources {
+            let texts = texts(for: source)
+            for text in texts {
+                for token in extractTechnicalTokens(from: text) {
+                    let key = token.lowercased()
+                    counts[key, default: 0] += 1
+                    sourceMap[key, default: []].insert(source)
+                    displayMap[key] = displayMap[key] ?? token
+                }
+            }
+        }
+
+        return counts.compactMap { key, frequency in
+            guard frequency >= 2 else { return nil }
+            return ExternalTerminologyToken(
+                term: displayMap[key] ?? key,
+                frequency: frequency,
+                sources: sourceMap[key] ?? []
+            )
+        }
+        .sorted {
+            if $0.frequency != $1.frequency { return $0.frequency > $1.frequency }
+            return $0.term.localizedCaseInsensitiveCompare($1.term) == .orderedAscending
+        }
+        .prefix(120)
+        .map { $0 }
+    }
+
+    /// 暴露纯文本提取逻辑，便于用固定样本测试，不触碰用户目录。
+    nonisolated static func extractTechnicalTokens(from text: String) -> [String] {
+        guard let regex = try? NSRegularExpression(
+            pattern: #"[A-Za-z][A-Za-z0-9]*(?:[._/+:#-][A-Za-z0-9]+)*"#
+        ) else { return [] }
+        let nsText = text as NSString
+        let range = NSRange(location: 0, length: nsText.length)
+        return regex.matches(in: text, range: range).compactMap { match in
+            let token = nsText.substring(with: match.range)
+            let lower = token.lowercased()
+            guard token.count >= 2, token.count <= 48,
+                  lower.rangeOfCharacter(from: .letters) != nil,
+                  !commonWords.contains(lower) else { return nil }
+            let hasTechnicalSignal = token.rangeOfCharacter(from: .uppercaseLetters) != nil
+                || token.rangeOfCharacter(from: .decimalDigits) != nil
+                || token.rangeOfCharacter(from: CharacterSet(charactersIn: "._/+:#-")) != nil
+                || token.count >= 4
+            return hasTechnicalSignal ? token : nil
+        }
+    }
+
+    private nonisolated static func texts(for source: ExternalTerminologySource) -> [String] {
+        switch source {
+        case .claudeCode:
+            return readClaudeCodeTexts()
+        case .codex:
+            return readCodexTexts()
+        case .chatGPT:
+            return readChatGPTTexts()
+        }
+    }
+
+    private nonisolated static func texts(for sources: Set<ExternalTerminologySource>) -> [String] {
+        sources.flatMap { texts(for: $0) }
+    }
+
+    private nonisolated static func readClaudeCodeTexts() -> [String] {
+        let root = FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent(".claude/projects/-Users-rocky-Sites-fastv", isDirectory: true)
+        return readJSONLTexts(in: root)
+    }
+
+    private nonisolated static func readJSONLTexts(in root: URL) -> [String] {
+        guard let files = try? FileManager.default.contentsOfDirectory(
+            at: root,
+            includingPropertiesForKeys: [.fileSizeKey],
+            options: [.skipsHiddenFiles]
+        ) else { return [] }
+
+        var result: [String] = []
+        for file in files where file.pathExtension == "jsonl" {
+            guard let values = try? file.resourceValues(forKeys: [.fileSizeKey]),
+                  (values.fileSize ?? 0) <= maxFileBytes,
+                  let data = try? Data(contentsOf: file),
+                  let content = String(data: data, encoding: .utf8) else { continue }
+            for line in content.split(separator: "\n", omittingEmptySubsequences: true) {
+                guard let lineData = line.data(using: .utf8),
+                      let json = try? JSONSerialization.jsonObject(with: lineData) else { continue }
+                result.append(contentsOf: strings(in: json))
+            }
+        }
+        return result
+    }
+
+    private nonisolated static func readCodexTexts() -> [String] {
+        let url = FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent(".codex/thread_history_1.sqlite")
+        var db: OpaquePointer?
+        guard sqlite3_open_v2(url.path, &db, SQLITE_OPEN_READONLY, nil) == SQLITE_OK, let db else { return [] }
+        defer { sqlite3_close(db) }
+
+        let sql = "SELECT item_json FROM thread_items WHERE item_type = 'userMessage' ORDER BY created_at_ms DESC LIMIT 500;"
+        var statement: OpaquePointer?
+        guard sqlite3_prepare_v2(db, sql, -1, &statement, nil) == SQLITE_OK, let statement else { return [] }
+        defer { sqlite3_finalize(statement) }
+
+        var result: [String] = []
+        while sqlite3_step(statement) == SQLITE_ROW {
+            guard let raw = sqlite3_column_text(statement, 0) else { continue }
+            let jsonText = String(cString: raw)
+            guard let data = jsonText.data(using: .utf8),
+                  let json = try? JSONSerialization.jsonObject(with: data) else { continue }
+            result.append(contentsOf: strings(in: json))
+        }
+        return result
+    }
+
+    private nonisolated static func readChatGPTTexts() -> [String] {
+        let root = FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("Library/Application Support/com.openai.chat", isDirectory: true)
+        // ChatGPT 桌面端当前没有发现可读的对话正文；保留这个来源以支持后续导出的 JSON 落盘格式。
+        return readJSONTexts(in: root)
+    }
+
+    private nonisolated static func readJSONTexts(in root: URL) -> [String] {
+        guard let enumerator = FileManager.default.enumerator(
+            at: root,
+            includingPropertiesForKeys: [.isRegularFileKey, .fileSizeKey],
+            options: [.skipsHiddenFiles]
+        ) else { return [] }
+        var result: [String] = []
+        for case let file as URL in enumerator where file.pathExtension == "json" {
+            guard let values = try? file.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey]),
+                  values.isRegularFile == true, (values.fileSize ?? 0) <= maxFileBytes,
+                  let data = try? Data(contentsOf: file),
+                  let json = try? JSONSerialization.jsonObject(with: data) else { continue }
+            result.append(contentsOf: strings(in: json))
+        }
+        return result
+    }
+
+    private nonisolated static func strings(in value: Any) -> [String] {
+        switch value {
+        case let string as String:
+            return string.count >= 2 ? [string] : []
+        case let dictionary as [String: Any]:
+            return dictionary.flatMap { key, value in
+                ["text", "content", "message", "prompt", "input", "output", "summary"].contains(key.lowercased())
+                    ? strings(in: value)
+                    : []
+            }
+        case let array as [Any]:
+            return array.flatMap(strings(in:))
+        default:
+            return []
+        }
+    }
+
+}
+
+extension TerminologyCandidateAnalyzer {
+    /// 使用应用当前 AI 配置，把外部高频词与语音历史中的变体归一化为待审核纠错候选。
+    /// AI 只返回候选，不会直接写入规则。
+    @MainActor
+    static func normalizeWithAI(
+        externalTerms: [ExternalTerminologyToken],
+        voiceRecords: [VoiceInputHistoryRecord],
+        existingRules: [CommonMistake]
+    ) async throws -> [CommonMistake] {
+        let config = UserPreferences.shared.getActiveConfig()
+        let terms = externalTerms.prefix(100).map { "{\"term\":\"\($0.term)\",\"frequency\":\($0.frequency)}" }.joined(separator: ",")
+        let voice = voiceRecords.prefix(120).map { $0.text }.joined(separator: "\n")
+        let prompt = """
+        你在帮助中文语音输入建立技术术语纠错规则。请根据外部对话中高频出现的英文技术词，以及用户真实语音识别历史，找出可能的中英文混合语音误识别。
+        外部高频术语 JSON：[\(terms)]
+        语音识别历史（每行一条）：
+        \(voice.prefix(12000))
+
+        只返回 JSON 数组，不要 Markdown。每项格式为 {"wrong":"语音中出现的错误片段","correct":"外部术语中的标准写法","frequency":1,"confidence":0.8}。
+        只保留确实能从语音历史推断、且 correct 来自外部术语的候选；不要生成普通英语、不要把正确词映射到自己、不要解释。
+        """
+        let response = try await OllamaService.shared.optimizeTranscript(
+            text: prompt,
+            profile: config.profile,
+            model: config.model,
+            timeout: config.timeout,
+            systemPrompt: "你是严格的术语归一化器，只输出合法 JSON 数组。",
+            useMistakes: false,
+            useHighFrequencyWords: false,
+            isRawUserPrompt: true
+        )
+
+        let parsed = parseAIJSON(response)
+        let existingKeys = Set(existingRules.map { "\($0.wrong.lowercased())\u{0}\($0.correct.lowercased())" })
+        return parsed.compactMap { item in
+            guard let wrong = item["wrong"] as? String,
+                  let correct = item["correct"] as? String,
+                  !wrong.isEmpty, !correct.isEmpty, wrong.lowercased() != correct.lowercased() else { return nil }
+            let key = "\(wrong.lowercased())\u{0}\(correct.lowercased())"
+            guard !existingKeys.contains(key) else { return nil }
+            let frequency = max(1, item["frequency"] as? Int ?? 1)
+            let confidence = min(0.95, max(0.5, item["confidence"] as? Double ?? 0.7))
+            return CommonMistake(wrong: wrong, correct: correct, frequency: frequency, confidence: confidence, category: .terminology)
+        }
+    }
+
+    private static func parseAIJSON(_ text: String) -> [[String: Any]] {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let start = trimmed.firstIndex(of: "["), let end = trimmed.lastIndex(of: "]"), start <= end else { return [] }
+        let json = String(trimmed[start...end])
+        guard let data = json.data(using: .utf8), let value = try? JSONSerialization.jsonObject(with: data) else { return [] }
+        return value as? [[String: Any]] ?? []
     }
 }
 

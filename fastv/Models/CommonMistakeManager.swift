@@ -284,23 +284,98 @@ class CommonMistakeManager: ObservableObject {
     
     /// v4 对所有旧版本执行一次保守迁移，只退役能确认属于旧出厂配置的规则。
     private func initializeBuiltInRules() {
-        let migrationKey = "hasInitializedBuiltInRules_v4"
-        guard storageIsReadable, !defaults.bool(forKey: migrationKey) else { return }
-        let legacy = legacyBuiltInRules()
-        let safeRules = legacy.filter { $0.category == .terminology || $0.category == .punctuation }
-        let retiredKeys = Set(legacy.filter {
-            $0.category != .terminology && $0.category != .punctuation
-        }.map(Self.ruleKey))
-        mistakes.removeAll { $0.isBuiltIn && retiredKeys.contains(Self.ruleKey($0)) }
-        // 极老用户可能跳过 v2/v3：v1 里曾有、之后已移除的叠词规则也要一并退役。
-        let v1Pairs = Set(Self.legacyV1OnlyRepetitions.map { "\($0.0)\u{0}\($0.1)" })
-        mistakes.removeAll { $0.isBuiltIn && v1Pairs.contains("\($0.wrong)\u{0}\($0.correct)") }
+        // v5 增加了从本机语音/AI 历史中提炼出的高置信技术术语别名。
+        // 只追加术语，不覆盖用户已有条目或用户手动关闭的规则。
+        let migrationKey = "hasInitializedBuiltInRules_v5"
+        guard storageIsReadable else { return }
+        if !defaults.bool(forKey: migrationKey) {
+            let legacy = legacyBuiltInRules()
+            let safeRules = legacy.filter { $0.category == .terminology || $0.category == .punctuation }
+            let retiredKeys = Set(legacy.filter {
+                $0.category != .terminology && $0.category != .punctuation
+            }.map(Self.ruleKey))
+            mistakes.removeAll { $0.isBuiltIn && retiredKeys.contains(Self.ruleKey($0)) }
+            // 极老用户可能跳过 v2/v3：v1 里曾有、之后已移除的叠词规则也要一并退役。
+            let v1Pairs = Set(Self.legacyV1OnlyRepetitions.map { "\($0.0)\u{0}\($0.1)" })
+            mistakes.removeAll { $0.isBuiltIn && v1Pairs.contains("\($0.wrong)\u{0}\($0.correct)") }
 
-        // 自定义同映射也算已存在，避免重新引入启用的出厂副本覆盖用户选择。
+            // 自定义同映射也算已存在，避免重新引入启用的出厂副本覆盖用户选择。
+            let existingPairs = Set(mistakes.map { "\($0.wrong)\u{0}\($0.correct)" })
+            mistakes.append(contentsOf: safeRules.filter {
+                !existingPairs.contains("\($0.wrong)\u{0}\($0.correct)")
+            })
+            guard saveMistakes() else { return }
+            defaults.set(true, forKey: migrationKey)
+        }
+
+        initializePublishedTerminology()
+    }
+
+    /// 随当前版本发布的一组高频技术术语初始化规则。
+    ///
+    /// 这些规则来自本机语音/AI 历史中反复出现的中英文混合输入，首启时只追加缺失项；
+    /// 用户已有的自定义映射或已关闭的同映射不会被覆盖。
+    private func initializePublishedTerminology() {
+        let migrationKey = "hasInitializedBuiltInRules_v6"
+        guard !defaults.bool(forKey: migrationKey) else { return }
+
+        let publishedRules: [(String, String)] = [
+            ("openai", "OpenAI"),
+            ("chatgpt", "ChatGPT"),
+            ("claude code", "Claude Code"),
+            ("clod code", "Claude Code"),
+            ("cloud code", "Claude Code"),
+            ("codex", "Codex"),
+            ("source kit", "SourceKit"),
+            ("sourcekit", "SourceKit"),
+            ("swift package manager", "Swift Package Manager"),
+            ("swiftpm", "Swift Package Manager"),
+            ("x test", "XCTest"),
+            ("xctest", "XCTest"),
+            ("json l", "JSONL"),
+            ("jsonl", "JSONL"),
+            ("web socket", "WebSocket"),
+            ("websocket", "WebSocket"),
+            ("url session", "URLSession"),
+            ("user defaults", "UserDefaults"),
+            ("app intents", "AppIntents"),
+            ("appintents", "AppIntents"),
+            ("sqlite 3", "SQLite3"),
+            ("sqlite3", "SQLite3"),
+            ("onnx runtime", "ONNX Runtime"),
+            ("core ml", "CoreML"),
+            ("natural language", "Natural Language"),
+            ("swift concurrency", "Swift Concurrency"),
+            ("async await", "async/await"),
+            ("api endpoint", "API endpoint"),
+            ("open ai api", "OpenAI API"),
+            ("open ai sdk", "OpenAI SDK"),
+            ("git hub actions", "GitHub Actions"),
+            ("github actions", "GitHub Actions"),
+            ("postgre sql", "PostgreSQL"),
+            ("mongo db", "MongoDB"),
+            ("tailwind css", "Tailwind CSS"),
+            ("vite js", "Vite"),
+            ("x code", "Xcode"),
+            ("swift ui", "SwiftUI"),
+            ("mac os", "macOS"),
+            ("i phone", "iPhone")
+        ]
+
         let existingPairs = Set(mistakes.map { "\($0.wrong)\u{0}\($0.correct)" })
-        mistakes.append(contentsOf: safeRules.filter {
-            !existingPairs.contains("\($0.wrong)\u{0}\($0.correct)")
-        })
+        let additions = publishedRules.compactMap { wrong, correct -> CommonMistake? in
+            guard !existingPairs.contains("\(wrong)\u{0}\(correct)") else { return nil }
+            return CommonMistake(
+                wrong: wrong,
+                correct: correct,
+                frequency: 0,
+                confidence: 1.0,
+                isBuiltIn: true,
+                isEnabled: true,
+                category: .terminology
+            )
+        }
+        mistakes.append(contentsOf: additions)
         guard saveMistakes() else { return }
         defaults.set(true, forKey: migrationKey)
     }
@@ -538,6 +613,64 @@ class CommonMistakeManager: ObservableObject {
             ("sqlite", "SQLite"),
             ("mongo db", "MongoDB"),
             ("redis", "Redis"),
+            // 本机混合输入语料中反复出现的英文拆词、近音和大小写错误。
+            // 别名必须足够具体，避免把普通的 "air"、"hub" 等英文误改成技术词。
+            ("m c p", "MCP"),
+            ("a p i", "API"),
+            ("a p i k", "API Key"),
+            ("api k", "API Key"),
+            ("s s o", "SSO"),
+            ("j s o n", "JSON"),
+            ("y m l", "YAML"),
+            ("h t t p", "HTTP"),
+            ("h t t p s", "HTTPS"),
+            ("s s h", "SSH"),
+            ("d n s", "DNS"),
+            ("t t s", "TTS"),
+            ("c i c d", "CI/CD"),
+            ("air providerder", "AI Provider"),
+            ("air provider", "AI Provider"),
+            ("aipro", "AI Provider"),
+            ("apro", "AI Provider"),
+            ("providerder", "Provider"),
+            ("getthub", "GitHub"),
+            ("gitthub", "GitHub"),
+            ("gatet hub", "GitHub"),
+            ("get hub", "GitHub"),
+            ("g i t h u b", "GitHub"),
+            ("geth actions", "GitHub Actions"),
+            ("orent", "Origin"),
+            ("ron 定时任务", "cron 定时任务"),
+            ("SW bent", "SWE-bench"),
+            ("SW奔奇", "SWE-bench"),
+            ("S W 奔奇", "SWE-bench"),
+            ("s w e bent", "SWE-bench"),
+            ("swe bench", "SWE-bench"),
+            ("swebench", "SWE-bench"),
+            ("APIK", "API Key"),
+            ("m克down", "Markdown"),
+            ("m 克 down", "Markdown"),
+            ("mark 克 down", "Markdown"),
+            ("ihone", "iPhone"),
+            ("clsim", "eSIM"),
+            ("ecsim", "eSIM"),
+            ("codeX", "Codex"),
+            ("clo code", "Claude Code"),
+            ("mus term", "MuseTerm"),
+            ("willd", "WillDeep"),
+            ("克劳德", "Claude"),
+            ("吉特哈布", "GitHub"),
+            ("查特 GPT", "ChatGPT"),
+            ("cha载GBT", "ChatGPT"),
+            ("chatCPT", "ChatGPT"),
+            ("chatgP", "ChatGPT"),
+            ("swift ui", "SwiftUI"),
+            ("s w i f t u i", "SwiftUI"),
+            ("core ml", "CoreML"),
+            ("o n n x", "ONNX"),
+            ("sense voice", "SenseVoice"),
+            ("token hub", "TokenHub"),
+            ("tokenh", "TokenHub"),
         ]
 
         for (wrong, correct) in mixedLanguageTerminologyRules {

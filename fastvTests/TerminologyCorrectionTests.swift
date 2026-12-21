@@ -121,4 +121,91 @@ final class TerminologyCorrectionTests {
         let out = m.applyCorrections(to: "open ai 的 sdk 放在 git hub，用 type script 写。")
         #expect(out == "OpenAI 的 sdk 放在 GitHub，用 TypeScript 写。")
     }
+
+    @Test("从混合语音语料提炼的技术术语别名")
+    func builtInPersonalTechnicalTermCorrections() {
+        let m = manager
+        resetManager(m)
+
+        let out = m.applyCorrections(to: "air providerder 通过 getthub 的 SW奔奇 和 m克down，检查 orent、APIK、ihone 和 MCP。")
+        #expect(out == "AI Provider 通过 GitHub 的 SWE-bench 和 Markdown，检查 Origin、API Key、iPhone 和 MCP。")
+    }
+
+    @Test("英文缩写逐字母口述会合并成术语")
+    func builtInSpelledOutAcronymCorrections() {
+        let m = manager
+        resetManager(m)
+
+        let out = m.applyCorrections(to: "用 a p i 调 MCP，通过 h t t p s 访问，输出 j s o n 和 y m l。")
+        #expect(out == "用 API 调 MCP，通过 HTTPS 访问，输出 JSON 和 YAML。")
+    }
+
+    @Test("从 AI 校正历史提炼新的技术术语候选")
+    func terminologyCandidatesFromAIHistory() {
+        let records = [
+            AIProcessingHistoryRecord(
+                originalText: "通过 getthub 检查 SW奔奇",
+                processedText: "通过 GitHub 检查 SWE-bench",
+                status: .succeeded
+            ),
+            AIProcessingHistoryRecord(
+                originalText: "通过 getthub 检查 SW奔奇",
+                processedText: "通过 GitHub 检查 SWE-bench",
+                status: .succeeded
+            ),
+            AIProcessingHistoryRecord(
+                originalText: "没有变化",
+                processedText: "没有变化",
+                status: .succeeded
+            ),
+            AIProcessingHistoryRecord(
+                originalText: "getthub",
+                processedText: "GitHub",
+                status: .fallback
+            )
+        ]
+
+        let candidates = TerminologyCandidateAnalyzer.analyze(records: records)
+        #expect(candidates.count == 2)
+        #expect(candidates.first?.frequency == 2)
+        #expect(candidates.contains { $0.wrong == "getthub" && $0.correct == "GitHub" })
+        #expect(candidates.contains { $0.wrong == "SW 奔奇" && $0.correct == "SWE-bench" })
+    }
+
+    @Test("提炼时跳过已经存在的术语规则")
+    func terminologyCandidatesSkipExistingRules() {
+        let records = [
+            AIProcessingHistoryRecord(
+                originalText: "getthub",
+                processedText: "GitHub",
+                status: .succeeded
+            )
+        ]
+        let existing = CommonMistake(wrong: "getthub", correct: "GitHub", category: .terminology)
+
+        let candidates = TerminologyCandidateAnalyzer.analyze(records: records, existingRules: [existing])
+        #expect(candidates.isEmpty)
+    }
+
+    @Test("外部来源技术词提取过滤普通停用词并保留版本号")
+    func extractsTechnicalTokensFromExternalText() {
+        let tokens = ExternalTerminologyScanner.extractTechnicalTokens(
+            from: "请检查 the OpenAI SDK、SwiftUI 和 qwen2.5 的配置。"
+        )
+
+        #expect(tokens.contains("OpenAI"))
+        #expect(tokens.contains("SwiftUI"))
+        #expect(tokens.contains("qwen2.5"))
+        #expect(!tokens.contains("the"))
+    }
+
+    @Test("发布版初始化词库包含外部高频技术术语")
+    func publishedTerminologyIsSeeded() {
+        #expect(manager.mistakes.contains {
+            $0.isBuiltIn && $0.category == .terminology && $0.wrong == "sourcekit" && $0.correct == "SourceKit"
+        })
+        #expect(manager.mistakes.contains {
+            $0.isBuiltIn && $0.category == .terminology && $0.wrong == "claude code" && $0.correct == "Claude Code"
+        })
+    }
 }

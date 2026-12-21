@@ -1,5 +1,44 @@
 # Changelog
 
+## [2.6.0-rc30] - 2026-12-20
+
+### Added
+- 随 App 首次启动初始化一组高频中英文技术术语规则，覆盖 Claude Code、Codex、SourceKit、XCTest、JSONL、WebSocket、ONNX Runtime 等常用词。
+- 初始化过程只追加缺失条目，不覆盖用户已有的自定义映射或关闭状态。
+
+### Engineering
+- 同步主 App、输入法、测试 target 与 STT API 到 2.6.0-rc30，build 89。
+
+## [2.6.0-rc29] - 2026-12-20
+
+### Added
+- 术语提炼页支持扫描 Claude Code、Codex、ChatGPT 可读本地记录，提取高频英文技术词。
+- 增加“AI 归一化候选”流程，使用当前 AI 配置推断语音误识别变体，结果必须人工审核后才写入术语包。
+
+### Engineering
+- 同步主 App、输入法、测试 target 与 STT API 到 2.6.0-rc29，build 88。
+
+## [2.6.0-rc28] - 2026-12-20
+
+### Added
+
+- 设置 → 语音 → 纠错规则 → 术语包新增“从历史提炼”：从本机成功的 AI 校正前后记录提炼英文和技术术语候选，支持全选、逐条审核、编辑误识别片段与正确术语后批量加入术语包。
+
+### Engineering
+
+- 新增本地术语候选差异分析器和测试；升级主 App、输入法、测试 target 与 STT API 到 2.6.0-rc28，build 87。
+
+## [2.6.0-rc27] - 2026-12-20
+
+### Fixed
+
+- 扩展中英混合语音的高置信技术术语包：根据本机语音历史和 AI 校正记录补充英文拆词、逐字母口述与近音别名（如 `AI Provider`、`GitHub`、`SWE-bench`、`Markdown`、`Origin`、`API Key`、`iPhone`、`MCP`、`JSON`、`YAML`），在本地术语纠错阶段统一为正确拼写。
+
+### Engineering
+
+- 内置术语迁移升至 v5，只追加新规则并保留用户已关闭或自定义的词条；新增术语纠错单元测试。
+- 主 App、输入法、测试 target 与 STT API 同步为 2.6.0-rc27，build 86。
+
 ## [2.6.0-rc26] - 2026-12-15
 
 ### Added

@@ -33,7 +33,7 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 # 版本号（与主项目保持一致）
-API_VERSION = "2.6.0-rc26"
+API_VERSION = "2.6.0-rc30"
 
 app = FastAPI(
     title="FastV STT API",

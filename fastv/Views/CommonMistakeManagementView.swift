@@ -14,6 +14,7 @@ struct CommonMistakeManagementView: View {
     @State private var searchText = ""
     @State private var showAddDialog = false
     @State private var showEditDialog = false
+    @State private var showTerminologyExtraction = false
     @State private var editingMistake: CommonMistake?
     @State private var newWrong = ""
     @State private var newCorrect = ""
@@ -200,6 +201,17 @@ struct CommonMistakeManagementView: View {
                 .buttonStyle(.borderedProminent)
                 .controlSize(.regular)
                 .fixedSize()
+
+                if topMode == .terminology {
+                    Button {
+                        showTerminologyExtraction = true
+                    } label: {
+                        Label("从历史提炼", systemImage: "wand.and.stars")
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.regular)
+                    .fixedSize()
+                }
                 
                 if !mistakeManager.mistakes.isEmpty {
                     Button(action: {
@@ -382,6 +394,9 @@ struct CommonMistakeManagementView: View {
                     showAddDialog = false
                 }
             )
+        }
+        .sheet(isPresented: $showTerminologyExtraction) {
+            TerminologyExtractionSheet()
         }
         .sheet(isPresented: $showEditDialog) {
             if let mistake = editingMistake {
@@ -631,6 +646,251 @@ struct EditMistakeDialog: View {
         }
         .padding(20)
         .frame(width: 400)
+    }
+}
+
+// MARK: - 从历史提炼术语
+
+struct TerminologyExtractionSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @ObservedObject private var history = AIProcessingHistoryManager.shared
+    @ObservedObject private var mistakeManager = CommonMistakeManager.shared
+    @State private var candidates: [CommonMistake] = []
+    @State private var selectedIDs: Set<UUID> = []
+    @State private var selectedSources: Set<ExternalTerminologySource> = Set(ExternalTerminologySource.allCases)
+    @State private var externalTerms: [ExternalTerminologyToken] = []
+    @State private var isScanning = false
+    @State private var isNormalizing = false
+    @State private var statusMessage = ""
+
+    private var selectedCount: Int {
+        selectedIDs.count
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("从 AI 校正历史提炼术语")
+                        .font(.title3.weight(.semibold))
+                    Text("从本机 AI 校正记录、Claude Code、Codex 和 ChatGPT 可读记录提取候选；先审核，再加入术语包。扫描本身不联网，也不会自动修改词库。")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer()
+                Button("重新扫描") {
+                    scan()
+                }
+                .disabled(isScanning)
+            }
+
+            HStack(spacing: 12) {
+                Text("外部来源")
+                    .font(.subheadline.weight(.medium))
+                ForEach(ExternalTerminologySource.allCases) { source in
+                    Toggle(source.title, isOn: Binding(
+                        get: { selectedSources.contains(source) },
+                        set: { enabled in
+                            if enabled { selectedSources.insert(source) }
+                            else { selectedSources.remove(source) }
+                        }
+                    ))
+                    .toggleStyle(.checkbox)
+                }
+                Spacer()
+                Button("AI 归一化候选") {
+                    normalizeWithAI()
+                }
+                .buttonStyle(.bordered)
+                .disabled(externalTerms.isEmpty || isScanning || isNormalizing)
+            }
+
+            if !externalTerms.isEmpty {
+                Text("外部来源发现 \(externalTerms.count) 个高频技术词。AI 归一化会把候选词和语音片段发送给当前 AI 服务，只返回待审核规则，不会自动启用。")
+                    .font(.caption)
+                    .foregroundStyle(.orange)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            HStack(spacing: 10) {
+                Button(selectedCount == candidates.count ? "取消全选" : "全选") {
+                    if selectedCount == candidates.count {
+                        selectedIDs.removeAll()
+                    } else {
+                        selectedIDs = Set(candidates.map(\.id))
+                    }
+                }
+                .disabled(candidates.isEmpty || isScanning)
+
+                Text(statusMessage)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                Spacer()
+            }
+
+            if isScanning || isNormalizing {
+                ProgressView("正在分析本机校正历史…")
+                    .frame(maxWidth: .infinity, minHeight: 180)
+            } else if candidates.isEmpty {
+                VStack(spacing: 10) {
+                    Image(systemName: "wand.and.stars")
+                        .font(.system(size: 34))
+                        .foregroundStyle(.secondary)
+                    Text("暂时没有新的术语候选")
+                        .font(.headline)
+                        .foregroundStyle(.secondary)
+                    Text(externalTerms.isEmpty
+                         ? "先使用一次 AI 校正，或选择外部来源并重新扫描。只有原文和校正结果不同、且包含英文或数字的片段才会进入候选。"
+                         : "已经找到了外部高频技术词。点击“AI 归一化候选”，让当前 AI 根据语音历史推断可能的误识别写法，再逐条审核。")
+                        .font(.caption)
+                        .foregroundStyle(.tertiary)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .frame(maxWidth: .infinity, minHeight: 180)
+            } else {
+                ScrollView {
+                    LazyVStack(spacing: 6) {
+                        ForEach($candidates) { $candidate in
+                            TerminologyCandidateRow(
+                                candidate: $candidate,
+                                isSelected: selectedIDs.contains(candidate.id),
+                                onToggle: { toggle(candidate.id) }
+                            )
+                        }
+                    }
+                }
+                .frame(minHeight: 220, maxHeight: 420)
+            }
+
+            Divider()
+
+            HStack {
+                Spacer()
+                Button("取消") {
+                    dismiss()
+                }
+                .buttonStyle(.bordered)
+                Button("添加选中词条（\(selectedCount)）") {
+                    addSelectedCandidates()
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(selectedCount == 0 || isScanning)
+            }
+        }
+        .padding(20)
+        .frame(width: 760, height: 620)
+        .onAppear {
+            scan()
+        }
+    }
+
+    private func scan() {
+        isScanning = true
+        let result = history.queryRecords(
+            status: .succeeded,
+            onlyModified: true,
+            limit: 200
+        )
+        candidates = TerminologyCandidateAnalyzer.analyze(
+            records: result.records,
+            existingRules: mistakeManager.mistakes
+        )
+        selectedIDs = Set(candidates.map(\.id))
+        let sources = selectedSources
+        let candidateCount = candidates.count
+        let sourceText = sources.map(\.title).sorted().joined(separator: "、")
+        Task { @MainActor in
+            let scannedTerms = await Task.detached(priority: .userInitiated) {
+                ExternalTerminologyScanner.scan(sources: sources)
+            }.value
+            externalTerms = scannedTerms
+            statusMessage = "分析了 \(result.totalMatching) 条成功校正记录；外部来源（\(sourceText)）发现 \(scannedTerms.count) 个高频词；当前有 \(candidateCount) 个规则候选"
+            isScanning = false
+        }
+    }
+
+    private func normalizeWithAI() {
+        guard !externalTerms.isEmpty else { return }
+        isNormalizing = true
+        let voiceRecords = VoiceInputHistoryManager.shared.queryRecords(limit: 200).records
+        Task { @MainActor in
+            defer { isNormalizing = false }
+            do {
+                let normalized = try await TerminologyCandidateAnalyzer.normalizeWithAI(
+                    externalTerms: externalTerms,
+                    voiceRecords: voiceRecords,
+                    existingRules: mistakeManager.mistakes
+                )
+                let existingKeys = Set(candidates.map { "\($0.wrong.lowercased())\u{0}\($0.correct.lowercased())" })
+                let additions = normalized.filter {
+                    !existingKeys.contains("\($0.wrong.lowercased())\u{0}\($0.correct.lowercased())")
+                }
+                candidates.append(contentsOf: additions)
+                selectedIDs.formUnion(additions.map(\.id))
+                statusMessage = "AI 返回 \(normalized.count) 个候选，已加入审核列表；请检查后再添加词条"
+            } catch {
+                statusMessage = "AI 归一化失败：\(error.localizedDescription)"
+            }
+        }
+    }
+
+    private func toggle(_ id: UUID) {
+        if selectedIDs.contains(id) {
+            selectedIDs.remove(id)
+        } else {
+            selectedIDs.insert(id)
+        }
+    }
+
+    private func addSelectedCandidates() {
+        for candidate in candidates where selectedIDs.contains(candidate.id) {
+            let wrong = candidate.wrong.trimmingCharacters(in: .whitespacesAndNewlines)
+            let correct = candidate.correct.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !wrong.isEmpty, !correct.isEmpty, wrong != correct else { continue }
+            mistakeManager.addOrUpdate(
+                wrong: wrong,
+                correct: correct,
+                frequency: candidate.frequency,
+                confidence: candidate.confidence,
+                category: .terminology
+            )
+        }
+        dismiss()
+    }
+}
+
+private struct TerminologyCandidateRow: View {
+    @Binding var candidate: CommonMistake
+    let isSelected: Bool
+    let onToggle: () -> Void
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Toggle("", isOn: Binding(get: { isSelected }, set: { _ in onToggle() }))
+                .toggleStyle(.checkbox)
+                .labelsHidden()
+
+            TextField("误识别片段", text: $candidate.wrong)
+                .textFieldStyle(.roundedBorder)
+                .frame(width: 190)
+            Image(systemName: "arrow.right")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            TextField("正确术语", text: $candidate.correct)
+                .textFieldStyle(.roundedBorder)
+                .frame(width: 190)
+
+            Spacer()
+
+            Text("出现 \(candidate.frequency) 次")
+                .font(.caption.monospacedDigit())
+                .foregroundStyle(.secondary)
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
+        .background(Color.secondary.opacity(0.07), in: RoundedRectangle(cornerRadius: 6))
     }
 }
 
