@@ -349,7 +349,7 @@
 
 "help.section.voice" = "语音输入指南";
 "help.voice.keys.title" = "两个语音快捷键";
-"help.voice.keys.body" = "默认 FN 键 = 纯语音输入（说完直接插入文字）；FN + Control = 语音输入 + AI 优化（去语气词、补标点、修错字）。两个快捷键都可在「语音输入」页自定义。";
+"help.voice.keys.body" = "默认按 Fn 说话，按 Control + Fn 使用 AI 快捷键。可在「语音输入」里修改快捷键，AI 只在所选触发方式下运行。";
 "help.voice.trigger.title" = "三种触发方式";
 "help.voice.trigger.body" = "按住录音：按住说、松开停，适合短句；按一下切换：按一下开始、再按一下停，适合长段口述；混合：短按切换、长按（≥0.25 秒）退化为按住录音。在「语音输入」页切换。";
 "help.voice.ai.title" = "AI 优化与上下文回改";
@@ -818,7 +818,7 @@
 "experience.voice.model" = "语音识别模型与下载";
 "experience.nav.input" = "输入法与词库";
 "experience.nav.appearance" = "候选窗外观";
-"experience.nav.history" = "历史与评估";
+"experience.nav.history" = "输入历史";
 "experience.nav.ai" = "AI 文本处理";
 "experience.nav.privacy" = "隐私与存储";
 "experience.history.text" = "转写历史";
@@ -886,7 +886,23 @@
 "experience.ai.fallback.hallucination" = "检测到跑题幻觉输出，已熔断回退原文";
 "experience.ai.activity" = "AI 处理情况";
 "experience.ai.activity.empty" = "暂无 AI 处理记录";
-"experience.ai.activity.emptyHint" = "使用 AI 语音处理或运行上方测试后，这里会展示每条记录的原始文本与 AI 处理后文本。";
+"experience.ai.activity.emptyHint" = "使用 AI 校正后，可在这里对照本机保存的原文和结果。";
+
+"qecho.developer" = "开发者模式";
+"qecho.developer.hint" = "开启后使用自选 AI 服务，显示模型、提示词、应用规则和 MCP 设置。两种模式分别保存 AI 触发方式。";
+"qecho.correction" = "AI 校正";
+"qecho.structured" = "分段整理，分条列出要点";
+"qecho.correction.privacy" = "语音在本机转写。启用 AI 校正后，仅向 some.im 发送转写文字和整理选项。校正前后文字加密保存 30 天，运营管理员可查看。录音和输入框内容留在本机。";
+"qecho.correction.help" = "在「语音输入」里选择何时校正。轻语会修正错字、补标点，也可以按意思分段。网络不可用时保留本地转写。";
+"qecho.correction.invalid" = "可校正 1 至 4000 个字符，已保留本地转写。";
+"qecho.correction.failed" = "暂时无法校正，已保留本地转写。";
+"qecho.history.corrections" = "校正记录";
+"settings.performance_reports" = "共享性能报告";
+"settings.performance_reports.help" = "轻语持续占用较多 CPU 时，向 some.im 发送脱敏调用栈、CPU 占用、版本、系统信息及随机安装标识，不含录音或输入文字。";
+"settings.performance_reports.delete" = "删除已上传的性能报告";
+"settings.performance_reports.delete.help" = "关闭共享并删除本次安装的性能报告。AI 校正记录不受影响。";
+"settings.performance_reports.delete.success" = "性能报告已删除。";
+"settings.performance_reports.delete.failure" = "删除失败，请稍后重试。";
 "experience.ai.activity.filter" = "筛选记录";
 "experience.ai.activity.filter.all" = "全部";
 "experience.ai.activity.filter.succeeded" = "成功";

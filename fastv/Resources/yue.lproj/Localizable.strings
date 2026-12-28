@@ -377,7 +377,7 @@
 
 "help.section.voice" = "語音輸入指南";
 "help.voice.keys.title" = "兩個語音快捷鍵";
-"help.voice.keys.body" = "預設 FN 鍵 = 純語音輸入（講完直接插入文字）；FN + Control = 語音輸入 + AI 優化（去語氣詞、補標點、改錯字）。兩個快捷鍵都可以喺「語音輸入」頁自訂。";
+"help.voice.keys.body" = "預設撳 Fn 講嘢，撳 Control + Fn 用 AI 快捷鍵。可以喺「語音輸入」更改快捷鍵，AI 只會按所選方式執行。";
 "help.voice.trigger.title" = "三種觸發方式";
 "help.voice.trigger.body" = "撳住錄音：撳住講、鬆手停，啱講啲短嘢；撳一下切換：撳一下開始、再撳一下停，啱長段口述；混合：短撳切換、長撳（≥0.25 秒）變返撳住錄音。喺「語音輸入」頁切換。";
 "help.voice.ai.title" = "AI 優化同上下文回改";
@@ -667,7 +667,7 @@
 "experience.voice.model" = "语音识别模型与下载";
 "experience.nav.input" = "輸入法與詞庫";
 "experience.nav.appearance" = "候選窗外觀";
-"experience.nav.history" = "歷史與評估";
+"experience.nav.history" = "輸入記錄";
 "experience.nav.ai" = "AI 文字處理";
 "experience.nav.privacy" = "私隱與儲存";
 "experience.history.text" = "轉寫記錄";
@@ -735,7 +735,23 @@
 "experience.ai.fallback.hallucination" = "偵測到離題幻覺輸出，已熔斷還原原文";
 "experience.ai.activity" = "AI 處理情況";
 "experience.ai.activity.empty" = "暫時未有 AI 處理記錄";
-"experience.ai.activity.emptyHint" = "用 AI 語音處理或者執行上面嘅測試之後，呢度會顯示每條記錄嘅原始文字同 AI 處理後嘅文字。";
+"experience.ai.activity.emptyHint" = "用過 AI 校正後，可以喺度比較本機保存嘅原文同結果。";
+
+"qecho.developer" = "開發者模式";
+"qecho.developer.hint" = "開啟後使用自選 AI 服務，顯示模型、提示詞、應用程式規則同 MCP。兩個模式分開儲存 AI 觸發方式。";
+"qecho.correction" = "AI 校正";
+"qecho.structured" = "分段整理，逐項列出要點";
+"qecho.correction.privacy" = "語音喺本機轉寫。開啟 AI 校正後，只會將轉寫文字同整理選項傳送去 some.im。校正前後嘅文字會加密保存 30 日，營運管理員可以查看。錄音同輸入框內容會留喺本機。";
+"qecho.correction.help" = "喺「語音輸入」揀幾時校正。輕語會改錯字、加標點，亦可以按意思分段。冇網絡時保留本機轉寫。";
+"qecho.correction.invalid" = "只可校正 1 至 4000 個字元，已保留本機轉寫。";
+"qecho.correction.failed" = "暫時無法校正，已保留本機轉寫。";
+"qecho.history.corrections" = "校正記錄";
+"settings.performance_reports" = "分享效能報告";
+"settings.performance_reports.help" = "輕語持續佔用較多 CPU 時，會傳送經過脫敏嘅呼叫堆疊、CPU 使用率、版本、系統資料同隨機安裝識別碼去 some.im，唔包括錄音或輸入文字。";
+"settings.performance_reports.delete" = "刪除已上傳嘅效能報告";
+"settings.performance_reports.delete.help" = "停止分享並刪除今次安裝嘅效能報告。AI 校正記錄唔受影響。";
+"settings.performance_reports.delete.success" = "已刪除效能報告。";
+"settings.performance_reports.delete.failure" = "刪除失敗，請稍後再試。";
 "experience.ai.activity.filter" = "篩選記錄";
 "experience.ai.activity.filter.all" = "全部";
 "experience.ai.activity.filter.succeeded" = "成功";

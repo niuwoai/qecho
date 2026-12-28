@@ -262,7 +262,9 @@ private func performContextualRewriteIfNeeded(
         waveformManager: VoiceInputSessionPresentation,
         configuration: VoiceAIConfiguration?
     ) async -> ContextualRewriteOutcome {
-        guard preferences.enableAIContextualRewrite, let configuration else {
+        let workflow = InputExperiencePreferences.shared
+        guard workflow.developerAccess, workflow.aiTrigger != .off, preferences.enableAIContextualRewrite,
+              case let .custom(configuration) = configuration else {
             return ContextualRewriteOutcome(attempted: false, rewrittenText: nil)
         }
 
@@ -400,7 +402,14 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         StatusBarManager.shared.show()
 
         // 启动本地 MCP 桥接端口：供外部 `QEcho --mcp` stdio 子进程实时同步读写主 App 状态
-        MCPAppBridgeServer.shared.start()
+        let workflow = InputExperiencePreferences.shared
+        developerObservation = workflow.$developerMode.combineLatest(UserPreferences.shared.$enableStdioMCP)
+            .map { $0 && $1 }.removeDuplicates().sink { enabled in
+                if enabled { MCPAppBridgeServer.shared.start() }
+                else { MCPAppBridgeServer.shared.stop() }
+            }
+        PerformanceWatchdog.shared.observe(workflow)
+        PerformanceWatchdog.shared.start(isActive: NSApp.isActive)
 
         let isBackgroundLaunch = BackgroundLaunchController.shared.isBackgroundLaunch
         if isBackgroundLaunch {
@@ -650,8 +659,20 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         return .terminateNow
     }
 
+    private var developerObservation: AnyCancellable?
+
+    func applicationDidBecomeActive(_ notification: Notification) {
+        PerformanceWatchdog.shared.setActive(true)
+    }
+
+    func applicationDidResignActive(_ notification: Notification) {
+        PerformanceWatchdog.shared.setActive(false)
+    }
+
     func applicationWillTerminate(_ notification: Notification) {
         if isRunningUnderXCTest { return }
+        developerObservation = nil
+        PerformanceWatchdog.shared.stop()
         print("🧹 [AppDelegate] 应用即将退出，清理资源")
 
         // 优先释放麦克风，避免退出后状态栏仍显示橙色录音图标
@@ -1120,7 +1141,7 @@ private static func handleShortcutPressedImmediate(shortcutType: ShortcutType = 
         session.aiConfiguration = needsAI ? VoiceAIConfiguration.resolve() : nil
         session.evaluation?.record.aiModel = session.aiConfiguration?.model
         SpeechModelPreloadManager.shared.warmUpForImmediateVoiceInput()
-        if needsAI { warmUpLocalAIModelIfNeeded() }
+        if case .custom = session.aiConfiguration { warmUpLocalAIModelIfNeeded() }
     } catch {
         voiceSessions.removeValue(forKey: session.capture.id)
         GlobalShortcutMonitor.shared.resetTriggerState()
@@ -1371,7 +1392,6 @@ private static func finishVoiceInputSession(_ session: VoiceInputSession) async 
                 let inputBeforeAI = text
                 let aiStartTime = Date()
                 do {
-                    // Power Mode：按前台 App / 浏览器 URL 选 prompt 模板，未启用或未命中走默认。
                     evaluation?.record.correctedText = inputBeforeAI
                     let outcome = try await config.optimizeWithOutcome(inputBeforeAI)
                     let aiDuration = Date().timeIntervalSince(aiStartTime)
@@ -1382,7 +1402,7 @@ private static func finishVoiceInputSession(_ session: VoiceInputSession) async 
                         processedText: outcome.text,
                         status: outcome.didFallback ? .fallback : .succeeded,
                         kind: .optimization,
-                        serviceName: config.profile.name,
+                        serviceName: config.serviceName,
                         model: config.model,
                         durationSeconds: aiDuration,
                         errorMessage: outcome.fallbackReason
@@ -1395,7 +1415,7 @@ private static func finishVoiceInputSession(_ session: VoiceInputSession) async 
                         processedText: inputBeforeAI,
                         status: .failed,
                         kind: .optimization,
-                        serviceName: config.profile.name,
+                        serviceName: config.serviceName,
                         model: config.model,
                         durationSeconds: Date().timeIntervalSince(aiStartTime),
                         errorMessage: error.localizedDescription
@@ -1502,14 +1522,12 @@ private static func finishVoiceInputSession(_ session: VoiceInputSession) async 
             }
             
             if shouldDoAI, let config = aiConfiguration {
-                print("🤖 [fastvApp] AI 優化已觸發（通過快捷鍵），開始優化文本（超時: \(preferences.aiTimeout)秒）...")
                 // 設置AI修正中狀態
                 waveformManager.setAICorrecting()
                 
                 let inputBeforeAI = text
                 let aiStartTime = Date()
                 do {
-                    // Power Mode：上下文路由 prompt 模板，未命中走默认。
                     evaluation?.record.correctedText = inputBeforeAI
                     let outcome = try await config.optimizeWithOutcome(inputBeforeAI)
                     let optimizedText = outcome.text
@@ -1522,7 +1540,7 @@ private static func finishVoiceInputSession(_ session: VoiceInputSession) async 
                         processedText: optimizedText,
                         status: outcome.didFallback ? .fallback : .succeeded,
                         kind: .optimization,
-                        serviceName: config.profile.name,
+                        serviceName: config.serviceName,
                         model: config.model,
                         durationSeconds: aiDuration,
                         errorMessage: outcome.fallbackReason
@@ -1540,7 +1558,7 @@ private static func finishVoiceInputSession(_ session: VoiceInputSession) async 
                         processedText: inputBeforeAI,
                         status: .failed,
                         kind: .optimization,
-                        serviceName: config.profile.name,
+                        serviceName: config.serviceName,
                         model: config.model,
                         durationSeconds: Date().timeIntervalSince(aiStartTime),
                         errorMessage: error.localizedDescription

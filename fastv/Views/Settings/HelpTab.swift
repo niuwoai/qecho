@@ -9,6 +9,7 @@
 import SwiftUI
 
 struct HelpTab: View {
+    @ObservedObject private var workflow = InputExperiencePreferences.shared
     var body: some View {
         Form {
             shortcutsSection
@@ -50,9 +51,13 @@ struct HelpTab: View {
         Section {
             HelpParagraph(titleKey: "help.voice.keys.title", bodyKey: "help.voice.keys.body")
             HelpParagraph(titleKey: "help.voice.trigger.title", bodyKey: "help.voice.trigger.body")
-            HelpParagraph(titleKey: "help.voice.ai.title", bodyKey: "help.voice.ai.body")
+            if workflow.developerMode {
+                HelpParagraph(titleKey: "help.voice.ai.title", bodyKey: "help.voice.ai.body")
+                HelpParagraph(titleKey: "help.voice.power.title", bodyKey: "help.voice.power.body")
+            } else {
+                HelpParagraph(titleKey: "qecho.correction", bodyKey: "qecho.correction.help")
+            }
             HelpParagraph(titleKey: "help.voice.terms.title", bodyKey: "help.voice.terms.body")
-            HelpParagraph(titleKey: "help.voice.power.title", bodyKey: "help.voice.power.body")
         } header: {
             Text(NSLocalizedString("help.section.voice", comment: ""))
         }
@@ -76,7 +81,7 @@ struct HelpTab: View {
     private var faqSection: some View {
         Section {
             HelpParagraph(titleKey: "help.faq.password.title", bodyKey: "help.faq.password.body")
-            HelpParagraph(titleKey: "help.faq.privacy.title", bodyKey: "help.faq.privacy.body")
+            HelpParagraph(titleKey: "help.faq.privacy.title", bodyKey: workflow.developerMode ? "help.faq.privacy.body" : "qecho.correction.privacy")
             HelpParagraph(titleKey: "help.faq.permission.title", bodyKey: "help.faq.permission.body")
             HelpParagraph(titleKey: "help.faq.relogin.title", bodyKey: "help.faq.relogin.body")
             HelpParagraph(titleKey: "help.faq.voiceVsType.title", bodyKey: "help.faq.voiceVsType.body")

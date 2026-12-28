@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct SettingsView: View {
+    @ObservedObject private var workflow = InputExperiencePreferences.shared
     @State private var selectedTab: SettingsTab = .typing
     @State private var historyTab: HistorySettingsTab = .text
 
@@ -17,6 +18,13 @@ struct SettingsView: View {
         case about
 
         var id: String { rawValue }
+
+        func isVisible(developerMode: Bool) -> Bool {
+            switch self {
+            case .aiModel, .aiProviders, .mcp: developerMode
+            default: true
+            }
+        }
 
         var title: LocalizedStringKey {
             switch self {
@@ -65,6 +73,9 @@ struct SettingsView: View {
                 .background(Color(nsColor: .windowBackgroundColor))
             }
             .navigationTitle(Text("settings.title"))
+            .onChange(of: workflow.developerMode) { _, enabled in
+                if !selectedTab.isVisible(developerMode: enabled) { selectedTab = .voice }
+            }
         }
         .frame(
             minWidth: MainWindowLayout.minimumSize.width,
@@ -82,7 +93,7 @@ struct SettingsView: View {
                 .accessibilityAddTraits(.isHeader)
 
             VStack(spacing: 4) {
-                ForEach(SettingsTab.allCases) { tab in
+                ForEach(SettingsTab.allCases.filter { $0.isVisible(developerMode: workflow.developerMode) }) { tab in
                     SidebarItem(tab: tab, isSelected: selectedTab == tab) {
                         if selectedTab != tab {
                             if tab == .history { historyTab = .text }
@@ -140,15 +151,15 @@ struct SettingsView: View {
         case .voice:
             VoiceInputTab()
         case .aiModel:
-            AITextProcessingView(onManageProviders: { selectedTab = .aiProviders })
+            if workflow.developerMode { AITextProcessingView(onManageProviders: { selectedTab = .aiProviders }) }
         case .aiProviders:
-            AIProviderManagementView(showsTitleHeader: false)
+            if workflow.developerMode { AIProviderManagementView(showsTitleHeader: false) }
         case .history:
             HistoryEvaluationSettingsView(tab: historyTab)
         case .data:
             PrivacyStorageSettingsView()
         case .mcp:
-            MCPSettingsView()
+            if workflow.developerMode { MCPSettingsView() }
         case .help:
             HelpTab()
         case .about:

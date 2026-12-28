@@ -327,7 +327,7 @@ class OllamaService {
         originalFragment: String,
         spokenInstruction: String,
         scope: ActiveTextInputTextAnalyzer.RewriteTargetScope = .currentParagraph,
-        configuration: VoiceAIConfiguration? = nil
+        configuration: DeveloperVoiceAIConfiguration? = nil
     ) async throws -> String {
         let scopeDescription: String
         switch scope {

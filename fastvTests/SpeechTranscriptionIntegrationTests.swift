@@ -133,6 +133,28 @@ struct SpeechTranscriptionIntegrationTests {
         return previous[rhs.count]
     }
 
+    /// 仅在手动验证发布时请求线上接口。只允许合成样例的固定文字离开测试进程。
+    @MainActor @Test(
+        "本地转写的合成短句可通过 some.im 校正且不触发回退",
+        .enabled(if: ProcessInfo.processInfo.environment["QECHO_LIVE_CORRECTION"] == "1", "默认不访问在线校正")
+    )
+    func correctsSyntheticSpeechOnline() async throws {
+        let directory = try #require(Self.fixtureDirectory)
+        let url = URL(fileURLWithPath: directory).appendingPathComponent("02_repeated.wav")
+        let sample = try Self.loadRecording(from: url)
+        let recording = try #require(sample)
+        let transcript = try await SpeechTranscriber.transcribe(recording: recording, language: .zh)
+        let plain = Self.normalized(transcript)
+        let isSynthetic = plain == "谢谢我再看看这个问题请你帮帮忙"
+        try #require(isSynthetic, "识别结果不在合成测试白名单内，已停止发送")
+        let reply = try await SomeIMCorrectionClient.live.correct(plain, structured: false)
+        let result = OllamaService.evaluateOptimizationOutput(reply, originalText: plain)
+        #expect(!result.didFallback)
+        #expect(result.text != plain)
+        #expect(result.text.contains("问题"))
+        #expect(result.text.contains("帮"))
+    }
+
     @Test(
         "已安装的模型能在 App 自己的管线上跑通，且错字率在阈值内",
         .enabled(if: SpeechTranscriptionIntegrationTests.isEnabled, "未配置素材目录或本机没装模型")

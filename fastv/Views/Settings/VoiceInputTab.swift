@@ -25,6 +25,7 @@ private extension EnvironmentValues {
 /// 设置 - 语音输入：快捷键、触发方式、识别语言、智能分段、悬浮工具条、文本插入、权限测试，
 /// 以及测试输入框、语音输入统计、语音输入历史（原主窗口内容并入此 tab）。
 struct VoiceInputTab: View {
+    @ObservedObject private var workflow = InputExperiencePreferences.shared
     @ObservedObject var preferences = UserPreferences.shared
     @ObservedObject private var imeSettings = InputMethodSettingsStore.shared
     @ObservedObject private var mistakes = CommonMistakeManager.shared
@@ -73,21 +74,25 @@ struct VoiceInputTab: View {
                         defaultModifiers: []
                     )
                 }
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("settings.voice.shortcut.ai").font(.subheadline.weight(.semibold))
-                    ShortcutCaptureView(
-                        keyCode: Binding(
-                            get: { preferences.voiceInputWithAIShortcutKeyCode },
-                            set: { preferences.voiceInputWithAIShortcutKeyCode = $0 }
-                        ),
-                        modifiers: Binding(
-                            get: { preferences.voiceInputWithAIShortcutModifiers },
-                            set: { preferences.voiceInputWithAIShortcutModifiers = $0 }
-                        ),
-                        defaultKeyCode: 0x3F,  // 默認 FN
-                        defaultModifiers: .control  // 默認 Control 修飾鍵
-                    )
-                    Text("settings.voice.shortcut.aiHint").font(.caption).foregroundStyle(.secondary)
+                if workflow.developerMode || workflow.aiTrigger == .shortcut {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("settings.voice.shortcut.ai").font(.subheadline.weight(.semibold))
+                        ShortcutCaptureView(
+                            keyCode: Binding(
+                                get: { preferences.voiceInputWithAIShortcutKeyCode },
+                                set: { preferences.voiceInputWithAIShortcutKeyCode = $0 }
+                            ),
+                            modifiers: Binding(
+                                get: { preferences.voiceInputWithAIShortcutModifiers },
+                                set: { preferences.voiceInputWithAIShortcutModifiers = $0 }
+                            ),
+                            defaultKeyCode: 0x3F,  // 默認 FN
+                            defaultModifiers: .control  // 默認 Control 修飾鍵
+                        )
+                        if workflow.developerMode {
+                            Text("settings.voice.shortcut.aiHint").font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
                 }
                 Picker("hotkey.trigger.mode.title", selection: $preferences.hotkeyTriggerMode) {
                     Text(NSLocalizedString("hotkey.trigger.mode.push.to.talk", comment: ""))
@@ -135,10 +140,12 @@ struct VoiceInputTab: View {
             } header: {
                 Text("settings.voice.shortcuts")
             } footer: {
-                if preferences.voiceInputShortcutKeyCode == 0x3F || preferences.voiceInputWithAIShortcutKeyCode == 0x3F {
+                if workflow.aiTrigger == .shortcut && preferences.voiceInputShortcutKeyCode == 0x3F && preferences.voiceInputWithAIShortcutKeyCode == 0x3F {
                     Text("fn.key.hint").font(.caption).foregroundStyle(.secondary)
                 }
             }
+
+            if !workflow.developerMode { AITriggerSection() }
 
             Section("settings.voice.recognition") {
                 Picker(NSLocalizedString("recognition.language", comment: ""), selection: $preferences.voiceInputLanguage) {
@@ -162,7 +169,7 @@ struct VoiceInputTab: View {
                 VStack(alignment: .leading, spacing: 8) {
                     Toggle(NSLocalizedString("enable.incremental.transcription", comment: ""), isOn: $preferences.enableIncrementalTranscription)
 
-                    if preferences.enableIncrementalTranscription {
+                    if workflow.developerMode && preferences.enableIncrementalTranscription {
                         HStack(spacing: 8) {
                             Text(NSLocalizedString("silence.detection.duration", comment: ""))
                                 .font(.caption)
@@ -179,20 +186,22 @@ struct VoiceInputTab: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack(spacing: 8) {
-                        Text(NSLocalizedString("voice.input.release.tail.buffer", comment: ""))
+                if workflow.developerMode {
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack(spacing: 8) {
+                            Text(NSLocalizedString("voice.input.release.tail.buffer", comment: ""))
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                            Slider(value: $preferences.voiceInputReleaseTailBufferSeconds, in: 0...1.0, step: 0.1)
+                            Text("\(String(format: "%.1f", preferences.voiceInputReleaseTailBufferSeconds))s")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .frame(width: 28, alignment: .trailing)
+                        }
+                        Text(NSLocalizedString("voice.input.release.tail.buffer.description", comment: ""))
                             .font(.caption)
                             .foregroundStyle(.secondary)
-                        Slider(value: $preferences.voiceInputReleaseTailBufferSeconds, in: 0...1.0, step: 0.1)
-                        Text("\(String(format: "%.1f", preferences.voiceInputReleaseTailBufferSeconds))s")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            .frame(width: 28, alignment: .trailing)
                     }
-                    Text(NSLocalizedString("voice.input.release.tail.buffer.description", comment: ""))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
                 }
             }
 
@@ -294,37 +303,41 @@ struct VoiceInputTab: View {
                     .controlSize(.small)
                     .help(NSLocalizedString("test.microphone.permission", comment: ""))
 
-                    Button(action: {
-                        print("🧪 [QuickSettingsTab] 测试显示波形窗口")
-                        WaveformWindowManager.shared.show()
+                    if workflow.developerMode {
+                        Button(action: {
+                            print("🧪 [QuickSettingsTab] 测试显示波形窗口")
+                            WaveformWindowManager.shared.show()
 
-                        // 3秒后自动隐藏
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
-                            print("🧪 [QuickSettingsTab] 测试结束，隐藏窗口")
-                            WaveformWindowManager.shared.hide()
+                            // 3秒后自动隐藏
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
+                                print("🧪 [QuickSettingsTab] 测试结束，隐藏窗口")
+                                WaveformWindowManager.shared.hide()
+                            }
+                        }) {
+                            HStack {
+                                Image(systemName: "play.circle.fill")
+                                Text(NSLocalizedString("test.show.toolbar", comment: ""))
+                            }
                         }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                        .help(NSLocalizedString("test.show.toolbar", comment: ""))
+                    }
+                }
+
+                if workflow.developerMode {
+                    Button(action: {
+                        WaveformWindowManager.shared.cleanup()
                     }) {
                         HStack {
-                            Image(systemName: "play.circle.fill")
-                            Text(NSLocalizedString("test.show.toolbar", comment: ""))
+                            Image(systemName: "xmark.circle.fill")
+                            Text(NSLocalizedString("cleanup.toolbar.window", comment: ""))
                         }
                     }
                     .buttonStyle(.bordered)
                     .controlSize(.small)
-                    .help(NSLocalizedString("test.show.toolbar", comment: ""))
+                    .help(NSLocalizedString("cleanup.toolbar.window", comment: ""))
                 }
-
-                Button(action: {
-                    WaveformWindowManager.shared.cleanup()
-                }) {
-                    HStack {
-                        Image(systemName: "xmark.circle.fill")
-                        Text(NSLocalizedString("cleanup.toolbar.window", comment: ""))
-                    }
-                }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
-                .help(NSLocalizedString("cleanup.toolbar.window", comment: ""))
             }
 
             // 界面语言
