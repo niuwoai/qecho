@@ -18,6 +18,7 @@ struct AudioFeatureExtractor {
     private static let frameShift: Int = 10   // 毫秒
     private static let lfrM: Int = 7
     private static let lfrN: Int = 6
+    static var samplesPerStep: Int { Int(sampleRate) * frameShift * lfrN / 1000 }
     
     /// 提取 Mel 频谱特征
     /// - Parameter audioURL: 音频文件 URL（16kHz 单声道 WAV）

@@ -136,7 +136,7 @@
 "fn.key.hint" = "提示：单独按FN键仅进行语音输入，FN+Ctrl组合会在语音输入后自动进行AI优化（去除语气词、添加标点、修正错别字）。";
 "correction.rules.description" = "内置规则仅校正术语和标点，保留语气、叠词和数字。你可以添加个人纠错规则；停用的规则不会用于本地纠错或 AI 词典。";
 "enable.incremental.transcription" = "智能分段转文字";
-"incremental.transcription.description" = "默认关闭，松开快捷键后整段识别。开启后按停顿分段识别：普通语音逐段插入，AI 模式松开后统一优化输出。";
+"incremental.transcription.description" = "默认关闭，松开后整段识别。开启后优先在停顿处转写，连续说话时也会提前识别。普通语音逐段插入，AI 语音在松开后统一校正一次。";
 "silence.detection.duration" = "停顿阈值";
 "voice.input.release.tail.buffer" = "松开后尾缓冲";
 "voice.input.release.tail.buffer.description" = "松键后最多补录这段时间以保留尾字；已确认的尾部静音可抵扣等待（0 为关闭）";

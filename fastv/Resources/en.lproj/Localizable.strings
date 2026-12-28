@@ -136,7 +136,7 @@
 "fn.key.hint" = "Tip: Press FN alone for voice input only. Press FN+Ctrl for voice input followed by AI optimization (remove filler words, add punctuation, fix typos).";
 "correction.rules.description" = "Built-in rules correct terminology and punctuation while preserving meaning, repeated words, and numbers. You can add personal corrections. Disabled rules are excluded from local corrections and AI hints.";
 "enable.incremental.transcription" = "Smart Segment Transcription";
-"incremental.transcription.description" = "Off by default: transcribe the full recording when you release the shortcut. When enabled, transcribe on pauses: plain voice inserts each segment; AI mode optimizes and inserts the full text after release.";
+"incremental.transcription.description" = "Off by default. When enabled, transcription runs during pauses and continuous speech. Plain dictation inserts each segment. AI mode corrects the complete text once after release.";
 "silence.detection.duration" = "Pause threshold";
 "voice.input.release.tail.buffer" = "Release tail buffer";
 "voice.input.release.tail.buffer.description" = "Maximum extra recording time after release to catch trailing words; confirmed trailing silence reduces the wait (0 to disable)";

@@ -209,16 +209,16 @@ actor SpeechTranscriptionModel {
         wrapper != nil
     }
 
-    /// 运行推理，返回 token IDs
+    /// 运行推理，保留 token 的帧位置
     /// - Parameters:
     ///   - features: 音频特征 [sequence_length, feature_dim]
     ///   - language: 语言类型
-    /// - Returns: token IDs
+    /// - Returns: CTC 峰值和帧位置
     func runInference(
         features: [[Float]],
         language: TranscriptLanguage,
         queuedAt: Double = VoiceStageTiming.now
-    ) throws -> [Int] {
+    ) throws -> [CTCPeak] {
         let w = try getOrLoadWrapper()
         let timing = VoiceStageTiming.active
         timing?.elapsed(.modelWait, since: queuedAt)

@@ -13,15 +13,10 @@ final class VoiceInputSession {
     var aiConfiguration: VoiceAIConfiguration?
     var evaluation: VoiceEvaluationSession?
     let silenceDetector = SilenceDetector()
-    var incrementalTask: Task<Void, Never>?
-    var segments: [IncrementalSegmentInfo] = []
-    var carryOver: VoiceRecording?
+    var pauseDetected = false
+    var trigger = DictationWindowTrigger()
+    lazy var stream = DictationStream(language: language, timing: capture.timing)
     var insertedText = ""
-    var audioSeconds: TimeInterval = 0
-    var transcriptionSeconds: TimeInterval = 0
-    var batchTasks: [Task<Void, Never>] = []
-    var batchPartition: [Range<Int>] = []
-    var batchTexts: [String?] = []
 
     init(shortcutType: ShortcutType, needsAI: Bool, language: TranscriptLanguage, policy: VoiceTranscriptionPolicy) {
         capture = VoiceCaptureSession(retainsCompleteRecording: !policy.usesIncremental,
@@ -32,9 +27,4 @@ final class VoiceInputSession {
         usesIncremental = policy.usesIncremental
         usesLiveInsertion = policy.usesLiveInsertion
     }
-}
-
-struct IncrementalSegmentInfo {
-    let audio: VoiceRecording
-    let transcript: String
 }

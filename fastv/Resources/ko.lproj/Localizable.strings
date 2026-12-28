@@ -164,7 +164,7 @@
 "fn.key.hint" = "팁: FN 키만 누르면 음성 입력만 수행하고, FN+Ctrl 조합은 음성 입력 후 자동으로 AI 최적화를 수행합니다(말버릇 제거, 구두점 추가, 오타 수정).";
 "correction.rules.description" = "기본 규칙은 용어와 문장 부호만 교정하고 의미, 반복 표현, 숫자를 보존합니다. 개인 교정 규칙을 추가할 수 있습니다. 비활성화한 규칙은 로컬 교정이나 AI 사전에 사용하지 않습니다.";
 "enable.incremental.transcription" = "스마트 세그먼트 전사";
-"incremental.transcription.description" = "기본값은 꺼짐이며 단축키를 놓으면 전체 녹음을 인식합니다. 켜면 멈출 때마다 구간별로 인식합니다. 일반 음성은 각 구간을 바로 입력하고, AI 모드는 단축키를 놓은 후 전체 텍스트를 최적화하여 입력합니다.";
+"incremental.transcription.description" = "기본적으로 꺼져 있습니다. 켜면 말이 끊길 때나 길게 이어질 때 미리 인식합니다. 일반 음성은 구간별로 입력하고 AI 모드는 키를 놓은 후 전체를 한 번만 교정합니다.";
 "silence.detection.duration" = "일시 정지 임계값";
 "voice.input.release.tail.buffer" = "해제 후 테일 버퍼";
 "voice.input.release.tail.buffer.description" = "키를 놓은 후 끝부분을 보완하기 위해 최대 이 시간만큼 더 녹음합니다. 확인된 끝부분 무음 시간만큼 대기가 줄어듭니다 (0으로 비활성화)";
