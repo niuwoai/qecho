@@ -43,48 +43,44 @@ final class SpeechModelPreloadManager {
             return
         }
 
-        guard !SpeechTranscriptionModel.hasModelFile() else {
-            // 有模型文件，开始预加载
-            isPreloading = true
-            isPreloadComplete = false
-            let startTime = CFAbsoluteTimeGetCurrent()
-
-            // 必须用 .userInitiated 而不是 .utility：ONNX Runtime 的线程池是在建会话时懒创建的，
-            // 这些线程会继承创建者的 QoS 并一直沿用。用 .utility 预加载等于把整个进程后续每一次
-            // 推理都钉在低优先级上——本机实测同配置下 utility QoS 比正常优先级慢 1.5~2 倍。
-            //
-            // 2.0.0-rc10 当初降到 .utility 是为了不让模型加载拖慢启动首屏；这个诉求现在由调用方
-            // 的延迟满足（主窗口 1.5 秒、静默启动 3 秒后才调本方法），所以这里不必再压优先级。
-            // 若日后又出现「启动变慢」，请加大调用方延迟，不要把这里降回 .utility。
-            Task.detached(priority: .userInitiated) {
-                let loaded = await SpeechTranscriptionModel.shared.preload()
-                let duration = CFAbsoluteTimeGetCurrent() - startTime
-
-                await MainActor.run {
-                    let manager = SpeechModelPreloadManager.shared
-                    manager.isPreloading = false
-                    manager.isPreloadComplete = true
-                    manager.preloadDuration = duration
-                    if loaded {
-                        print("✅ [SpeechModelPreload] 模型预加载完成，耗时: \(String(format: "%.2f", duration)) 秒")
-                    } else {
-                        print("⚠️ [SpeechModelPreload] 模型预加载跳过或失败")
-                    }
-                }
-            }
+        guard SpeechTranscriptionModel.hasModelFile() else {
+            isPreloadComplete = true
             return
         }
-        
-        // 无模型文件，直接完成
-        isPreloadComplete = true
-        print("ℹ️ [SpeechModelPreload] 无模型文件，跳过预加载")
+        isPreloading = true
+        isPreloadComplete = false
+        let startTime = VoiceStageTiming.now
+
+        // 必须用 .userInitiated 而不是 .utility：ONNX Runtime 的线程池是在建会话时懒创建的，
+        // 这些线程会继承创建者的 QoS 并一直沿用。用 .utility 预加载等于把整个进程后续每一次
+        // 推理都钉在低优先级上——本机实测同配置下 utility QoS 比正常优先级慢 1.5~2 倍。
+        //
+        // 启动入口只创建后台任务，不等待权重和词表加载。
+        // 按键时复用这次预热，不再启动第二份任务。
+        Task.detached(priority: .userInitiated) {
+            async let tokens: Void = SpeechTranscriber.preloadTokens()
+            let loaded = await SpeechTranscriptionModel.shared.preload()
+            await tokens
+            let duration = VoiceStageTiming.now - startTime
+
+            await MainActor.run {
+                let manager = SpeechModelPreloadManager.shared
+                manager.isPreloading = false
+                manager.isPreloadComplete = true
+                manager.preloadDuration = duration
+                if loaded {
+                    print("✅ [SpeechModelPreload] 模型预加载完成，耗时: \(String(format: "%.2f", duration)) 秒")
+                } else {
+                    print("⚠️ [SpeechModelPreload] 模型预加载跳过或失败")
+                }
+            }
+        }
     }
 
     /// 快捷键按下时的轻量预热。
     /// 模型可能因长时间空闲被卸载；这里不展示启动屏，只尽早把加载工作与用户说话时间重叠。
     func warmUpForImmediateVoiceInput() {
-        guard SpeechTranscriptionModel.hasModelFile() else { return }
-        guard interactiveWarmUpTask == nil else { return }
+        guard !isPreloading, interactiveWarmUpTask == nil else { return }
 
         interactiveWarmUpTask = Task.detached(priority: .userInitiated) {
             let startTime = CFAbsoluteTimeGetCurrent()

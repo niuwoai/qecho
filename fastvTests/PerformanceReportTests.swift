@@ -178,6 +178,23 @@ struct PerformanceReportTests {
         #expect(!stacks.contains("/bin/sleep"))
     }
 
+    @Test func voiceReceiptRequiresMatchingIDAndCompleteBatch() async throws {
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [ContractURLProtocol.self]
+        let client = PerformanceReportClient(session: URLSession(configuration: config))
+        func batch(_ phase: String) -> VoiceStageBatch {
+            VoiceStageBatch(result: .init(id: UUID(), phase: phase, model: .int8, succeeded: true,
+                ms: ["inference": 30, "asr": 37, "after_release": 64, "tail": 25]), installID: UUID())
+        }
+        try await client.uploadStages(batch("first.ready"))
+        for phase in ["repeat.ready", "resumed.ready"] {
+            let invalid = batch(phase)
+            await #expect(throws: PerformanceReportClient.Failure.invalidReceipt) {
+                try await client.uploadStages(invalid)
+            }
+        }
+    }
+
     @Test func sendsAnonymousRequestMatchingSomeIMContractAndChecksReceipt() async throws {
         let config = URLSessionConfiguration.ephemeral
         config.protocolClasses = [ContractURLProtocol.self]
@@ -200,7 +217,7 @@ private final class ContractURLProtocol: URLProtocol, @unchecked Sendable {
     override func startLoading() {
         do {
             let data = try reply()
-            let status = request.url?.path.hasSuffix("/forget") == true ? 200 : 202
+            let status = request.url?.path.hasSuffix("/perf-reports") == true ? 202 : 200
             let url = try #require(request.url)
             let response = try #require(HTTPURLResponse(url: url, statusCode: status, httpVersion: nil, headerFields: nil))
             client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
@@ -220,6 +237,26 @@ private final class ContractURLProtocol: URLProtocol, @unchecked Sendable {
         #expect(request.value(forHTTPHeaderField: "Cookie") == nil)
         let body = try JSONSerialization.jsonObject(with: bodyData())
         let json = try #require(body as? [String: Any])
+        if request.url?.absoluteString == "https://og.niuwoai.com/api/v1/public/telemetry/events" {
+            let events = try #require(json["events"] as? [[String: Any]])
+            let first = try #require(events.first)
+            let phase = try #require(first["surface"] as? String)
+            let id = try #require(first["request_id"] as? String)
+            let keys: Set<String> = ["event_id", "event_name", "app_id", "app_version", "os_name",
+                "os_version", "arch", "occurred_at_ms", "request_id", "install_id", "value_count",
+                "surface", "resolved_model", "status", "feature", "duration_ms"]
+            #expect(Set(json.keys) == ["events"])
+            #expect(events.count == 4)
+            #expect(Set(events.compactMap { $0["event_id"] as? String }).count == events.count)
+            for event in events {
+                #expect(Set(event.keys) == keys)
+                #expect(event["request_id"] as? String == id)
+                #expect(event["event_name"] as? String == "voice_stage")
+            }
+            let receipt: [String: Any] = ["voice_request_id": phase == "repeat.ready" ? "wrong" : id,
+                                         "accepted": phase == "resumed.ready" ? 3 : 4, "rejected": 0]
+            return try JSONSerialization.data(withJSONObject: ["code": 0, "data": receipt])
+        }
         let installID = try #require(json["install_id"] as? String)
         #expect(UUID(uuidString: installID) != nil)
         switch request.url?.absoluteString {

@@ -749,7 +749,7 @@
 "qecho.correction.failed" = "暫時無法校正，已保留本機轉寫。";
 "qecho.history.corrections" = "校正記錄";
 "settings.performance_reports" = "分享效能報告";
-"settings.performance_reports.help" = "輕語持續佔用較多 CPU 時，會傳送經過脫敏嘅呼叫堆疊、CPU 使用率、版本、系統資料同隨機安裝識別碼去 some.im，唔包括錄音或輸入文字。";
+"settings.performance_reports.help" = "向 some.im 傳送咪高峰啟動、載入模型、語音辨識、AI 校正同輸入文字嘅耗時同狀態。CPU 持續高負載時會另外傳送脫敏呼叫堆疊同使用率。包括版本、系統資料同隨機安裝識別碼，唔包括錄音或輸入文字。";
 "settings.performance_reports.delete" = "刪除已上傳嘅效能報告";
 "settings.performance_reports.delete.help" = "停止分享並刪除今次安裝嘅效能報告。AI 校正記錄唔受影響。";
 "settings.performance_reports.delete.success" = "已刪除效能報告。";

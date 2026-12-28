@@ -84,6 +84,25 @@ nonisolated struct PerformanceReportClient: Sendable {
         }
     }
 
+    func uploadStages(_ batch: VoiceStageBatch) async throws {
+        struct Receipt: Decodable {
+            struct Counts: Decodable {
+                let accepted: Int
+                let rejected: Int
+                let voice_request_id: String
+            }
+            let code: Int
+            let data: Counts
+        }
+        guard let first = batch.events.first else { throw Failure.invalidReceipt }
+        let url = Self.endpoint.deletingLastPathComponent().appendingPathComponent("events")
+        let (data, status) = try await post(batch, to: url)
+        guard status == 200 else { throw Failure.httpStatus(status) }
+        guard let result = try? JSONDecoder().decode(Receipt.self, from: data),
+              result.code == 0, result.data.accepted == batch.events.count, result.data.rejected == 0,
+              result.data.voice_request_id == first.request_id else { throw Failure.invalidReceipt }
+    }
+
     func delete(installID: UUID) async throws {
         let (data, status) = try await post(ForgetRequest(install_id: installID.uuidString.lowercased()), to: Self.forgetEndpoint)
         guard status == 200 else { throw Failure.httpStatus(status) }

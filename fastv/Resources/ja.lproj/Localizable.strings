@@ -753,7 +753,7 @@
 "qecho.correction.failed" = "校正できないため、元の文を保持しました。";
 "qecho.history.corrections" = "校正履歴";
 "settings.performance_reports" = "パフォーマンスレポートを共有";
-"settings.performance_reports.help" = "CPU 負荷が続く場合、匿名化したスタック、CPU 使用率、アプリと OS の情報、ランダムなインストール ID を some.im に送信します。音声や入力内容は含みません。";
+"settings.performance_reports.help" = "マイク起動、モデル読み込み、音声認識、AI 校正、文字入力の所要時間と状態を some.im に送信します。CPU 高負荷時は匿名化したスタックと CPU 使用率も送信します。バージョン、システム情報、ランダムなインストール ID を含み、音声や入力内容は含みません。";
 "settings.performance_reports.delete" = "送信済みのレポートを削除";
 "settings.performance_reports.delete.help" = "共有を停止し、このインストールのレポートを削除します。AI 校正履歴には影響しません。";
 "settings.performance_reports.delete.success" = "レポートを削除しました。";

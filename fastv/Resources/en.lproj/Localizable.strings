@@ -900,7 +900,7 @@
 "qecho.correction.failed" = "Correction unavailable. Kept the local transcript.";
 "qecho.history.corrections" = "Corrections";
 "settings.performance_reports" = "Share performance reports";
-"settings.performance_reports.help" = "During sustained high CPU use, send redacted stacks, CPU load, app and system versions, and a random installation ID to some.im. No audio or typed text is included.";
+"settings.performance_reports.help" = "Send microphone startup, model loading, recognition, AI correction and text insertion timings and status to some.im. Sustained high CPU use also sends redacted stacks and CPU load. Includes version, system information and a random installation ID. No audio or text is included.";
 "settings.performance_reports.delete" = "Delete uploaded performance reports";
 "settings.performance_reports.delete.help" = "Stop sharing and delete reports from this installation. AI corrections are unaffected.";
 "settings.performance_reports.delete.success" = "Performance reports deleted.";

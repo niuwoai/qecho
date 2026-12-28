@@ -35,13 +35,7 @@ struct SpeechTranscriber {
         return Bundle.main.url(forResource: "config", withExtension: "yaml")
     }
     
-    // 缓存 token 映射（使用 NSCache 自动管理内存）
-    private static var tokenCache: NSCache<NSNumber, NSString> = {
-        let cache = NSCache<NSNumber, NSString>()
-        cache.countLimit = 10000  // 限制缓存条目数
-        cache.totalCostLimit = 10 * 1024 * 1024  // 限制总大小为 10MB
-        return cache
-    }()
+    // 词表只保留一份，避免首次解码重复创建 NSNumber 和 NSString。
     private static let tokenMapQueue = DispatchQueue(label: "speech.transcriber.tokenMapCache")
     nonisolated(unsafe) private static var cachedTokenMap: [Int: String]?
     
@@ -80,14 +74,15 @@ struct SpeechTranscriber {
     static func transcribe(
         recording: VoiceRecording,
         language: TranscriptLanguage = .auto,
+        timing: VoiceStageTiming? = nil,
         cancellationCheck: (() -> Bool)? = nil
     ) async throws -> String {
+        let start = VoiceStageTiming.now
+        defer { timing?.elapsed(.asr, since: start) }
         return try await Task.detached(priority: .userInitiated) {
-            try await transcribeImpl(
-                recording: recording,
-                language: language,
-                cancellationCheck: cancellationCheck
-            )
+            try await VoiceStageTiming.$active.withValue(timing) {
+                try await transcribeImpl(recording: recording, language: language, cancellationCheck: cancellationCheck)
+            }
         }.value
     }
 
@@ -626,22 +621,23 @@ struct SpeechTranscriber {
         return text
     }
     
+    static func preloadTokens() async {
+        guard let tokensPath else { return }
+        do { _ = try await loadTokenMap(from: tokensPath) }
+        catch { print("[SpeechTranscriber] Token preload failed, will retry on transcription") }
+    }
+
     /// 加载 token 映射表
     private static func loadTokenMap(from url: URL) async throws -> [Int: String] {
         if let cached = tokenMapQueue.sync(execute: { cachedTokenMap }) {
             return cached
         }
 
-        // 首先检查缓存
-        let data = try Data(contentsOf: url)
-        let tokens = try JSONDecoder().decode([String].self, from: data)
-
-        var map: [Int: String] = [:]
-        for (index, token) in tokens.enumerated() {
-            map[index] = token
-            // 存入 NSCache
-            tokenCache.setObject(token as NSString, forKey: NSNumber(value: index))
-        }
+        let map = try await Task.detached(priority: .userInitiated) {
+            let data = try Data(contentsOf: url)
+            let tokens = try JSONDecoder().decode([String].self, from: data)
+            return Dictionary(uniqueKeysWithValues: tokens.enumerated().map { ($0.offset, $0.element) })
+        }.value
 
         tokenMapQueue.sync {
             cachedTokenMap = map
@@ -652,7 +648,6 @@ struct SpeechTranscriber {
 
     /// 清除 token 缓存（用于释放内存）
     static func clearTokenCache() {
-        tokenCache.removeAllObjects()
         tokenMapQueue.sync {
             cachedTokenMap = nil
         }

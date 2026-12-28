@@ -900,7 +900,7 @@
 "qecho.correction.failed" = "暂时无法校正，已保留本地转写。";
 "qecho.history.corrections" = "校正记录";
 "settings.performance_reports" = "共享性能报告";
-"settings.performance_reports.help" = "轻语持续占用较多 CPU 时，向 some.im 发送脱敏调用栈、CPU 占用、版本、系统信息及随机安装标识，不含录音或输入文字。";
+"settings.performance_reports.help" = "向 some.im 发送麦克风首帧、模型加载、语音识别、AI 校正及文字提交的耗时与状态。CPU 持续高负载时另发脱敏调用栈和占用率。包含版本、系统信息和随机安装标识，不含录音或输入文字。";
 "settings.performance_reports.delete" = "删除已上传的性能报告";
 "settings.performance_reports.delete.help" = "关闭共享并删除本次安装的性能报告。AI 校正记录不受影响。";
 "settings.performance_reports.delete.success" = "性能报告已删除。";

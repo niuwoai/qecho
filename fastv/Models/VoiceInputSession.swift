@@ -24,7 +24,8 @@ final class VoiceInputSession {
     var batchTexts: [String?] = []
 
     init(shortcutType: ShortcutType, needsAI: Bool, language: TranscriptLanguage, policy: VoiceTranscriptionPolicy) {
-        capture = VoiceCaptureSession(retainsCompleteRecording: !policy.usesIncremental)
+        capture = VoiceCaptureSession(retainsCompleteRecording: !policy.usesIncremental,
+                                      timing: PerformanceWatchdog.shared.beginVoiceTiming())
         self.shortcutType = shortcutType
         self.needsAI = needsAI
         self.language = language

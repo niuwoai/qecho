@@ -103,6 +103,10 @@ final class PerformanceWatchdog: ObservableObject {
     private let surface = OSAllocatedUnfairLock(initialState: PerformanceSurface.background)
     private var preferences: InputExperiencePreferences?
     private var observation: AnyCancellable?
+    private var voiceGeneration = 0
+    private var lastVoiceEnd: Double?
+    private var deliveries: [UUID: Task<Void, Never>] = [:]
+    private var voiceRetryAfter: Double = 0
     private var hasLaunched = false
     private var enabled = false
     @Published private(set) var isDeleting = false
@@ -133,6 +137,7 @@ final class PerformanceWatchdog: ObservableObject {
 
     func stop() {
         hasLaunched = false
+        invalidateVoiceSession()
         worker?.cancel()
     }
 
@@ -146,12 +151,48 @@ final class PerformanceWatchdog: ObservableObject {
         preferences?.performanceReportsEnabled = false
         let activeWorker = worker
         activeWorker?.cancel()
+        let activeUploads = Array(deliveries.values)
         await activeWorker?.value
+        for upload in activeUploads { await upload.value }
         try await PerformanceReportClient.live.delete(installID: id)
         // Keep the installation ID so the user can retry if the server had a late write.
     }
 
+    private func invalidateVoiceSession() {
+        voiceGeneration += 1
+        lastVoiceEnd = nil
+    }
+
+    func beginVoiceTiming() -> VoiceStageTiming? {
+        guard enabled, hasLaunched, !isDeleting else { return nil }
+        return VoiceStageTiming(previousEnd: lastVoiceEnd, generation: voiceGeneration)
+    }
+
+    func finishVoiceTiming(_ timing: VoiceStageTiming?) {
+        guard let timing, timing.generation == voiceGeneration, enabled, hasLaunched, !isDeleting else { return }
+        let end = VoiceStageTiming.now
+        lastVoiceEnd = end
+        guard end >= voiceRetryAfter, deliveries.count < 4, let result = timing.finish(at: end),
+              let installID = installIDForUpload() else { return }
+        let batch = VoiceStageBatch(result: result, installID: installID)
+        // Never block text insertion. Drain requests already sent before an installation deletion.
+        deliveries[result.id] = Task(priority: .utility) { [weak self] in
+            guard let self else { return }
+            defer { self.deliveries[result.id] = nil }
+            guard self.enabled, self.hasLaunched, !self.isDeleting, timing.generation == self.voiceGeneration,
+                  VoiceStageTiming.now >= self.voiceRetryAfter else { return }
+            do {
+                try await PerformanceReportClient.live.uploadStages(batch)
+            } catch PerformanceReportClient.Failure.httpStatus(429) {
+                self.voiceRetryAfter = VoiceStageTiming.now + 600
+            } catch {
+                Self.logger.error("Voice timing delivery failed")
+            }
+        }
+    }
+
     private func setEnabled(_ enabled: Bool) {
+        if !enabled { invalidateVoiceSession() }
         self.enabled = enabled
         if enabled { startIfNeeded() } else { worker?.cancel() }
     }

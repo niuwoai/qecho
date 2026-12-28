@@ -38,7 +38,7 @@ struct SpeechTranscriptionIntegrationTests {
 
     /// 读取 16kHz 单声道 Int16 wav，转成语音输入实际使用的 `VoiceRecording`。
     /// 按 RIFF 块遍历找 data 块，不假定固定的 44 字节头（afconvert 会写额外块）。
-    private static func loadRecording(from url: URL) throws -> VoiceRecording? {
+    static func loadRecording(from url: URL) throws -> VoiceRecording? {
         let data = try Data(contentsOf: url)
         guard data.count > 12,
               data[0..<4].elementsEqual(Array("RIFF".utf8)),
@@ -110,7 +110,7 @@ struct SpeechTranscriptionIntegrationTests {
     }
 
     /// 去掉标点与空白，只比内容——标点由模型另行判定，不该算进错字率。
-    private static func normalized(_ text: String) -> String {
+    static func normalized(_ text: String) -> String {
         let dropped = CharacterSet(charactersIn: " \t\n，。、？！：；,.?!:;\"'“”‘’()（）")
         return text.unicodeScalars.filter { !dropped.contains($0) }.map(String.init).joined().lowercased()
     }

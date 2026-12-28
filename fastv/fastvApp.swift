@@ -49,7 +49,7 @@ private func performIncrementalSegmentTranscription(session: VoiceInputSession, 
     let evaluation = session.evaluation
     let waveformManager = VoiceInputSessionPresentation(capture: session.capture, coordinator: captureCoordinator)
     let language = session.language
-    guard let recording = try? await VoiceInputService.recording(from: snapshot) else { return }
+    guard let recording = try? await VoiceInputService.recording(from: snapshot, timing: session.capture.timing) else { return }
 
     // 先併入上一輪結轉的過短音頻，再判斷時長
     let merged = mergeWithIncrementalCarryOver(recording, session: session)
@@ -66,7 +66,7 @@ private func performIncrementalSegmentTranscription(session: VoiceInputSession, 
 
     let transcribeStart = CFAbsoluteTimeGetCurrent()
     do {
-        var text = try await SpeechTranscriber.transcribe(recording: merged, language: language)
+        var text = try await SpeechTranscriber.transcribe(recording: merged, language: language, timing: session.capture.timing)
         evaluation?.record.rawText += text
         session.transcriptionSeconds += CFAbsoluteTimeGetCurrent() - transcribeStart
         // 只有识别成功才计入评估音频，失败结转后重试不会重复写音频、重复累计时长。
@@ -83,7 +83,7 @@ private func performIncrementalSegmentTranscription(session: VoiceInputSession, 
         print("✅ [fastvApp] 智能分段轉寫緩存: \(text.count)... (共\(session.segments.count)段)")
 
         if session.usesLiveInsertion {
-            insertVoiceText(text, preferences: UserPreferences.shared)
+            insertVoiceText(text, preferences: UserPreferences.shared, timing: session.capture.timing)
             session.insertedText += text
             print("[VoiceDelivery] event=segment_insert session_id=\(session.capture.id) chars=\(text.count) audio_ms=\(Int(merged.durationSeconds * 1000))")
         } else if enableBatchRefinementTranscription && session.segments.count >= incrementalBatchMinSegments {
@@ -209,7 +209,7 @@ private func runBatchRefinementTranscription(segments: [IncrementalSegmentInfo],
     do {
         var text = try await SpeechTranscriber.transcribe(
             recording: combined,
-            language: language,
+            language: language, timing: session.capture.timing,
             cancellationCheck: { Task.isCancelled }
         )
         if CommonMistakeManager.shared.enableAutoCorrection {
@@ -229,7 +229,9 @@ private struct ContextualRewriteOutcome {
     let rewrittenText: String?
 }
 
-private func insertVoiceText(_ text: String, preferences: UserPreferences) {
+private func insertVoiceText(_ text: String, preferences: UserPreferences, timing: VoiceStageTiming?) {
+    let start = VoiceStageTiming.now
+    defer { if !text.isEmpty { timing?.inserted(since: start) } }
     // 选中轻语输入法时优先走系统输入法通道上屏（IMKTextInput.insertText），失败回退传统插入
     if InputMethodBridgeService.shared.isQechoInputSourceSelected,
        InputMethodBridgeService.shared.commitViaInputMethod(text) {
@@ -249,6 +251,13 @@ private func insertVoiceText(_ text: String, preferences: UserPreferences) {
 }
 
 @MainActor
+private func measureVoiceAI<T>(_ timing: VoiceStageTiming?, operation: () async throws -> T) async rethrows -> T {
+    let start = VoiceStageTiming.now
+    defer { timing?.elapsed(.ai, since: start) }
+    return try await operation()
+}
+
+@MainActor
 private func hasConfiguredAIService() -> Bool {
     VoiceAIConfiguration.resolve() != nil
 }
@@ -260,7 +269,7 @@ private func performContextualRewriteIfNeeded(
         spokenText: String,
         preferences: UserPreferences,
         waveformManager: VoiceInputSessionPresentation,
-        configuration: VoiceAIConfiguration?
+        configuration: VoiceAIConfiguration?, timing: VoiceStageTiming?
     ) async -> ContextualRewriteOutcome {
         let workflow = InputExperiencePreferences.shared
         guard workflow.developerAccess, workflow.aiTrigger != .off, preferences.enableAIContextualRewrite,
@@ -283,20 +292,24 @@ private func performContextualRewriteIfNeeded(
         let rewriteStartTime = Date()
 
         do {
-            let rawResult = try await OllamaService.shared.rewriteActiveInputFragment(
+            let rawResult = try await measureVoiceAI(timing) {
+                try await OllamaService.shared.rewriteActiveInputFragment(
                 originalFragment: context.targetText,
                 spokenInstruction: spokenText,
                 scope: context.scope,
                 configuration: configuration
-            )
+                )
+            }
             let normalized = ActiveTextInputTextAnalyzer.normalizeRewriteResult(rawResult)
             let rewriteDuration = Date().timeIntervalSince(rewriteStartTime)
+            let insertStart = VoiceStageTiming.now
             let success = contextService.replaceTarget(
                 in: context,
                 with: normalized.text,
                 isDelete: normalized.isDelete
             )
             if success {
+                timing?.inserted(since: insertStart)
                 AIProcessingHistoryManager.shared.add(
                     originalText: context.targetText,
                     processedText: normalized.isDelete ? "" : normalized.text,
@@ -311,7 +324,7 @@ private func performContextualRewriteIfNeeded(
                 print("✅ [fastvApp] AI 上下文回改完成，isDelete=\(normalized.isDelete)，结果长度: \(normalized.text.count)")
                 return ContextualRewriteOutcome(attempted: true, rewrittenText: normalized.text)
             } else if !normalized.isDelete && contextService.selectTarget(in: context) {
-                insertVoiceText(normalized.text, preferences: preferences)
+                insertVoiceText(normalized.text, preferences: preferences, timing: timing)
                 AIProcessingHistoryManager.shared.add(
                     originalText: context.targetText,
                     processedText: normalized.text,
@@ -428,13 +441,6 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         // 必须在这里而不是主窗口 onAppear：静默启动没有窗口，挂窗口上等于热键永不注册。
         fastvApp.setupVoiceInput()
 
-        // 静默启动没有窗口 onAppear，模型预热在这里补一刀（幂等），
-        // 否则用户第一次按 FN 要干等模型加载。
-        if isBackgroundLaunch {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
-                SpeechModelPreloadManager.shared.startPreloadIfNeeded()
-            }
-        }
 
         // 设置应用不自动退出（关闭窗口时保留在后台）
         // Dock 图标显隐由用户偏好决定：隐藏时用 .accessory（仅菜单栏常驻），否则 .regular。
@@ -748,11 +754,12 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
 @main
 enum QEchoAppEntryPoint {
-    static func main() {
+    @MainActor static func main() {
         if MCPCommandLine.shouldRunStdioServer(arguments: CommandLine.arguments) {
             MCPStdioServer.runAndExit()
         }
-        fastvApp.main()
+        if isRunningUnderXCTest { fastvApp.main() }
+        else { QEchoInstance.launch() }
     }
 }
 
@@ -790,9 +797,7 @@ struct fastvApp: App {
                     // 语音输入（权限 + FN 热键）已由 AppDelegate 在启动时装配，
                     // 不再挂在窗口出现上——静默启动没有窗口，挂这里等于永远不注册。
 
-                    // 主窗口先完成首屏展示，再静默预热语音模型，避免大模型加载拖慢启动体感。
-                    try? await Task.sleep(nanoseconds: 1_500_000_000) // 1.5秒
-                    SpeechModelPreloadManager.shared.startPreloadIfNeeded()
+                    // 模型和词表在进程取得单实例锁后即开始预热，不依赖窗口生命周期。
                 }
             }
         }
@@ -1140,12 +1145,12 @@ private static func handleShortcutPressedImmediate(shortcutType: ShortcutType = 
         }
     }
     do {
+        SpeechModelPreloadManager.shared.warmUpForImmediateVoiceInput()
         try captureCoordinator.start(session.capture)
         // 到这里，麦克风已开始；这些工作再慢也不延迟首段采集。
         session.evaluation = InputExperiencePreferences.shared.retainAudio ? VoiceEvaluationSession() : nil
         session.aiConfiguration = needsAI ? VoiceAIConfiguration.resolve() : nil
         session.evaluation?.record.aiModel = session.aiConfiguration?.model
-        SpeechModelPreloadManager.shared.warmUpForImmediateVoiceInput()
         if case .custom = session.aiConfiguration { warmUpLocalAIModelIfNeeded() }
     } catch {
         voiceSessions.removeValue(forKey: session.capture.id)
@@ -1242,6 +1247,7 @@ private static func finishVoiceInputSession(_ session: VoiceInputSession) async 
     let waveformManager = VoiceInputSessionPresentation(capture: session.capture, coordinator: captureCoordinator)
     let preferences = UserPreferences.shared
     defer {
+        PerformanceWatchdog.shared.finishVoiceTiming(session.capture.timing)
         evaluation?.finish()
         session.silenceDetector.onSilenceDetected = nil
         captureCoordinator.complete(session.capture)
@@ -1258,7 +1264,7 @@ private static func finishVoiceInputSession(_ session: VoiceInputSession) async 
     var fullRecording: VoiceRecording?
     var remainingSegmentResult: VoiceRecording?
     do {
-        let recording = try await VoiceInputService.recording(from: snapshot)
+        let recording = try await VoiceInputService.recording(from: snapshot, timing: session.capture.timing)
         if session.usesIncremental { remainingSegmentResult = recording }
         else { fullRecording = recording }
     } catch {
@@ -1309,7 +1315,7 @@ private static func finishVoiceInputSession(_ session: VoiceInputSession) async 
                 session.audioSeconds += remaining.durationSeconds
                 let transcribeStart = CFAbsoluteTimeGetCurrent()
                 do {
-                    var remainingText = try await SpeechTranscriber.transcribe(recording: remaining, language: session.language)
+                    var remainingText = try await SpeechTranscriber.transcribe(recording: remaining, language: session.language, timing: session.capture.timing)
                     evaluation?.record.rawText += remainingText
                     session.transcriptionSeconds += CFAbsoluteTimeGetCurrent() - transcribeStart
                     if CommonMistakeManager.shared.enableAutoCorrection {
@@ -1318,7 +1324,7 @@ private static func finishVoiceInputSession(_ session: VoiceInputSession) async 
                     if !remainingText.isEmpty {
                         fullText += remainingText
                         if session.usesLiveInsertion {
-                            insertVoiceText(remainingText, preferences: preferences)
+                            insertVoiceText(remainingText, preferences: preferences, timing: session.capture.timing)
                             session.insertedText += remainingText
                             print("⚡️ [fastvApp] 松键后插入末段，末段长度: \(remainingText.count)")
                         }
@@ -1330,7 +1336,7 @@ private static func finishVoiceInputSession(_ session: VoiceInputSession) async 
                     let retryStart = CFAbsoluteTimeGetCurrent()
                     if let retried = try? await SpeechTranscriber.transcribe(
                         recording: remaining,
-                        language: session.language
+                        language: session.language, timing: session.capture.timing
                     ), !retried.isEmpty {
                         evaluation?.record.rawText += retried
                         session.transcriptionSeconds += CFAbsoluteTimeGetCurrent() - retryStart
@@ -1340,7 +1346,7 @@ private static func finishVoiceInputSession(_ session: VoiceInputSession) async 
                         }
                         fullText += retriedText
                         if session.usesLiveInsertion {
-                            insertVoiceText(retriedText, preferences: preferences)
+                            insertVoiceText(retriedText, preferences: preferences, timing: session.capture.timing)
                             session.insertedText += retriedText
                         }
                         evaluation?.record.status = "recognized"
@@ -1378,7 +1384,7 @@ private static func finishVoiceInputSession(_ session: VoiceInputSession) async 
                 let rewriteOutcome = await performContextualRewriteIfNeeded(
                     spokenText: text,
                     preferences: preferences,
-                    waveformManager: waveformManager, configuration: aiConfiguration
+                    waveformManager: waveformManager, configuration: aiConfiguration, timing: session.capture.timing
                 )
                 if rewriteOutcome.attempted {
                     if let rewrittenText = rewriteOutcome.rewrittenText, !rewrittenText.isEmpty {
@@ -1398,7 +1404,9 @@ private static func finishVoiceInputSession(_ session: VoiceInputSession) async 
                 let aiStartTime = Date()
                 do {
                     evaluation?.record.correctedText = inputBeforeAI
-                    let outcome = try await config.optimizeWithOutcome(inputBeforeAI)
+                    let outcome = try await measureVoiceAI(session.capture.timing) {
+                        try await config.optimizeWithOutcome(inputBeforeAI)
+                    }
                     let aiDuration = Date().timeIntervalSince(aiStartTime)
                     text = outcome.text
                     evaluation?.record.status = outcome.didFallback ? "aiFallback" : "ai"
@@ -1436,7 +1444,7 @@ private static func finishVoiceInputSession(_ session: VoiceInputSession) async 
             }
             
             evaluation?.record.finalText = text
-            insertVoiceText(text, preferences: preferences)
+            insertVoiceText(text, preferences: preferences, timing: session.capture.timing)
             let audioSec = session.audioSeconds > 0 ? session.audioSeconds : nil
             let transSec = session.transcriptionSeconds > 0 ? session.transcriptionSeconds : nil
             VoiceInputHistoryManager.shared.add(text: text, audioDurationSeconds: audioSec, transcriptionDurationSeconds: transSec)
@@ -1475,7 +1483,7 @@ private static func finishVoiceInputSession(_ session: VoiceInputSession) async 
 
             let audioDuration = recording.durationSeconds
             let transcribeStart = CFAbsoluteTimeGetCurrent()
-            var text = try await SpeechTranscriber.transcribe(recording: recording, language: language)
+            var text = try await SpeechTranscriber.transcribe(recording: recording, language: language, timing: session.capture.timing)
             evaluation?.record.rawText = text
             let transcriptionDuration = CFAbsoluteTimeGetCurrent() - transcribeStart
             evaluation?.record.recognitionSeconds = transcriptionDuration
@@ -1510,7 +1518,7 @@ private static func finishVoiceInputSession(_ session: VoiceInputSession) async 
                 let rewriteOutcome = await performContextualRewriteIfNeeded(
                     spokenText: text,
                     preferences: preferences,
-                    waveformManager: waveformManager, configuration: aiConfiguration
+                    waveformManager: waveformManager, configuration: aiConfiguration, timing: session.capture.timing
                 )
                 if rewriteOutcome.attempted {
                     if let rewrittenText = rewriteOutcome.rewrittenText, !rewrittenText.isEmpty {
@@ -1534,7 +1542,9 @@ private static func finishVoiceInputSession(_ session: VoiceInputSession) async 
                 let aiStartTime = Date()
                 do {
                     evaluation?.record.correctedText = inputBeforeAI
-                    let outcome = try await config.optimizeWithOutcome(inputBeforeAI)
+                    let outcome = try await measureVoiceAI(session.capture.timing) {
+                        try await config.optimizeWithOutcome(inputBeforeAI)
+                    }
                     let optimizedText = outcome.text
                     evaluation?.record.status = outcome.didFallback ? "aiFallback" : "ai"
                     let aiDuration = Date().timeIntervalSince(aiStartTime)
@@ -1589,7 +1599,7 @@ private static func finishVoiceInputSession(_ session: VoiceInputSession) async 
             if evaluation?.record.correctedText.isEmpty == true { evaluation?.record.correctedText = text }
             // 先插入文本（优先保证用户体验）
             if !text.isEmpty {
-                insertVoiceText(text, preferences: preferences)
+                insertVoiceText(text, preferences: preferences, timing: session.capture.timing)
                 VoiceInputHistoryManager.shared.add(
                     text: text,
                     audioDurationSeconds: audioDuration > 0 ? audioDuration : nil,
