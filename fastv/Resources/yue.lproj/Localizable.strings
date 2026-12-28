@@ -743,7 +743,7 @@
 "qecho.developer.hint" = "開啟後使用自選 AI 服務，顯示模型、提示詞、應用程式規則同 MCP。兩個模式分開儲存 AI 觸發方式。";
 "qecho.correction" = "AI 校正";
 "qecho.structured" = "分段整理，逐項列出要點";
-"qecho.correction.privacy" = "語音喺本機轉寫。開啟 AI 校正後，只會將轉寫文字同整理選項傳送去 some.im。校正前後嘅文字會加密保存 30 日，營運管理員可以查看。錄音同輸入框內容會留喺本機。";
+"qecho.correction.privacy" = "語音喺本機轉寫。開啟 AI 校正後，只會將轉寫文字同整理選項傳送去 some.im 或 og.niuwoai.com 其中一個入口。校正前後嘅文字會加密保存 30 日，營運管理員可以查看。錄音同輸入框內容會留喺本機。";
 "qecho.correction.help" = "喺「語音輸入」揀幾時校正。輕語會改錯字、加標點，亦可以按意思分段。冇網絡時保留本機轉寫。";
 "qecho.correction.invalid" = "只可校正 1 至 4000 個字元，已保留本機轉寫。";
 "qecho.correction.failed" = "暫時無法校正，已保留本機轉寫。";

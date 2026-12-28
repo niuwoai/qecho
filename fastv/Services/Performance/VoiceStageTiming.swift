@@ -19,6 +19,7 @@ nonisolated final class VoiceStageTiming: Sendable {
         case modelWait = "model_wait", inference, asr, ai, insert
         case aiReady = "ai_ready", aiDNS = "ai_dns", aiTCP = "ai_tcp", aiTLS = "ai_tls", aiWait = "ai_wait"
         case server, reserve, gateway, save
+        case gwAuth = "gw_auth", gwPlan = "gw_plan", gwGate = "gw_gate", gwBill = "gw_bill"
         case upDNS = "up_dns", upTCP = "up_tcp", upTLS = "up_tls"
         case upHeaders = "up_headers", upFirst = "up_first", upTotal = "up_total"
         case afterRelease = "after_release", audio, idle, preloadAge = "preload_age"

@@ -3,11 +3,12 @@ import Foundation
 
 nonisolated struct SomeIMCorrectionClient: Sendable {
     static let live = Self(session: AnonymousHTTPSession.make())
-    static let endpoint = URL(string: "https://some.im/api/v1/public/qecho/correct")!
+    static let endpoint = CorrectionOrigin.standard.endpoint
     private static let maxCharacters = 4_000
     private static let maxBytes = 32 * 1024
     let session: URLSession
     private let connection = CorrectionConnectionGate()
+    var selectedOrigin: CorrectionOrigin { connection.selected }
 
     init(session: URLSession) {
         self.session = session
@@ -16,15 +17,19 @@ nonisolated struct SomeIMCorrectionClient: Sendable {
     /// Only called after microphone startup for an opted-in managed request.
     /// No audio, text, nonce or identifier, and the correction never waits for it.
     func prepareConnection() {
-        guard connection.begin(at: VoiceStageTiming.now) else { return }
-        let request = Self.connectionRequest()
-        session.dataTask(with: request) { _, _, _ in
-            // A failed preflight is harmless. POST always opens a connection if necessary.
-        }.resume()
+        let start = VoiceStageTiming.now
+        guard connection.begin(at: start) else { return }
+        for origin in CorrectionOrigin.allCases {
+            let request = Self.connectionRequest(for: origin)
+            session.dataTask(with: request) { [connection] _, response, error in
+                guard error == nil else { return }
+                connection.received(response as? HTTPURLResponse, from: origin, started: start)
+            }.resume()
+        }
     }
 
-    static func connectionRequest() -> URLRequest {
-        var request = URLRequest(url: endpoint, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 3)
+    static func connectionRequest(for origin: CorrectionOrigin = .standard) -> URLRequest {
+        var request = URLRequest(url: origin.endpoint, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 3)
         // The public CDN may turn HEAD into GET. OPTIONS returns 204 on this origin.
         request.httpMethod = "OPTIONS"
         return request
@@ -58,12 +63,15 @@ nonisolated struct SomeIMCorrectionClient: Sendable {
     }
 
     func correct(_ text: String, structured: Bool, timing: VoiceStageTiming? = nil) async throws -> String {
-        let request = try Self.request(text: text, structured: structured)
+        // Snapshot once. A late preflight must never redirect or replay this POST.
+        let target = selectedOrigin.endpoint
+        var request = try Self.request(text: text, structured: structured)
+        request.url = target
         try Task.checkCancellation()
         let delegate = timing.map { CorrectionTaskMetrics(timing: $0) }
         let (bytes, response) = try await session.bytes(for: request, delegate: delegate)
         guard let http = response as? HTTPURLResponse, http.statusCode == 200,
-              http.mimeType == "text/plain", http.url == Self.endpoint else { throw Failure.unavailable }
+              http.mimeType == "text/plain", http.url == target else { throw Failure.unavailable }
         connection.used(at: VoiceStageTiming.now)
         delegate?.recordServer(http.value(forHTTPHeaderField: "Server-Timing"))
         var body = Data()

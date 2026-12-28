@@ -1,20 +1,50 @@
 import Foundation
 import os
 
+nonisolated enum CorrectionOrigin: CaseIterable, Sendable {
+    case standard, hangzhou
+
+    var endpoint: URL {
+        switch self {
+        case .standard: URL(string: "https://some.im/api/v1/public/qecho/correct")!
+        case .hangzhou: URL(string: "https://og.niuwoai.com/api/v1/public/qecho/correct")!
+        }
+    }
+}
+
 nonisolated final class CorrectionConnectionGate: Sendable {
-    private let lastUse = OSAllocatedUnfairLock<Double?>(initialState: nil)
+    private struct State {
+        var lastUse: Double?
+        var probeStart: Double?
+        var winner: CorrectionOrigin?
+    }
+
+    private let state = OSAllocatedUnfairLock(initialState: State())
     private static let throttle: Double = 30
 
     func begin(at now: Double) -> Bool {
-        lastUse.withLock { last in
-            if let previous = last, now - previous < Self.throttle { return false }
-            last = now
+        state.withLock { state in
+            if let previous = state.lastUse, now - previous < Self.throttle { return false }
+            state = State(lastUse: now, probeStart: now)
             return true
         }
     }
 
+    // No URL from an HTTP response can become the destination of a correction.
+    func received(_ response: HTTPURLResponse?, from origin: CorrectionOrigin, started: Double) {
+        guard let response, response.statusCode == 204, response.url == origin.endpoint else { return }
+        state.withLock { state in
+            guard state.probeStart == started, state.winner == nil else { return }
+            state.winner = origin
+        }
+    }
+
+    var selected: CorrectionOrigin {
+        state.withLock { $0.winner ?? .standard }
+    }
+
     func used(at now: Double) {
-        lastUse.withLock { $0 = now }
+        state.withLock { $0.lastUse = now }
     }
 }
 
@@ -23,7 +53,8 @@ nonisolated final class CorrectionConnectionGate: Sendable {
 nonisolated final class CorrectionTaskMetrics: NSObject, URLSessionTaskDelegate, Sendable {
     private let timing: VoiceStageTiming
     private static let serverFields: Set<VoiceStageTiming.Stage> = [
-        .server, .reserve, .gateway, .save, .upDNS, .upTCP, .upTLS, .upHeaders, .upFirst, .upTotal
+        .server, .reserve, .gateway, .save, .gwAuth, .gwPlan, .gwGate, .gwBill,
+        .upDNS, .upTCP, .upTLS, .upHeaders, .upFirst, .upTotal
     ]
 
     init(timing: VoiceStageTiming) {

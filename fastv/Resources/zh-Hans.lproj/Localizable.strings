@@ -894,7 +894,7 @@
 "qecho.developer.hint" = "开启后使用自选 AI 服务，显示模型、提示词、应用规则和 MCP 设置。两种模式分别保存 AI 触发方式。";
 "qecho.correction" = "AI 校正";
 "qecho.structured" = "分段整理，分条列出要点";
-"qecho.correction.privacy" = "语音在本机转写。启用 AI 校正后，仅向 some.im 发送转写文字和整理选项。校正前后文字加密保存 30 天，运营管理员可查看。录音和输入框内容留在本机。";
+"qecho.correction.privacy" = "语音在本机转写。启用 AI 校正后，仅向 some.im 或 og.niuwoai.com 其中一个入口发送转写文字和整理选项。校正前后文字加密保存 30 天，运营管理员可查看。录音和输入框内容留在本机。";
 "qecho.correction.help" = "在「语音输入」里选择何时校正。轻语会修正错字、补标点，也可以按意思分段。网络不可用时保留本地转写。";
 "qecho.correction.invalid" = "可校正 1 至 4000 个字符，已保留本地转写。";
 "qecho.correction.failed" = "暂时无法校正，已保留本地转写。";

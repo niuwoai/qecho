@@ -894,7 +894,7 @@
 "qecho.developer.hint" = "Use your own AI service and show models, prompts, app rules and MCP. Each mode remembers its own trigger.";
 "qecho.correction" = "AI correction";
 "qecho.structured" = "Organize into paragraphs and lists";
-"qecho.correction.privacy" = "Transcription runs locally. When enabled, only the transcript and formatting choice go to some.im. Originals and corrections are stored encrypted for 30 days and can be viewed by operations admins. Audio and field context stay on this Mac.";
+"qecho.correction.privacy" = "Transcription runs locally. When enabled, only the transcript and formatting choice go to either some.im or og.niuwoai.com. Originals and corrections are stored encrypted for 30 days and can be viewed by operations admins. Audio and field context stay on this Mac.";
 "qecho.correction.help" = "Choose when to correct text in Voice Input. QEcho fixes spelling and punctuation and can organize paragraphs. Offline, it keeps the local transcript.";
 "qecho.correction.invalid" = "Correction supports 1 to 4,000 characters. Kept the local transcript.";
 "qecho.correction.failed" = "Correction unavailable. Kept the local transcript.";
