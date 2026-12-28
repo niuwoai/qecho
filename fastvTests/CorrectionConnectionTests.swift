@@ -5,7 +5,7 @@ import Testing
 struct CorrectionConnectionTests {
     @Test func preconnectCannotSendAnyInput() {
         let request = SomeIMCorrectionClient.connectionRequest()
-        #expect(request.httpMethod == "HEAD")
+        #expect(request.httpMethod == "OPTIONS")
         #expect(request.url == SomeIMCorrectionClient.endpoint)
         #expect(request.httpBody == nil)
         #expect(request.httpBodyStream == nil)

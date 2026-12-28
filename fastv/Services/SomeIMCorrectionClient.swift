@@ -19,13 +19,14 @@ nonisolated struct SomeIMCorrectionClient: Sendable {
         guard connection.begin(at: VoiceStageTiming.now) else { return }
         let request = Self.connectionRequest()
         session.dataTask(with: request) { _, _, _ in
-            // A failed HEAD is harmless. POST always opens a connection if necessary.
+            // A failed preflight is harmless. POST always opens a connection if necessary.
         }.resume()
     }
 
     static func connectionRequest() -> URLRequest {
         var request = URLRequest(url: endpoint, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 3)
-        request.httpMethod = "HEAD"
+        // The public CDN may turn HEAD into GET. OPTIONS returns 204 on this origin.
+        request.httpMethod = "OPTIONS"
         return request
     }
 
