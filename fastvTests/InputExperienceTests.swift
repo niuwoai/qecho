@@ -42,6 +42,8 @@ final class InputExperienceTests: XCTestCase {
         XCTAssertEqual(InputExperiencePreferences(defaults: defaults).aiTrigger, .off)
         defaults.removeObject(forKey: "voiceAITrigger") // 模拟从未写入新字段的旧版本。
         let settings = InputExperiencePreferences(defaults: defaults)
+        XCTAssertEqual(settings.aiTrigger, .off)
+        settings.developerMode = true
         XCTAssertEqual(settings.aiTrigger, .shortcut)
         XCTAssertFalse(settings.retainAudio)
         settings.aiTrigger = .off

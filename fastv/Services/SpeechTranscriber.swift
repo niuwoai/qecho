@@ -35,13 +35,7 @@ struct SpeechTranscriber {
         return Bundle.main.url(forResource: "config", withExtension: "yaml")
     }
     
-    // 缓存 token 映射（使用 NSCache 自动管理内存）
-    private static var tokenCache: NSCache<NSNumber, NSString> = {
-        let cache = NSCache<NSNumber, NSString>()
-        cache.countLimit = 10000  // 限制缓存条目数
-        cache.totalCostLimit = 10 * 1024 * 1024  // 限制总大小为 10MB
-        return cache
-    }()
+    // 词表只保留一份，避免首次解码重复创建 NSNumber 和 NSString。
     private static let tokenMapQueue = DispatchQueue(label: "speech.transcriber.tokenMapCache")
     nonisolated(unsafe) private static var cachedTokenMap: [Int: String]?
     
@@ -80,14 +74,15 @@ struct SpeechTranscriber {
     static func transcribe(
         recording: VoiceRecording,
         language: TranscriptLanguage = .auto,
+        timing: VoiceStageTiming? = nil,
         cancellationCheck: (() -> Bool)? = nil
     ) async throws -> String {
+        let start = VoiceStageTiming.now
+        defer { timing?.elapsed(.asr, since: start) }
         return try await Task.detached(priority: .userInitiated) {
-            try await transcribeImpl(
-                recording: recording,
-                language: language,
-                cancellationCheck: cancellationCheck
-            )
+            try await VoiceStageTiming.$active.withValue(timing) {
+                try await transcribeImpl(recording: recording, language: language, cancellationCheck: cancellationCheck)
+            }
         }.value
     }
 
@@ -606,42 +601,51 @@ struct SpeechTranscriber {
             throw NSError(domain: NSCocoaErrorDomain, code: NSUserCancelledError, userInfo: nil)
         }
 
-        // 检查 tokens 文件
-        guard let tokensPath = tokensPath else {
-            throw VideoProcessingError.modelLoadFailed("tokens 文件未找到")
-        }
-
-        // 加载 token 映射
-        let tokenMap = try await loadTokenMap(from: tokensPath)
-
-        // 使用缓存的模型运行推理（首次调用时加载，后续复用）
-        let tokenIDs = try await SpeechTranscriptionModel.shared.runInference(
-            features: features,
-            language: language
-        )
-        
-        // 后处理：token 解码和文本规范化
-        let text = postprocessTokens(tokenIDs: tokenIDs, tokenMap: tokenMap)
-        
-        return text
+        let pieces = try await recognize(features, language: language)
+        return DictationPiece.render(pieces)
     }
-    
+
+    /// 与整段转写共用模型、词表和 CTC 解码。额外保留时间位置，避免按相同字面截断叠词。
+    static func transcribeWindow(_ recording: VoiceRecording, language: TranscriptLanguage,
+                                  timing: VoiceStageTiming?) async throws -> [DictationPiece] {
+        let start = VoiceStageTiming.now
+        defer { timing?.elapsed(.asr, since: start) }
+        return try await Task.detached(priority: .userInitiated) {
+            try await VoiceStageTiming.$active.withValue(timing) {
+                let features = try await AudioFeatureExtractor.extractMelFeatures(from: recording, cmvnURL: resolveCMVNURL())
+                return try await recognize(features, language: language)
+            }
+        }.value
+    }
+
+    private static func recognize(_ features: [[Float]], language: TranscriptLanguage) async throws -> [DictationPiece] {
+        guard let tokensPath else { throw VideoProcessingError.modelLoadFailed("tokens 文件未找到") }
+        let vocabulary = try await loadTokenMap(from: tokensPath)
+        let peaks = try await SpeechTranscriptionModel.shared.runInference(features: features, language: language)
+        return peaks.compactMap { peak in
+            guard peak.id > 2, let text = vocabulary[peak.id],
+                  !(text.hasPrefix("<|") && text.hasSuffix("|>")) else { return nil }
+            return DictationPiece(frame: peak.frame, text: text)
+        }
+    }
+
+    static func preloadTokens() async {
+        guard let tokensPath else { return }
+        do { _ = try await loadTokenMap(from: tokensPath) }
+        catch { print("[SpeechTranscriber] Token preload failed, will retry on transcription") }
+    }
+
     /// 加载 token 映射表
     private static func loadTokenMap(from url: URL) async throws -> [Int: String] {
         if let cached = tokenMapQueue.sync(execute: { cachedTokenMap }) {
             return cached
         }
 
-        // 首先检查缓存
-        let data = try Data(contentsOf: url)
-        let tokens = try JSONDecoder().decode([String].self, from: data)
-
-        var map: [Int: String] = [:]
-        for (index, token) in tokens.enumerated() {
-            map[index] = token
-            // 存入 NSCache
-            tokenCache.setObject(token as NSString, forKey: NSNumber(value: index))
-        }
+        let map = try await Task.detached(priority: .userInitiated) {
+            let data = try Data(contentsOf: url)
+            let tokens = try JSONDecoder().decode([String].self, from: data)
+            return Dictionary(uniqueKeysWithValues: tokens.enumerated().map { ($0.offset, $0.element) })
+        }.value
 
         tokenMapQueue.sync {
             cachedTokenMap = map
@@ -652,7 +656,6 @@ struct SpeechTranscriber {
 
     /// 清除 token 缓存（用于释放内存）
     static func clearTokenCache() {
-        tokenCache.removeAllObjects()
         tokenMapQueue.sync {
             cachedTokenMap = nil
         }
@@ -661,71 +664,4 @@ struct SpeechTranscriber {
         #endif
     }
     
-    /// 后处理：将 token IDs 转换为文本
-    private static func postprocessTokens(tokenIDs: [Int], tokenMap: [Int: String]) -> String {
-        // 调试：打印原始 token IDs
-        #if DEBUG
-        print("原始 token IDs: \(tokenIDs.prefix(20))... (共 \(tokenIDs.count) 个)")
-        #endif
-        
-        // 1. 过滤特殊 token
-        let sosToken = 1  // <s>
-        let eosToken = 2  // </s>
-        let unkToken = 0  // <unk>
-        
-        let filteredTokens = tokenIDs.filter { token in
-            token != sosToken && token != eosToken && token != unkToken && token >= 0
-        }
-        
-        #if DEBUG
-        print("过滤后 token IDs: \(filteredTokens.prefix(20))... (共 \(filteredTokens.count) 个)")
-        #endif
-        
-        // 注意：CTC 去重已在 ONNXRuntimeWrapper 中完成，这里不再重复去重
-        // 如果重复去重会导致叠词（如"谢谢"）被错误地合并为单字
-        
-        // 2. Token 到文本转换，同时过滤 SenseVoice 特殊 token
-        var textParts: [String] = []
-        var specialTokensFound: [String] = []
-        for tokenID in filteredTokens {
-            if let token = tokenMap[tokenID] {
-                // 过滤所有 SenseVoice 特殊 token（以 <| 开头，以 |> 结尾）
-                // 只有当 token 既以 <| 开头又以 |> 结尾时，才是特殊 token，需要过滤
-                let isSpecialToken = token.hasPrefix("<|") && token.hasSuffix("|>")
-                if isSpecialToken {
-                    specialTokensFound.append(token)
-                } else {
-                textParts.append(token)
-            }
-        }
-        }
-        
-        #if DEBUG
-        if !specialTokensFound.isEmpty {
-            print("过滤掉的特殊 token: \(specialTokensFound)")
-        }
-        print("保留的 token 文本: \(textParts.prefix(10))... (共 \(textParts.count) 个)")
-        #endif
-        
-        // 4. 合并文本
-        var text = textParts.joined(separator: "")
-        
-        // 5. 处理 SentencePiece 格式（移除 ▁ 前缀，转换为空格）
-        text = text.replacingOccurrences(of: "▁", with: " ")
-        
-        // 6. 清理多余空格
-        text = text.replacingOccurrences(of: "  ", with: " ")
-        text = text.trimmingCharacters(in: .whitespaces)
-        
-        // 文本标点清理由可选的 TextCorrectionService 处理，不与声学解码语义绑定。
-
-        #if DEBUG
-        print("最终文本: '\(text)'")
-        #endif
-        
-        return text
-    }
-    
-    // 注意：CTC 去重函数已移至 ONNXRuntimeWrapper 中统一处理
-    // 这里不再进行第二次去重，以避免叠词（如"谢谢"）和连续数字（如"100"）被错误合并
 }

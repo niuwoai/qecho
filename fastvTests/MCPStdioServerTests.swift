@@ -46,7 +46,10 @@ struct MCPStdioServerTests {
                 .appendingPathComponent("qecho-mcp-tests-\(UUID().uuidString)", isDirectory: true)
             try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
 
+            defaults.set(true, forKey: "enableStdioMCP")
+            defaults.set(true, forKey: "mcpAllowWrite")
             userPreferences = UserPreferences(defaults: defaults)
+            defaults.set(true, forKey: "developerMode")
             experiencePreferences = InputExperiencePreferences(defaults: defaults)
             voiceArchive = VoiceEvaluationArchive(directory: tempDir.appendingPathComponent("VoiceEvaluation", isDirectory: true))
             voiceHistory = VoiceInputHistoryManager(
@@ -442,6 +445,10 @@ struct MCPStdioServerTests {
         fixture.userPreferences.enableStdioMCP = false
         let blockedRead = await fixture.service.callTool(name: "get_settings", arguments: [:])
         #expect(blockedRead.isError == true)
+        fixture.userPreferences.enableStdioMCP = true
+        fixture.experiencePreferences.developerMode = false
+        let hidden = await fixture.service.callTool(name: "get_ai_config", arguments: [:])
+        #expect(hidden.isError)
     }
 
     @Test("客户端配置片段生成包含 --mcp 参数")

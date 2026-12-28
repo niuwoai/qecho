@@ -10,13 +10,13 @@ import Foundation
 
 enum InputMethodBridgeContract {
     /// 输入法 app 的 bundle id（安装到 ~/Library/Input Methods 的产物）
-    static let inputMethodBundleID = "com.17push.inputmethod.QechoIME"
+    nonisolated static let inputMethodBundleID = "com.17push.inputmethod.QechoIME"
 
     /// 主 App（轻语）的 bundle id，输入法菜单「打开轻语设置」用
     static let mainAppBundleID = "com.17push.musetype"
 
     /// TIS 输入源 ID，与 QEchoIME/Info.plist 的 TISInputSourceID 保持一致
-    static let inputSourceID = "com.17push.inputmethod.QechoIME"
+    nonisolated static let inputSourceID = "com.17push.inputmethod.QechoIME"
 
     /// 语音上屏 CFMessagePort 端口名（IME 进程作为服务端监听）
     static let voiceCommitPortName = "com.17push.musetype.ime.voice-commit"

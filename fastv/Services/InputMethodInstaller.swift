@@ -9,6 +9,7 @@
 import AppKit
 import Carbon
 import Combine
+import OSLog
 
 @MainActor
 final class InputMethodInstaller: ObservableObject {
@@ -21,9 +22,11 @@ final class InputMethodInstaller: ObservableObject {
     }
 
     static let shared = InputMethodInstaller()
+    private static let log = Logger(subsystem: "com.17push.musetype", category: "ime.install")
 
     @Published private(set) var state: InstallState = .notInstalled
     @Published private(set) var lastError: String?
+    @Published private(set) var isInstalling = false
 
     private init() {
         refresh()
@@ -47,56 +50,110 @@ final class InputMethodInstaller: ObservableObject {
             state = .notInstalled
             return
         }
-        if let source = findInputSource(), isEnabled(source) {
+        if activation != .disabled {
             state = .enabled
         } else {
             state = .installedDisabled
         }
     }
 
-    /// 安装（或更新）并启用输入法。覆盖 ~/Library/Input Methods 里旧版 QechoIME.app 属预期升级行为。
-    func installAndEnable() {
-        lastError = nil
-        guard let embedded = embeddedIMEURL else {
-            state = .embeddedMissing
-            return
-        }
-        do {
-            let fileManager = FileManager.default
-            try fileManager.createDirectory(
-                at: installedIMEURL.deletingLastPathComponent(),
-                withIntermediateDirectories: true
-            )
-            terminateRunningIME()
-            if fileManager.fileExists(atPath: installedIMEURL.path) {
-                try fileManager.removeItem(at: installedIMEURL)
-            }
-            try fileManager.copyItem(at: embedded, to: installedIMEURL)
+    enum Activation: Equatable {
+        case disabled, enabled, selected
 
-            let registerStatus = TISRegisterInputSource(installedIMEURL as CFURL)
-            guard registerStatus == noErr else {
-                throw installError("TISRegisterInputSource", registerStatus)
-            }
-            guard let source = findInputSource() else {
-                throw installError("TISCreateInputSourceList", -1)
-            }
-            let enableStatus = TISEnableInputSource(source)
-            guard enableStatus == noErr else {
-                throw installError("TISEnableInputSource", enableStatus)
-            }
-            refresh()
-        } catch {
-            lastError = error.localizedDescription
-            refresh()
+        func desired(automatic: Bool) -> Self {
+            automatic || self == .selected ? self : .enabled
         }
     }
 
-    // MARK: - Private
+    func updateIfInstalled() {
+        install(automatic: true)
+    }
 
-    private func terminateRunningIME() {
-        NSRunningApplication
+    func installAndEnable() {
+        install(automatic: false)
+    }
+
+    private func install(automatic: Bool) {
+        guard !isInstalling else { return }
+        guard let source = embeddedIMEURL else {
+            state = .embeddedMissing
+            return
+        }
+        let target = installedIMEURL
+        isInstalling = true
+        lastError = nil
+        Task {
+            defer {
+                isInstalling = false
+                refresh()
+            }
+            do {
+                let prepared = try await Task.detached(priority: .utility) {
+                    try InputMethodPackage.prepare(source: source, target: target, automatic: automatic)
+                }.value
+                guard let prepared else { return }
+                if automatic { try await waitForTypingPause() }
+                try apply(prepared, automatic: automatic)
+            } catch {
+                lastError = NSLocalizedString("ime.update.failed", comment: "")
+                Self.log.error("IME installation failed, code \((error as NSError).code, privacy: .public)")
+            }
+        }
+    }
+
+    // 选中输入法也会静默拉起主程序。等待键盘输入暂停后再替换正在使用的进程。
+    private func waitForTypingPause() async throws {
+        let quietSeconds: TimeInterval = 2
+        while activation == .selected,
+              CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .keyDown) < quietSeconds {
+            try await Task.sleep(for: .seconds(1))
+        }
+    }
+
+    private func apply(_ package: InputMethodPackage, automatic: Bool) throws {
+        let previous = activation
+        let running = NSRunningApplication
             .runningApplications(withBundleIdentifier: InputMethodBridgeContract.inputMethodBundleID)
-            .forEach { $0.terminate() }
+            .filter { $0.bundleURL?.standardizedFileURL.path == installedIMEURL.standardizedFileURL.path }
+        var attemptedRegistration = false
+        do {
+            try package.install {
+                attemptedRegistration = true
+                try register(previous.desired(automatic: automatic))
+            }
+        } catch {
+            if attemptedRegistration, FileManager.default.fileExists(atPath: installedIMEURL.path) {
+                do { try register(previous) }
+                catch { Self.log.error("Restoring IME registration failed") }
+            }
+            throw error
+        }
+        // 只结束交换之前的进程，避免误关 macOS 刚刚拉起的新版。
+        for app in running where !app.isTerminated {
+            if !app.terminate() { Self.log.notice("IME will reload at its next launch") }
+        }
+    }
+
+    private var activation: Activation {
+        guard let source = findInputSource(), flag(kTISPropertyInputSourceIsEnabled, on: source) else {
+            return .disabled
+        }
+        return flag(kTISPropertyInputSourceIsSelected, on: source) ? .selected : .enabled
+    }
+
+    private func register(_ desired: Activation) throws {
+        let status = TISRegisterInputSource(installedIMEURL as CFURL)
+        guard status == noErr else { throw installError("TISRegisterInputSource", status) }
+        guard let source = findInputSource() else { throw installError("TISCreateInputSourceList", -1) }
+        let shouldEnable = desired != .disabled
+        if shouldEnable != flag(kTISPropertyInputSourceIsEnabled, on: source) {
+            let change = shouldEnable ? TISEnableInputSource(source) : TISDisableInputSource(source)
+            guard change == noErr else { throw installError("TIS input source state", change) }
+        }
+        if desired == .selected, !flag(kTISPropertyInputSourceIsSelected, on: source) {
+            let selection = TISSelectInputSource(source)
+            guard selection == noErr else { throw installError("TISSelectInputSource", selection) }
+        }
     }
 
     private func findInputSource() -> TISInputSource? {
@@ -112,8 +169,8 @@ final class InputMethodInstaller: ObservableObject {
         return (list[0] as! TISInputSource)
     }
 
-    private func isEnabled(_ source: TISInputSource) -> Bool {
-        guard let pointer = TISGetInputSourceProperty(source, kTISPropertyInputSourceIsEnabled) else {
+    private func flag(_ key: CFString, on source: TISInputSource) -> Bool {
+        guard let pointer = TISGetInputSourceProperty(source, key) else {
             return false
         }
         return CFBooleanGetValue(Unmanaged<CFBoolean>.fromOpaque(pointer).takeUnretainedValue())

@@ -179,7 +179,9 @@ class VoiceInputService: ObservableObject, VoiceCaptureSource {
     }
 
     /// 转码只消费不可变快照，A 转码过程中启动 B 不会改变 A 的格式或回调。
-    nonisolated static func recording(from snapshot: VoiceCaptureSnapshot) async throws -> VoiceRecording? {
+    nonisolated static func recording(from snapshot: VoiceCaptureSnapshot, timing: VoiceStageTiming? = nil) async throws -> VoiceRecording? {
+        let started = VoiceStageTiming.now
+        defer { timing?.elapsed(.prepare, since: started) }
         let data = try await Task.detached(priority: .userInitiated) {
             try Task.checkCancellation()
             return try VoiceCapturePCM.convert(snapshot)
@@ -204,7 +206,8 @@ class VoiceInputService: ObservableObject, VoiceCaptureSource {
             if audio.isFirst {
                 firstBufferWatch?.cancel()
                 firstBufferWatch = nil
-                let elapsed = ContinuousClock().now.duration(to: audio.captureStart).components.attoseconds / 1_000_000_000_000
+                let interval = audio.captureStart.duration(to: .now).components
+                let elapsed = interval.seconds * 1000 + interval.attoseconds / 1_000_000_000_000
                 print("[VoiceCapture] event=first_frame session_id=\(audio.sessionID) sample_rate=\(self.sampleRate) frames=\(Int(audio.blockSeconds * self.sampleRate)) latency_ms=\(Int(elapsed))")
                 onFirstAudioBuffer?(audio.sessionID)
             }

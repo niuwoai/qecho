@@ -136,7 +136,7 @@
 "fn.key.hint" = "ヒント：FNキーのみで音声入力のみ。FN+Ctrlで音声入力後にAI最適化（フィラー語の削除、句読点の追加、誤字修正）が行われます。";
 "correction.rules.description" = "内蔵ルールは用語と句読点を修正し、意味・繰り返し・数字を保持します。独自の修正ルールも追加できます。無効なルールはローカル修正やAI辞書に使用しません。";
 "enable.incremental.transcription" = "スマートセグメント転写";
-"incremental.transcription.description" = "初期設定はオフです。ショートカットを離すと録音全体を認識します。オンにすると無音区間で分割認識し、通常の音声入力は順次挿入、AIモードは離した後に全体を最適化して挿入します。";
+"incremental.transcription.description" = "初期設定はオフです。オンにすると、話の切れ目や長く話している間に認識します。通常は順次挿入し、AI モードではキーを離した後に全文を一度だけ校正します。";
 "silence.detection.duration" = "ポーズ閾値";
 "voice.input.release.tail.buffer" = "リリース後テールバッファ";
 "voice.input.release.tail.buffer.description" = "キーを離した後、末尾を補うため最大この時間だけ録音を続けます。確認済みの末尾の無音時間は待機時間から差し引きます（0で無効）";
@@ -349,7 +349,7 @@
 
 "help.section.voice" = "音声入力ガイド";
 "help.voice.keys.title" = "2 つの音声ショートカット";
-"help.voice.keys.body" = "デフォルトでは FN キー＝音声入力のみ（話し終えるとそのまま文字を挿入）、FN + Control ＝音声入力 + AI 最適化（フィラー語の削除、句読点の補完、誤字修正）。どちらのショートカットも「音声入力」ページでカスタマイズできます。";
+"help.voice.keys.body" = "Fn で音声入力、Control + Fn で AI ショートカットを使用します。「音声入力」で変更できます。AI は選択した条件でのみ実行されます。";
 "help.voice.trigger.title" = "3 つのトリガー方式";
 "help.voice.trigger.body" = "押している間：押して話し、離すと停止。短文に最適。トグル：1 回押すと開始、もう 1 回で停止。長文の口述に最適。ハイブリッド：短く押すとトグル、0.25 秒以上長押しすると押している間モードに。「音声入力」ページで切り替えます。";
 "help.voice.ai.title" = "AI 最適化とコンテキスト回改";
@@ -546,6 +546,8 @@
 "ime.install.button" = "インストールして有効化";
 "ime.reinstall.button" = "更新して再有効化";
 "ime.refresh" = "状態を更新";
+"ime.update.automatic" = "インストール済みの入力メソッドは軽語と一緒に更新され、有効・無効の設定が維持されます。";
+"ime.update.failed" = "入力メソッドを更新できませんでした。状態を更新してから再試行してください。";
 "ime.hint" = "インストール後、メニューバーの入力メニュー（または システム設定 → キーボード → 入力ソース）で「Qecho IME」を選択してください。Qecho IME 選択中は、Rime エンジンによる入力（五筆・拼音ミックス対応）となり、音声テキストはシステム入力メソッド経由で確実に入力されます。インストール後に一覧に表示されない場合は、ログアウトして再ログインしてください。";
 "ime.scheme.label" = "入力方式";
 "ime.scheme.mixed" = "五筆＋拼音ミックス";
@@ -671,7 +673,7 @@
 "experience.voice.model" = "Speech model and download";
 "experience.nav.input" = "入力と辞書";
 "experience.nav.appearance" = "候補ウインドウ";
-"experience.nav.history" = "履歴と評価";
+"experience.nav.history" = "入力履歴";
 "experience.nav.ai" = "AI テキスト処理";
 "experience.nav.privacy" = "プライバシーと保存";
 "experience.history.text" = "文字起こし履歴";
@@ -739,7 +741,23 @@
 "experience.ai.fallback.hallucination" = "文脈から外れたハルシネーションを検出したため原文に戻しました";
 "experience.ai.activity" = "AI 処理状況";
 "experience.ai.activity.empty" = "AI 処理履歴はまだありません";
-"experience.ai.activity.emptyHint" = "AI 音声処理や上のテストを実行すると、元のテキストと AI 処理後のテキストがここに表示されます。";
+"experience.ai.activity.emptyHint" = "この Mac に保存された校正前後の文を比較できます。";
+
+"qecho.developer" = "開発者モード";
+"qecho.developer.hint" = "独自の AI サービスを使用し、モデル、プロンプト、アプリ別ルールと MCP を表示します。起動条件はモードごとに保存されます。";
+"qecho.correction" = "AI 校正";
+"qecho.structured" = "段落や箇条書きに整理";
+"qecho.correction.privacy" = "音声は Mac 上で文字起こしします。校正を有効にすると、文字起こしと整理の設定だけを some.im または og.niuwoai.com のどちらかに送信します。校正前後の文は暗号化して 30 日間保存され、運用管理者が閲覧できます。音声や入力欄の内容は送信しません。";
+"qecho.correction.help" = "「音声入力」で校正のタイミングを選択します。誤字や句読点を直し、必要に応じて段落を整理します。オフライン時は元の文を保持します。";
+"qecho.correction.invalid" = "校正は 1～4000 文字に対応しています。元の文を保持しました。";
+"qecho.correction.failed" = "校正できないため、元の文を保持しました。";
+"qecho.history.corrections" = "校正履歴";
+"settings.performance_reports" = "パフォーマンスレポートを共有";
+"settings.performance_reports.help" = "マイク起動、モデル読み込み、音声認識、AI 校正、文字入力の所要時間と状態を some.im に送信します。CPU 高負荷時は匿名化したスタックと CPU 使用率も送信します。バージョン、システム情報、ランダムなインストール ID を含み、音声や入力内容は含みません。";
+"settings.performance_reports.delete" = "送信済みのレポートを削除";
+"settings.performance_reports.delete.help" = "共有を停止し、このインストールのレポートを削除します。AI 校正履歴には影響しません。";
+"settings.performance_reports.delete.success" = "レポートを削除しました。";
+"settings.performance_reports.delete.failure" = "削除できませんでした。後でもう一度お試しください。";
 "experience.ai.activity.filter" = "履歴を絞り込み";
 "experience.ai.activity.filter.all" = "すべて";
 "experience.ai.activity.filter.succeeded" = "成功";

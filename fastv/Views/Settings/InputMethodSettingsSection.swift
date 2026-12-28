@@ -24,7 +24,10 @@ struct InputMethodSettingsSection: View {
                 Button(buttonTitle) {
                     installer.installAndEnable()
                 }
-                .disabled(installer.state == .embeddedMissing)
+                .disabled(installer.state == .embeddedMissing || installer.isInstalling)
+                if installer.isInstalling {
+                    ProgressView().controlSize(.small)
+                }
 
                 Button(NSLocalizedString("ime.refresh", comment: "")) {
                     installer.refresh()
@@ -77,6 +80,9 @@ struct InputMethodSettingsSection: View {
         } header: {
             Text(NSLocalizedString("ime.section", comment: ""))
         } footer: {
+            if installer.state == .enabled || installer.state == .installedDisabled {
+                Text(NSLocalizedString("ime.update.automatic", comment: ""))
+            }
             Text(NSLocalizedString("ime.hint", comment: ""))
                 .font(.caption)
                 .foregroundStyle(.secondary)

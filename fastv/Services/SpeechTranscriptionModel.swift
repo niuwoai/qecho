@@ -6,6 +6,7 @@
 //
 
 import Foundation
+import os
 
 /// 语音转录模型缓存 Actor
 /// 懒加载 ONNX 模型，复用已加载的实例，避免每次转录重新加载
@@ -86,9 +87,18 @@ actor SpeechTranscriptionModel {
             )
         }
         let path = SpeechModelLocator.fileURL(for: variant)
+        let started = VoiceStageTiming.now
+        VoiceModelState.current.withLock { $0 = VoiceModelState(phase: .warming, variant: variant) }
         let loadStart = CFAbsoluteTimeGetCurrent()
         let w = ONNXRuntimeWrapper()
-        try w.loadModel(from: path.path)
+        do { try w.loadModel(from: path.path) }
+        catch {
+            VoiceModelState.current.withLock { $0 = VoiceModelState() }
+            throw error
+        }
+        let duration = VoiceStageTiming.now - started
+        VoiceModelState.current.withLock { $0.load = duration }
+        VoiceStageTiming.active?.recordModel(VoiceModelState.current.withLock { $0 })
         wrapper = w
         loadedVariant = variant
         hasWarmedUp = false
@@ -112,6 +122,8 @@ actor SpeechTranscriptionModel {
         guard !hasWarmedUp, let w = wrapper else { return }
         hasWarmedUp = true
         let warmUpStart = CFAbsoluteTimeGetCurrent()
+        let warmStart = VoiceStageTiming.now
+        defer { recordReady(warmStart: warmStart) }
         // 约 2 秒语音对应的帧数（16kHz、10ms 帧移、LFR 降采样 6 倍）。
         let frames = 34
         let dimension = 560
@@ -122,6 +134,15 @@ actor SpeechTranscriptionModel {
         } catch {
             // 预热失败不影响正常识别，下一次真实推理会照常触发惰性分配。
             print("⚠️ [SpeechTranscriptionModel] 模型预热失败（不影响识别）: \(error)")
+        }
+    }
+
+    private func recordReady(warmStart: Double?) {
+        let ready = VoiceStageTiming.now
+        VoiceModelState.current.withLock { model in
+            model.readyAt = ready
+            model.phase = .ready
+            model.warmup = warmStart.map { ready - $0 }
         }
     }
 
@@ -151,11 +172,8 @@ actor SpeechTranscriptionModel {
         let memoryUsedMB = Self.residentMemoryMB()
         let idleExceeded = Self.idleUnloadThreshold(for: variant).map { idleTime > $0 } ?? false
 
-        if idleExceeded || memoryUsedMB > Self.memoryPressureThresholdMB {
-            wrapper = nil
-            loadedVariant = nil
-            lastUseTime = nil
-            hasWarmedUp = false
+        if idleExceeded || (variant == .float32 && memoryUsedMB > Self.memoryPressureThresholdMB) {
+            unloadModel()
             return true
         }
         return false
@@ -176,6 +194,7 @@ actor SpeechTranscriptionModel {
 
     /// 手动卸载模型（用于释放内存）
     func unloadModel() {
+        VoiceModelState.current.withLock { $0 = VoiceModelState() }
         wrapper = nil
         loadedVariant = nil
         lastUseTime = nil
@@ -190,16 +209,27 @@ actor SpeechTranscriptionModel {
         wrapper != nil
     }
 
-    /// 运行推理，返回 token IDs
+    /// 运行推理，保留 token 的帧位置
     /// - Parameters:
     ///   - features: 音频特征 [sequence_length, feature_dim]
     ///   - language: 语言类型
-    /// - Returns: token IDs
+    /// - Returns: CTC 峰值和帧位置
     func runInference(
         features: [[Float]],
-        language: TranscriptLanguage
-    ) throws -> [Int] {
+        language: TranscriptLanguage,
+        queuedAt: Double = VoiceStageTiming.now
+    ) throws -> [CTCPeak] {
         let w = try getOrLoadWrapper()
+        let timing = VoiceStageTiming.active
+        timing?.elapsed(.modelWait, since: queuedAt)
+        if let timing, !timing.phase.hasSuffix(".ready") {
+            timing.recordModel(VoiceModelState.current.withLock { $0 })
+        }
+        let began = VoiceStageTiming.now
+        defer {
+            timing?.elapsed(.inference, since: began)
+            if !hasWarmedUp { hasWarmedUp = true; recordReady(warmStart: nil) }
+        }
         let inputFeatures: [[[Float]]] = [features]
         return try w.runInference(
             input: inputFeatures,

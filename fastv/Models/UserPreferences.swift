@@ -341,7 +341,7 @@ class UserPreferences: ObservableObject {
         }
     }
 
-    /// 是否允许通过 stdio MCP 访问本机数据与配置（默认开启；仅在用户配置外部 MCP 客户端拉起 `--mcp` 时运行，不开放网络端口）
+    /// 开发者模式下单独授权 stdio MCP 访问本机数据与配置。
     @Published var enableStdioMCP: Bool {
         willSet { defaults.set(newValue, forKey: Keys.enableStdioMCP) }
     }
@@ -350,6 +350,10 @@ class UserPreferences: ObservableObject {
     @Published var mcpAllowWrite: Bool {
         willSet { defaults.set(newValue, forKey: Keys.mcpAllowWrite) }
     }
+
+    // 已启动的 stdio 进程也必须遵守主 App 后续撤销的权限。
+    var canUseMCP: Bool { enableStdioMCP && defaults.bool(forKey: Keys.enableStdioMCP) }
+    var canWriteMCP: Bool { canUseMCP && mcpAllowWrite && defaults.bool(forKey: Keys.mcpAllowWrite) }
 
     @Published var extractFirstFrame: Bool {
         willSet { defaults.set(newValue, forKey: Keys.extractFirstFrame) }
@@ -753,8 +757,8 @@ class UserPreferences: ObservableObject {
         self.defaults = defaults
         // 加载默认值
         hideDockIcon = defaults.object(forKey: Keys.hideDockIcon) as? Bool ?? false
-        enableStdioMCP = defaults.object(forKey: Keys.enableStdioMCP) as? Bool ?? true
-        mcpAllowWrite = defaults.object(forKey: Keys.mcpAllowWrite) as? Bool ?? true
+        enableStdioMCP = defaults.bool(forKey: Keys.enableStdioMCP)
+        mcpAllowWrite = defaults.bool(forKey: Keys.mcpAllowWrite)
         extractFirstFrame = defaults.object(forKey: Keys.extractFirstFrame) as? Bool ?? true
         extractLastFrame = defaults.object(forKey: Keys.extractLastFrame) as? Bool ?? true
         extractAudio = defaults.object(forKey: Keys.extractAudio) as? Bool ?? true

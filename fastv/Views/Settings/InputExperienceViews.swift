@@ -4,6 +4,7 @@ import AVFoundation
 
 enum HistorySettingsTab: String, CaseIterable, Identifiable {
     case text
+    case corrections
     case audio
 
     var id: Self { self }
@@ -11,6 +12,7 @@ enum HistorySettingsTab: String, CaseIterable, Identifiable {
     var title: LocalizedStringKey {
         switch self {
         case .text: "experience.history.text"
+        case .corrections: "qecho.history.corrections"
         case .audio: "experience.audio.title"
         }
     }
@@ -22,16 +24,22 @@ struct HistoryEvaluationSettingsView: View {
     var body: some View {
         switch tab {
         case .text: VoiceInputTab(initialSubtab: .stats)
+        case .corrections:
+            Form { AIProcessingActivitySection() }.settingsFormStyle()
         case .audio: EvaluationLibraryView()
         }
     }
 }
 
 struct PrivacyStorageSettingsView: View {
+    @ObservedObject private var workflow = InputExperiencePreferences.shared
     @ObservedObject private var store = InputMethodSettingsStore.shared
     var body: some View {
         Form {
             AudioRetentionSection()
+            Section {
+                PerformanceReportSettings(preferences: workflow)
+            }
             Section("experience.privacy.learning") {
                 Toggle("experience.privacy.recordCandidates", isOn: Binding(
                     get: { store.settings.recordsCandidateUsage },
@@ -41,6 +49,10 @@ struct PrivacyStorageSettingsView: View {
             Section {
                 NavigationLink("experience.privacy.other") { DataOtherSettingsTab() }
                 NavigationLink("experience.onboarding.restart") { OnboardingView() }
+            }
+            Section {
+                Toggle("qecho.developer", isOn: $workflow.developerMode)
+                Text("qecho.developer.hint").font(.caption).foregroundStyle(.secondary)
             }
         }.settingsFormStyle()
         // 输入法菜单可能已改过方案；进入本页以磁盘为准，避免旧快照覆盖。
@@ -140,12 +152,21 @@ struct AITriggerSection: View {
                 }
             }.pickerStyle(.segmented)
             Text("experience.ai.hint").font(.caption).foregroundStyle(.secondary)
-            if preferences.aiTrigger != .off {
+            if !preferences.developerMode {
+                if preferences.aiTrigger != .off {
+                    Toggle("qecho.structured", isOn: $preferences.structuredCorrection)
+                }
+                Text("qecho.correction.privacy").font(.caption).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else if preferences.aiTrigger != .off {
                 voiceCorrectionServiceRows
                 Toggle("experience.ai.context", isOn: $preferences.allowReferenceContext)
                 Text("experience.ai.privacy").font(.caption).foregroundStyle(.secondary)
             }
-        } header: { Text("experience.ai.title") }
+        } header: {
+            if preferences.developerMode { Text("experience.ai.title") }
+            else { Text("qecho.correction") }
+        }
     }
 
     @ViewBuilder
@@ -439,7 +460,7 @@ struct AITextProcessingView: View {
     var body: some View {
         Form {
             AITriggerSection(onManageProviders: onManageProviders)
-            if workflow.aiTrigger != .off {
+            if workflow.developerMode && workflow.aiTrigger != .off {
                 Section("experience.ai.prompt") {
                     HStack {
                         Spacer()
@@ -460,8 +481,8 @@ struct AITextProcessingView: View {
                     Toggle("experience.ai.rewrite", isOn: $preferences.enableAIContextualRewrite)
                 }
             }
-            AIVocabularySection()
-            if workflow.aiTrigger != .off {
+            if workflow.developerMode { AIVocabularySection() }
+            if workflow.developerMode && workflow.aiTrigger != .off {
                 Section("experience.ai.test") {
                     TextField("experience.ai.testPlaceholder", text: $testText, axis: .vertical)
                         .lineLimit(2...5)
@@ -471,7 +492,6 @@ struct AITextProcessingView: View {
                     if !testResult.isEmpty { Text(testResult).textSelection(.enabled) }
                 }
             }
-            AIProcessingActivitySection()
         }.settingsFormStyle()
     }
 
@@ -492,12 +512,12 @@ struct AITextProcessingView: View {
                     processedText: outcome.text,
                     status: outcome.didFallback ? .fallback : .succeeded,
                     kind: .test,
-                    serviceName: config.profile.name,
+                    serviceName: config.serviceName,
                     model: config.model,
                     durationSeconds: duration,
                     errorMessage: outcome.fallbackReason
                 )
-                testResult = "\(config.profile.name) · \(config.model) · \(String(format: "%.2f s", duration))\n\(outcome.text)"
+                testResult = "\(config.serviceName) · \(config.model) · \(String(format: "%.2f s", duration))\n\(outcome.text)"
             } catch {
                 let duration = Date().timeIntervalSince(start)
                 AIProcessingHistoryManager.shared.add(
@@ -505,7 +525,7 @@ struct AITextProcessingView: View {
                     processedText: input,
                     status: .failed,
                     kind: .test,
-                    serviceName: config.profile.name,
+                    serviceName: config.serviceName,
                     model: config.model,
                     durationSeconds: duration,
                     errorMessage: error.localizedDescription
@@ -814,7 +834,7 @@ private struct AIProcessingRecordRow: View {
                 .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
                 .filter { !$0.isEmpty }
                 .joined(separator: " · ")
-            if !serviceSummary.isEmpty {
+            if InputExperiencePreferences.shared.developerMode && !serviceSummary.isEmpty {
                 Text(serviceSummary)
                     .font(.caption)
                     .foregroundStyle(.secondary)

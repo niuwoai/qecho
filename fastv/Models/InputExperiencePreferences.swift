@@ -35,8 +35,28 @@ nonisolated enum AudioRetentionPolicy: String, CaseIterable, Identifiable, Codab
 final class InputExperiencePreferences: ObservableObject {
     static let shared = InputExperiencePreferences()
     private let defaults: UserDefaults
-    @Published var aiTrigger: VoiceAITrigger {
-        didSet { defaults.set(aiTrigger.rawValue, forKey: "voiceAITrigger") }
+    @Published var developerMode: Bool {
+        didSet { defaults.set(developerMode, forKey: "developerMode") }
+    }
+    // stdio 子进程可能比设置窗口活得更久，每次调用重新检查持久化状态。
+    var developerAccess: Bool { developerMode && defaults.bool(forKey: "developerMode") }
+    @Published var structuredCorrection: Bool {
+        didSet { defaults.set(structuredCorrection, forKey: "structuredCorrection") }
+    }
+    @Published var performanceReportsEnabled: Bool {
+        didSet { defaults.set(performanceReportsEnabled, forKey: "performanceReportsEnabled") }
+    }
+    @Published private var customTrigger: VoiceAITrigger {
+        didSet { defaults.set(customTrigger.rawValue, forKey: "voiceAITrigger") }
+    }
+    @Published private var managedTrigger: VoiceAITrigger {
+        didSet { defaults.set(managedTrigger.rawValue, forKey: "someIMCorrectionTrigger") }
+    }
+    var aiTrigger: VoiceAITrigger {
+        get { developerMode ? customTrigger : managedTrigger }
+        set {
+            if developerMode { customTrigger = newValue } else { managedTrigger = newValue }
+        }
     }
     @Published var retainAudio: Bool {
         didSet {
@@ -56,18 +76,65 @@ final class InputExperiencePreferences: ObservableObject {
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
-        // 老用户保留原先专用 AI 快捷键的行为；首次引导明确选择后保存新枚举。
+        developerMode = defaults.bool(forKey: "developerMode")
+        structuredCorrection = defaults.bool(forKey: "structuredCorrection")
+        performanceReportsEnabled = defaults.bool(forKey: "performanceReportsEnabled")
+        // 旧服务的选择不代表允许把转写发给新服务。
+        managedTrigger = defaults.string(forKey: "someIMCorrectionTrigger").flatMap(VoiceAITrigger.init) ?? .off
         let migrated: VoiceAITrigger = defaults.bool(forKey: "hasCompletedOnboarding") ? .shortcut : .off
-        aiTrigger = defaults.string(forKey: "voiceAITrigger").flatMap(VoiceAITrigger.init) ?? migrated
+        customTrigger = defaults.string(forKey: "voiceAITrigger").flatMap(VoiceAITrigger.init) ?? migrated
         retainAudio = defaults.bool(forKey: "retainEvaluationAudio")
         retention = defaults.string(forKey: "evaluationAudioRetention").flatMap(AudioRetentionPolicy.init) ?? .recent500
         allowReferenceContext = defaults.bool(forKey: "allowVoiceAIReferenceContext")
-        defaults.set(aiTrigger.rawValue, forKey: "voiceAITrigger")
+        defaults.set(customTrigger.rawValue, forKey: "voiceAITrigger")
     }
 }
 
 /// 本次处理使用的配置快照。设置测试与真实输入共用解析和执行入口。
-struct VoiceAIConfiguration {
+enum VoiceAIConfiguration {
+    case managed(structured: Bool)
+    case custom(DeveloperVoiceAIConfiguration)
+
+    var serviceName: String {
+        switch self {
+        case .managed: "some.im"
+        case .custom(let config): config.profile.name
+        }
+    }
+
+    var model: String {
+        switch self {
+        case .managed: "QEcho"
+        case .custom(let config): config.model
+        }
+    }
+
+    @MainActor
+    static func resolve(preferences: InputExperiencePreferences = .shared) -> Self? {
+        guard preferences.aiTrigger != .off else { return nil }
+        if preferences.developerMode {
+            return DeveloperVoiceAIConfiguration.resolve().map(Self.custom)
+        }
+        return .managed(structured: preferences.structuredCorrection)
+    }
+
+    @MainActor
+    func optimizeWithOutcome(_ text: String, timing: VoiceStageTiming? = nil) async throws -> OllamaService.OptimizationSanitizeOutcome {
+        let preferences = InputExperiencePreferences.shared
+        guard preferences.aiTrigger != .off else { throw CancellationError() }
+        switch self {
+        case .managed(let structured) where !preferences.developerMode:
+            let output = try await SomeIMCorrectionClient.live.correct(text, structured: structured, timing: timing)
+            return OllamaService.evaluateOptimizationOutput(output, originalText: text)
+        case .custom(let config) where preferences.developerAccess:
+            return try await config.optimizeWithOutcome(text)
+        default:
+            throw CancellationError()
+        }
+    }
+}
+
+struct DeveloperVoiceAIConfiguration {
     let profile: AIServiceProfile
     let model: String
     let timeout: Double
@@ -75,7 +142,7 @@ struct VoiceAIConfiguration {
     let referenceContext: String?
 
     @MainActor
-    static func resolve() -> VoiceAIConfiguration? {
+    static func resolve() -> DeveloperVoiceAIConfiguration? {
         let preferences = UserPreferences.shared
         let config = preferences.getActiveConfig()
         guard let url = URL(string: config.profile.effectiveEndpoint),
@@ -85,7 +152,7 @@ struct VoiceAIConfiguration {
             defaultPrompt: preferences.aiSystemPrompt,
             context: AppContextResolver.shared.resolve(), transcript: "{transcript}"
         )
-        return VoiceAIConfiguration(profile: config.profile, model: config.model, timeout: config.timeout,
+        return DeveloperVoiceAIConfiguration(profile: config.profile, model: config.model, timeout: config.timeout,
             prompt: prompt, referenceContext: InputExperiencePreferences.shared.allowReferenceContext
                 ? ActiveTextInputContextService.shared.captureShortReferenceContext() : nil)
     }

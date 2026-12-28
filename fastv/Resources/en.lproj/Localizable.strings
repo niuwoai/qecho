@@ -136,7 +136,7 @@
 "fn.key.hint" = "Tip: Press FN alone for voice input only. Press FN+Ctrl for voice input followed by AI optimization (remove filler words, add punctuation, fix typos).";
 "correction.rules.description" = "Built-in rules correct terminology and punctuation while preserving meaning, repeated words, and numbers. You can add personal corrections. Disabled rules are excluded from local corrections and AI hints.";
 "enable.incremental.transcription" = "Smart Segment Transcription";
-"incremental.transcription.description" = "Off by default: transcribe the full recording when you release the shortcut. When enabled, transcribe on pauses: plain voice inserts each segment; AI mode optimizes and inserts the full text after release.";
+"incremental.transcription.description" = "Off by default. When enabled, transcription runs during pauses and continuous speech. Plain dictation inserts each segment. AI mode corrects the complete text once after release.";
 "silence.detection.duration" = "Pause threshold";
 "voice.input.release.tail.buffer" = "Release tail buffer";
 "voice.input.release.tail.buffer.description" = "Maximum extra recording time after release to catch trailing words; confirmed trailing silence reduces the wait (0 to disable)";
@@ -349,7 +349,7 @@
 
 "help.section.voice" = "Voice Input Guide";
 "help.voice.keys.title" = "Two Voice Shortcuts";
-"help.voice.keys.body" = "By default, FN = plain voice input (the text is inserted right after you finish); FN + Control = voice input + AI polishing (remove filler words, add punctuation, fix typos). Both shortcuts can be customized on the Voice Input page.";
+"help.voice.keys.body" = "Fn starts dictation. Control + Fn is the AI shortcut. Change both in Voice Input. AI runs only when the selected trigger applies.";
 "help.voice.trigger.title" = "Three Trigger Modes";
 "help.voice.trigger.body" = "Push-to-Talk: hold to speak, release to stop — best for short bursts. Toggle: tap once to start, tap again to stop — best for long dictation. Hybrid: a short tap toggles, a long hold (≥0.25s) falls back to push-to-talk. Switch on the Voice Input page.";
 "help.voice.ai.title" = "AI Polishing & Contextual Rewrite";
@@ -693,6 +693,8 @@
 "ime.install.button" = "Install & Enable";
 "ime.reinstall.button" = "Update & Re-enable";
 "ime.refresh" = "Refresh Status";
+"ime.update.automatic" = "Installed input methods update with QEcho and keep their enabled or disabled state.";
+"ime.update.failed" = "The input method could not be updated. Refresh its status and try again.";
 "ime.hint" = "After installing, pick \"Qecho IME\" from the input menu in the menu bar (or System Settings → Keyboard → Input Sources). While Qecho IME is active, typing is powered by the Rime engine (Wubi + Pinyin mixed input) and voice text is committed through the system input method channel, which is more reliable than simulated keystrokes. If the input method does not appear after installing, log out and back in.";
 "ime.scheme.label" = "Input Scheme";
 "ime.scheme.mixed" = "Wubi + Pinyin";
@@ -818,7 +820,7 @@
 "experience.voice.model" = "Speech model and download";
 "experience.nav.input" = "Typing & Dictionary";
 "experience.nav.appearance" = "Candidate Appearance";
-"experience.nav.history" = "History & Evaluation";
+"experience.nav.history" = "Input history";
 "experience.nav.ai" = "AI Text Processing";
 "experience.nav.privacy" = "Privacy & Storage";
 "experience.history.text" = "Transcript History";
@@ -886,7 +888,23 @@
 "experience.ai.fallback.hallucination" = "Detected off-topic hallucination; reverted to original text";
 "experience.ai.activity" = "AI Processing Activity";
 "experience.ai.activity.empty" = "No AI processing records yet";
-"experience.ai.activity.emptyHint" = "After using AI voice processing or running a test above, each record will show the original text alongside the AI-processed result.";
+"experience.ai.activity.emptyHint" = "Compare the original and corrected text saved on this Mac after using AI correction.";
+
+"qecho.developer" = "Developer mode";
+"qecho.developer.hint" = "Use your own AI service and show models, prompts, app rules and MCP. Each mode remembers its own trigger.";
+"qecho.correction" = "AI correction";
+"qecho.structured" = "Organize into paragraphs and lists";
+"qecho.correction.privacy" = "Transcription runs locally. When enabled, only the transcript and formatting choice go to either some.im or og.niuwoai.com. Originals and corrections are stored encrypted for 30 days and can be viewed by operations admins. Audio and field context stay on this Mac.";
+"qecho.correction.help" = "Choose when to correct text in Voice Input. QEcho fixes spelling and punctuation and can organize paragraphs. Offline, it keeps the local transcript.";
+"qecho.correction.invalid" = "Correction supports 1 to 4,000 characters. Kept the local transcript.";
+"qecho.correction.failed" = "Correction unavailable. Kept the local transcript.";
+"qecho.history.corrections" = "Corrections";
+"settings.performance_reports" = "Share performance reports";
+"settings.performance_reports.help" = "Send microphone startup, model loading, recognition, AI correction and text insertion timings and status to some.im. Sustained high CPU use also sends redacted stacks and CPU load. Includes version, system information and a random installation ID. No audio or text is included.";
+"settings.performance_reports.delete" = "Delete uploaded performance reports";
+"settings.performance_reports.delete.help" = "Stop sharing and delete reports from this installation. AI corrections are unaffected.";
+"settings.performance_reports.delete.success" = "Performance reports deleted.";
+"settings.performance_reports.delete.failure" = "Could not delete reports. Try again later.";
 "experience.ai.activity.filter" = "Filter records";
 "experience.ai.activity.filter.all" = "All";
 "experience.ai.activity.filter.succeeded" = "Succeeded";

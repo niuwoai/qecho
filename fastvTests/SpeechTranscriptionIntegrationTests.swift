@@ -38,7 +38,7 @@ struct SpeechTranscriptionIntegrationTests {
 
     /// 读取 16kHz 单声道 Int16 wav，转成语音输入实际使用的 `VoiceRecording`。
     /// 按 RIFF 块遍历找 data 块，不假定固定的 44 字节头（afconvert 会写额外块）。
-    private static func loadRecording(from url: URL) throws -> VoiceRecording? {
+    static func loadRecording(from url: URL) throws -> VoiceRecording? {
         let data = try Data(contentsOf: url)
         guard data.count > 12,
               data[0..<4].elementsEqual(Array("RIFF".utf8)),
@@ -110,7 +110,7 @@ struct SpeechTranscriptionIntegrationTests {
     }
 
     /// 去掉标点与空白，只比内容——标点由模型另行判定，不该算进错字率。
-    private static func normalized(_ text: String) -> String {
+    static func normalized(_ text: String) -> String {
         let dropped = CharacterSet(charactersIn: " \t\n，。、？！：；,.?!:;\"'“”‘’()（）")
         return text.unicodeScalars.filter { !dropped.contains($0) }.map(String.init).joined().lowercased()
     }
@@ -131,6 +131,28 @@ struct SpeechTranscriptionIntegrationTests {
             previous = current
         }
         return previous[rhs.count]
+    }
+
+    /// 仅在手动验证发布时请求线上接口。只允许合成样例的固定文字离开测试进程。
+    @MainActor @Test(
+        "本地转写的合成短句可通过 some.im 校正且不触发回退",
+        .enabled(if: ProcessInfo.processInfo.environment["QECHO_LIVE_CORRECTION"] == "1", "默认不访问在线校正")
+    )
+    func correctsSyntheticSpeechOnline() async throws {
+        let directory = try #require(Self.fixtureDirectory)
+        let url = URL(fileURLWithPath: directory).appendingPathComponent("02_repeated.wav")
+        let sample = try Self.loadRecording(from: url)
+        let recording = try #require(sample)
+        let transcript = try await SpeechTranscriber.transcribe(recording: recording, language: .zh)
+        let plain = Self.normalized(transcript)
+        let isSynthetic = plain == "谢谢我再看看这个问题请你帮帮忙"
+        try #require(isSynthetic, "识别结果不在合成测试白名单内，已停止发送")
+        let reply = try await SomeIMCorrectionClient.live.correct(plain, structured: false)
+        let result = OllamaService.evaluateOptimizationOutput(reply, originalText: plain)
+        #expect(!result.didFallback)
+        #expect(result.text != plain)
+        #expect(result.text.contains("问题"))
+        #expect(result.text.contains("帮"))
     }
 
     @Test(

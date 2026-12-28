@@ -5,6 +5,7 @@ final class VoiceCaptureSession {
     enum Phase { case starting, recording, tail, processing, finished, cancelled, failed }
     let id: UUID
     let retainsCompleteRecording: Bool
+    let timing: VoiceStageTiming?
     private(set) var phase: Phase = .starting
     private(set) var didReceiveAudio = false
     private(set) var snapshot: VoiceCaptureSnapshot?
@@ -12,18 +13,22 @@ final class VoiceCaptureSession {
     fileprivate var readyTask: Task<Void, Never>?
     fileprivate(set) var captureTask: Task<VoiceCaptureSnapshot?, Never>?
 
-    init(id: UUID = UUID(), retainsCompleteRecording: Bool) {
+    init(id: UUID = UUID(), retainsCompleteRecording: Bool, timing: VoiceStageTiming? = nil) {
+        self.timing = timing
         self.id = id
         self.retainsCompleteRecording = retainsCompleteRecording
     }
 
     fileprivate func markReady() {
+        timing?.elapsed(.firstFrame, since: timing?.start ?? VoiceStageTiming.now)
         didReceiveAudio = true
         if phase == .starting { phase = .recording }
         readyTask?.cancel()
     }
 
     fileprivate func seal(_ value: VoiceCaptureSnapshot?) {
+        timing?.sealed()
+        if let value, value.sampleRate > 0 { timing?.add(.audio, seconds: Double(value.endFrame) / value.sampleRate) }
         snapshot = value
         phase = .processing
         readyTask?.cancel()
@@ -36,7 +41,7 @@ final class VoiceCaptureSession {
         captureTask?.cancel()
     }
 
-    fileprivate func beginTail() { phase = .tail; readyTask?.cancel() }
+    fileprivate func beginTail() { timing?.release(); phase = .tail; readyTask?.cancel() }
     fileprivate func complete() { if phase != .cancelled && phase != .failed { phase = .finished } }
     fileprivate func cancel() { phase = .cancelled; readyTask?.cancel(); captureTask?.cancel() }
 }

@@ -639,6 +639,7 @@ extension TerminologyCandidateAnalyzer {
         voiceRecords: [VoiceInputHistoryRecord],
         existingRules: [CommonMistake]
     ) async throws -> [CommonMistake] {
+        guard InputExperiencePreferences.shared.developerAccess else { throw CancellationError() }
         let config = UserPreferences.shared.getActiveConfig()
         let terms = externalTerms.prefix(100).map { "{\"term\":\"\($0.term)\",\"frequency\":\($0.frequency)}" }.joined(separator: ",")
         let voice = voiceRecords.prefix(120).map { $0.text }.joined(separator: "\n")

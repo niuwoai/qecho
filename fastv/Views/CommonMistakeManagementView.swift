@@ -10,6 +10,7 @@ import SwiftUI
 // MARK: - 常错词管理视图
 
 struct CommonMistakeManagementView: View {
+    @ObservedObject private var workflow = InputExperiencePreferences.shared
     @ObservedObject private var mistakeManager = CommonMistakeManager.shared
     @State private var searchText = ""
     @State private var showAddDialog = false
@@ -202,7 +203,7 @@ struct CommonMistakeManagementView: View {
                 .controlSize(.regular)
                 .fixedSize()
 
-                if topMode == .terminology {
+                if workflow.developerMode && topMode == .terminology {
                     Button {
                         showTerminologyExtraction = true
                     } label: {
@@ -396,7 +397,7 @@ struct CommonMistakeManagementView: View {
             )
         }
         .sheet(isPresented: $showTerminologyExtraction) {
-            TerminologyExtractionSheet()
+            if workflow.developerMode { TerminologyExtractionSheet() }
         }
         .sheet(isPresented: $showEditDialog) {
             if let mistake = editingMistake {

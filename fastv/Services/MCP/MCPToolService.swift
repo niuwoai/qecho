@@ -100,7 +100,7 @@ final class MCPToolService {
     // MARK: - Tool Dispatch
 
     func callTool(name: String, arguments: [String: JSONValue]) async -> MCPToolCallResult {
-        guard userPreferences.enableStdioMCP else {
+        guard experiencePreferences.developerAccess, userPreferences.canUseMCP else {
             return .error("stdio MCP is disabled in QEcho Settings. Please enable \"stdio MCP\" in QEcho -> Settings -> MCP Server.")
         }
 
@@ -108,7 +108,7 @@ final class MCPToolService {
             return .error("Unknown tool: \(name)")
         }
 
-        if catalogItem.requiresWriteAccess && !userPreferences.mcpAllowWrite {
+        if catalogItem.requiresWriteAccess && !userPreferences.canWriteMCP {
             return .error("MCP write access is disabled (read-only mode). Enable \"Allow MCP modifications\" in QEcho -> Settings -> MCP Server to run '\(name)'.")
         }
 
@@ -161,7 +161,7 @@ final class MCPToolService {
     // MARK: - Resource Dispatch
 
     func readResource(uri: String) async throws -> MCPResourceReadResult {
-        guard userPreferences.enableStdioMCP else {
+        guard experiencePreferences.developerAccess, userPreferences.canUseMCP else {
             throw MCPToolError.disabled("stdio MCP is disabled in QEcho Settings.")
         }
 
@@ -590,7 +590,7 @@ final class MCPToolService {
             return .error("Provider '\(resolvedProfile.name)' has no model configured.")
         }
 
-        let config = VoiceAIConfiguration(
+        let config = DeveloperVoiceAIConfiguration(
             profile: resolvedProfile,
             model: model,
             timeout: resolvedProfile.timeout,
@@ -939,7 +939,7 @@ final class MCPToolService {
         }
 
         let saveToProvider = args["save_to_provider"]?.boolValue ?? false
-        if saveToProvider && !userPreferences.mcpAllowWrite {
+        if saveToProvider && !userPreferences.canWriteMCP {
             return .error("Cannot save fetched models because MCP write access is disabled.")
         }
 
@@ -1186,8 +1186,8 @@ final class MCPToolService {
                 "candidate_appearance_follow_system_dark_mode": .bool(ime.appearance.followSystemDarkMode)
             ]),
             "mcp": .object([
-                "enabled": .bool(userPreferences.enableStdioMCP),
-                "allow_write": .bool(userPreferences.mcpAllowWrite)
+                "enabled": .bool(userPreferences.canUseMCP),
+                "allow_write": .bool(userPreferences.canWriteMCP)
             ])
         ])
     }

@@ -164,7 +164,7 @@
 "fn.key.hint" = "팁: FN 키만 누르면 음성 입력만 수행하고, FN+Ctrl 조합은 음성 입력 후 자동으로 AI 최적화를 수행합니다(말버릇 제거, 구두점 추가, 오타 수정).";
 "correction.rules.description" = "기본 규칙은 용어와 문장 부호만 교정하고 의미, 반복 표현, 숫자를 보존합니다. 개인 교정 규칙을 추가할 수 있습니다. 비활성화한 규칙은 로컬 교정이나 AI 사전에 사용하지 않습니다.";
 "enable.incremental.transcription" = "스마트 세그먼트 전사";
-"incremental.transcription.description" = "기본값은 꺼짐이며 단축키를 놓으면 전체 녹음을 인식합니다. 켜면 멈출 때마다 구간별로 인식합니다. 일반 음성은 각 구간을 바로 입력하고, AI 모드는 단축키를 놓은 후 전체 텍스트를 최적화하여 입력합니다.";
+"incremental.transcription.description" = "기본적으로 꺼져 있습니다. 켜면 말이 끊길 때나 길게 이어질 때 미리 인식합니다. 일반 음성은 구간별로 입력하고 AI 모드는 키를 놓은 후 전체를 한 번만 교정합니다.";
 "silence.detection.duration" = "일시 정지 임계값";
 "voice.input.release.tail.buffer" = "해제 후 테일 버퍼";
 "voice.input.release.tail.buffer.description" = "키를 놓은 후 끝부분을 보완하기 위해 최대 이 시간만큼 더 녹음합니다. 확인된 끝부분 무음 시간만큼 대기가 줄어듭니다 (0으로 비활성화)";
@@ -377,7 +377,7 @@
 
 "help.section.voice" = "음성 입력 가이드";
 "help.voice.keys.title" = "두 개의 음성 단축키";
-"help.voice.keys.body" = "기본적으로 FN 키 = 순수 음성 입력(말을 마치면 바로 텍스트 삽입), FN + Control = 음성 입력 + AI 최적화(말버릇 제거, 구두점 추가, 오타 수정). 두 단축키 모두 「음성 입력」 페이지에서 사용자 지정할 수 있습니다.";
+"help.voice.keys.body" = "Fn은 음성 입력, Control + Fn은 AI 단축키입니다. 음성 입력에서 두 단축키를 변경할 수 있습니다. AI는 선택한 조건에서만 실행됩니다.";
 "help.voice.trigger.title" = "세 가지 트리거 방식";
 "help.voice.trigger.body" = "누르고 있기: 누른 채 말하고 놓으면 정지, 짧은 문장에 적합. 토글: 한 번 누르면 시작, 다시 누르면 정지, 긴 받아쓰기에 적합. 하이브리드: 짧게 누르면 토글, 길게(≥0.25초) 누르면 누르고 있기로 전환. 「음성 입력」 페이지에서 전환합니다.";
 "help.voice.ai.title" = "AI 최적화와 컨텍스트 수정";
@@ -542,6 +542,8 @@
 "ime.install.button" = "설치 및 활성화";
 "ime.reinstall.button" = "업데이트 및 재활성화";
 "ime.refresh" = "상태 새로 고침";
+"ime.update.automatic" = "설치된 입력기는 QEcho와 함께 업데이트되며 사용 설정은 그대로 유지됩니다.";
+"ime.update.failed" = "입력기를 업데이트할 수 없습니다. 상태를 새로 고친 후 다시 시도하세요.";
 "ime.hint" = "설치 후 메뉴 막대의 입력 메뉴(또는 시스템 설정 → 키보드 → 입력 소스)에서 \"Qecho IME\"를 선택하세요. Qecho IME가 선택된 동안 타이핑은 Rime 엔진(오필+병음 혼합 입력 지원)으로 처리되며, 음성 텍스트는 시스템 입력기 채널로 입력되어 키 입력 시뮬레이션보다 안정적입니다. 설치 후 목록에 표시되지 않으면 로그아웃 후 다시 로그인하세요.";
 "ime.scheme.label" = "입력 방식";
 "ime.scheme.mixed" = "오필+병음 혼합";
@@ -667,7 +669,7 @@
 "experience.voice.model" = "Speech model and download";
 "experience.nav.input" = "입력 및 사전";
 "experience.nav.appearance" = "후보 창 모양";
-"experience.nav.history" = "기록 및 평가";
+"experience.nav.history" = "입력 기록";
 "experience.nav.ai" = "AI 텍스트 처리";
 "experience.nav.privacy" = "개인정보 및 저장 공간";
 "experience.history.text" = "텍스트 변환 기록";
@@ -735,7 +737,23 @@
 "experience.ai.fallback.hallucination" = "주제에서 벗어난 환각 출력이 감지되어 원문으로 복원했습니다";
 "experience.ai.activity" = "AI 처리 현황";
 "experience.ai.activity.empty" = "AI 처리 기록이 아직 없습니다";
-"experience.ai.activity.emptyHint" = "AI 음성 처리나 위 테스트를 실행하면 각 기록의 원본 텍스트와 AI 처리 후 텍스트가 여기에 표시됩니다.";
+"experience.ai.activity.emptyHint" = "이 Mac에 저장된 원문과 교정 결과를 비교할 수 있습니다.";
+
+"qecho.developer" = "개발자 모드";
+"qecho.developer.hint" = "직접 선택한 AI 서비스를 사용하고 모델, 프롬프트, 앱 규칙, MCP 설정을 표시합니다. 모드별 실행 방식을 따로 저장합니다.";
+"qecho.correction" = "AI 교정";
+"qecho.structured" = "문단과 목록으로 정리";
+"qecho.correction.privacy" = "음성은 Mac에서 변환합니다. 교정을 켜면 변환한 텍스트와 정리 옵션만 some.im 또는 og.niuwoai.com 중 한 곳에 전송합니다. 교정 전후 텍스트는 30일 동안 암호화해 저장하며 운영 관리자가 볼 수 있습니다. 오디오와 입력란 내용은 전송하지 않습니다.";
+"qecho.correction.help" = "음성 입력에서 교정 시점을 선택하세요. 오타와 문장 부호를 고치고 문단을 정리할 수 있습니다. 오프라인에서는 원문을 유지합니다.";
+"qecho.correction.invalid" = "1~4,000자만 교정할 수 있어 원문을 유지했습니다.";
+"qecho.correction.failed" = "교정할 수 없어 원문을 유지했습니다.";
+"qecho.history.corrections" = "교정 기록";
+"settings.performance_reports" = "성능 보고서 공유";
+"settings.performance_reports.help" = "마이크 시작, 모델 로딩, 음성 인식, AI 교정 및 텍스트 입력 시간과 상태를 some.im에 보냅니다. CPU 부하가 계속되면 민감한 정보를 제거한 스택과 CPU 사용률도 보냅니다. 버전, 시스템 정보, 임의의 설치 ID가 포함되며 음성이나 입력 내용은 포함되지 않습니다.";
+"settings.performance_reports.delete" = "업로드한 성능 보고서 삭제";
+"settings.performance_reports.delete.help" = "공유를 중지하고 이 설치의 보고서를 삭제합니다. AI 교정 기록은 유지됩니다.";
+"settings.performance_reports.delete.success" = "보고서를 삭제했습니다.";
+"settings.performance_reports.delete.failure" = "삭제하지 못했습니다. 나중에 다시 시도하세요.";
 "experience.ai.activity.filter" = "기록 필터";
 "experience.ai.activity.filter.all" = "전체";
 "experience.ai.activity.filter.succeeded" = "성공";

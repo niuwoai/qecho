@@ -22,6 +22,12 @@ private enum ORTSessionConfigKey {
     static let allowIntraOpSpinning = "session.intra_op.allow_spinning"
 }
 
+/// 帧位置来自同一次贪心解码，保留 blank 分隔的叠词。
+nonisolated struct CTCPeak: Sendable, Equatable {
+    let id: Int
+    let frame: Int
+}
+
 class ONNXRuntimeWrapper {
     private var session: OpaquePointer? // OrtSession*
     private var env: OpaquePointer? // OrtEnv*
@@ -308,7 +314,7 @@ class ONNXRuntimeWrapper {
         return Array(UnsafeBufferPointer(start: outputBuffer, count: count))
     }
     
-    func runInference(input: [[[Float]]], language: TranscriptLanguage = .auto) throws -> [Int] {
+    func runInference(input: [[[Float]]], language: TranscriptLanguage = .auto) throws -> [CTCPeak] {
         guard let api = api else {
             throw VideoProcessingError.modelLoadFailed("API 未初始化")
         }
@@ -704,11 +710,7 @@ class ONNXRuntimeWrapper {
         }
 
         // 从 CTC logits 解码 token IDs
-        let tokenIDs = try decodeCTCLogits(from: ctcLogits, actualLength: actualSequenceLength, api: api)
-
-        #if DEBUG
-        print("ONNX Runtime CTC 解码后的 token IDs: \(tokenIDs.prefix(20))... (共 \(tokenIDs.count) 个)")
-        #endif
+        let peaks = try decodeCTCLogits(from: ctcLogits, actualLength: actualSequenceLength, api: api)
 
         // ⚠️ 关键修复：释放输出张量，这是严重的内存泄漏点！
         // CTC logits 张量可能非常大（sequence_length × vocab_size × 4 字节）
@@ -719,7 +721,7 @@ class ONNXRuntimeWrapper {
             }
         }
 
-        return tokenIDs
+        return peaks
     }
     
     /// 提取 encoder_out_lens（实际序列长度）
@@ -778,29 +780,22 @@ class ONNXRuntimeWrapper {
     /// 关键点：不能先删 blank 再合并重复 token，否则会把 `谢 blank 谢` 误压成一个 `谢`，
     /// 从而伤到「谢谢」「看看」「100」这类正常重复内容。
     static func deduplicatedCTCTokens(from argmaxTokenIDs: [Int], blankTokenID: Int = 0) -> [Int] {
-        var tokens: [Int] = []
-        var previousToken: Int?
+        ctcPeaks(from: argmaxTokenIDs, blankTokenID: blankTokenID).map(\.id)
+    }
 
-        for token in argmaxTokenIDs {
-            defer { previousToken = token }
-
-            guard token != blankTokenID else {
-                continue
-            }
-
-            if token != previousToken {
-                tokens.append(token)
-            }
+    static func ctcPeaks(from ids: [Int], blankTokenID: Int = 0) -> [CTCPeak] {
+        ids.indices.compactMap { frame in
+            let id = ids[frame]
+            guard id != blankTokenID, frame == 0 || id != ids[frame - 1] else { return nil }
+            return CTCPeak(id: id, frame: frame)
         }
-
-        return tokens
     }
 
     /// CTC 解码：从 CTC logits 解码 token IDs
     /// CTC 解码步骤：
     /// 1. 对每个时间步执行 argmax 获取最可能的 token
     /// 2. 固定按标准 CTC 流程先合并连续重复帧，再移除 blank token（通常是 0）
-    private func decodeCTCLogits(from outputValue: OpaquePointer, actualLength: Int?, api: UnsafePointer<OrtApi>) throws -> [Int] {
+    private func decodeCTCLogits(from outputValue: OpaquePointer, actualLength: Int?, api: UnsafePointer<OrtApi>) throws -> [CTCPeak] {
         // 获取张量信息
         var tensorInfo: OpaquePointer?
         var status = api.pointee.GetTensorTypeAndShape(outputValue, &tensorInfo)
@@ -918,7 +913,7 @@ class ONNXRuntimeWrapper {
         #endif
         
         // 正确解码必须合并连续重复帧，blank 分隔的真实叠词和连续数字会被保留。
-        return Self.deduplicatedCTCTokens(from: allArgmaxResults)
+        return Self.ctcPeaks(from: allArgmaxResults)
     }
     
     private func extractTokenIDs(from outputValue: OpaquePointer, api: UnsafePointer<OrtApi>) throws -> [Int] {

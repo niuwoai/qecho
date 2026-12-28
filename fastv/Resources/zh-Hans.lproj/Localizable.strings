@@ -136,7 +136,7 @@
 "fn.key.hint" = "提示：单独按FN键仅进行语音输入，FN+Ctrl组合会在语音输入后自动进行AI优化（去除语气词、添加标点、修正错别字）。";
 "correction.rules.description" = "内置规则仅校正术语和标点，保留语气、叠词和数字。你可以添加个人纠错规则；停用的规则不会用于本地纠错或 AI 词典。";
 "enable.incremental.transcription" = "智能分段转文字";
-"incremental.transcription.description" = "默认关闭，松开快捷键后整段识别。开启后按停顿分段识别：普通语音逐段插入，AI 模式松开后统一优化输出。";
+"incremental.transcription.description" = "默认关闭，松开后整段识别。开启后优先在停顿处转写，连续说话时也会提前识别。普通语音逐段插入，AI 语音在松开后统一校正一次。";
 "silence.detection.duration" = "停顿阈值";
 "voice.input.release.tail.buffer" = "松开后尾缓冲";
 "voice.input.release.tail.buffer.description" = "松键后最多补录这段时间以保留尾字；已确认的尾部静音可抵扣等待（0 为关闭）";
@@ -349,7 +349,7 @@
 
 "help.section.voice" = "语音输入指南";
 "help.voice.keys.title" = "两个语音快捷键";
-"help.voice.keys.body" = "默认 FN 键 = 纯语音输入（说完直接插入文字）；FN + Control = 语音输入 + AI 优化（去语气词、补标点、修错字）。两个快捷键都可在「语音输入」页自定义。";
+"help.voice.keys.body" = "默认按 Fn 说话，按 Control + Fn 使用 AI 快捷键。可在「语音输入」里修改快捷键，AI 只在所选触发方式下运行。";
 "help.voice.trigger.title" = "三种触发方式";
 "help.voice.trigger.body" = "按住录音：按住说、松开停，适合短句；按一下切换：按一下开始、再按一下停，适合长段口述；混合：短按切换、长按（≥0.25 秒）退化为按住录音。在「语音输入」页切换。";
 "help.voice.ai.title" = "AI 优化与上下文回改";
@@ -693,6 +693,8 @@
 "ime.install.button" = "安装并启用";
 "ime.reinstall.button" = "更新并重新启用";
 "ime.refresh" = "刷新状态";
+"ime.update.automatic" = "已安装的输入法会随轻语更新，保留原来的启用状态。";
+"ime.update.failed" = "输入法更新失败，请点击刷新状态后重试。";
 "ime.hint" = "安装后在菜单栏输入法菜单（或 系统设置 → 键盘 → 输入法）中选择「轻语输入法」。选中轻语输入法时：打字由 Rime 引擎驱动（支持五笔·拼音混打），语音文本走系统输入法通道上屏，比模拟按键更可靠。若安装后列表中看不到输入法，请注销并重新登录。";
 "ime.scheme.label" = "输入方案";
 "ime.scheme.mixed" = "五笔·拼音混打";
@@ -818,7 +820,7 @@
 "experience.voice.model" = "语音识别模型与下载";
 "experience.nav.input" = "输入法与词库";
 "experience.nav.appearance" = "候选窗外观";
-"experience.nav.history" = "历史与评估";
+"experience.nav.history" = "输入历史";
 "experience.nav.ai" = "AI 文本处理";
 "experience.nav.privacy" = "隐私与存储";
 "experience.history.text" = "转写历史";
@@ -886,7 +888,23 @@
 "experience.ai.fallback.hallucination" = "检测到跑题幻觉输出，已熔断回退原文";
 "experience.ai.activity" = "AI 处理情况";
 "experience.ai.activity.empty" = "暂无 AI 处理记录";
-"experience.ai.activity.emptyHint" = "使用 AI 语音处理或运行上方测试后，这里会展示每条记录的原始文本与 AI 处理后文本。";
+"experience.ai.activity.emptyHint" = "使用 AI 校正后，可在这里对照本机保存的原文和结果。";
+
+"qecho.developer" = "开发者模式";
+"qecho.developer.hint" = "开启后使用自选 AI 服务，显示模型、提示词、应用规则和 MCP 设置。两种模式分别保存 AI 触发方式。";
+"qecho.correction" = "AI 校正";
+"qecho.structured" = "分段整理，分条列出要点";
+"qecho.correction.privacy" = "语音在本机转写。启用 AI 校正后，仅向 some.im 或 og.niuwoai.com 其中一个入口发送转写文字和整理选项。校正前后文字加密保存 30 天，运营管理员可查看。录音和输入框内容留在本机。";
+"qecho.correction.help" = "在「语音输入」里选择何时校正。轻语会修正错字、补标点，也可以按意思分段。网络不可用时保留本地转写。";
+"qecho.correction.invalid" = "可校正 1 至 4000 个字符，已保留本地转写。";
+"qecho.correction.failed" = "暂时无法校正，已保留本地转写。";
+"qecho.history.corrections" = "校正记录";
+"settings.performance_reports" = "共享性能报告";
+"settings.performance_reports.help" = "向 some.im 发送麦克风首帧、模型加载、语音识别、AI 校正及文字提交的耗时与状态。CPU 持续高负载时另发脱敏调用栈和占用率。包含版本、系统信息和随机安装标识，不含录音或输入文字。";
+"settings.performance_reports.delete" = "删除已上传的性能报告";
+"settings.performance_reports.delete.help" = "关闭共享并删除本次安装的性能报告。AI 校正记录不受影响。";
+"settings.performance_reports.delete.success" = "性能报告已删除。";
+"settings.performance_reports.delete.failure" = "删除失败，请稍后重试。";
 "experience.ai.activity.filter" = "筛选记录";
 "experience.ai.activity.filter.all" = "全部";
 "experience.ai.activity.filter.succeeded" = "成功";

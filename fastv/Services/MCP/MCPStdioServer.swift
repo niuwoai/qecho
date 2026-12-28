@@ -214,6 +214,7 @@ private nonisolated final class MCPProtocolWriter: @unchecked Sendable {
 /// stdio MCP 服务端主运行时（由 `QEchoMain` 在检测到 `--mcp` 时直接进入，完全不启动 AppKit / SwiftUI GUI）。
 nonisolated enum MCPStdioServer {
     static func runAndExit() -> Never {
+        guard UserDefaults.standard.bool(forKey: "developerMode") else { Darwin.exit(EXIT_FAILURE) }
         // 1. 保留真实 stdout fd 给 JSON-RPC 协议帧，将标准 stdout 重定向到 stderr，
         //    彻底杜绝代码库或系统框架中的 print()/printf() 污染 MCP 协议流。
         let protocolOutputFD = Darwin.dup(STDOUT_FILENO)
