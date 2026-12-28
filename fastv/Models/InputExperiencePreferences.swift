@@ -119,12 +119,12 @@ enum VoiceAIConfiguration {
     }
 
     @MainActor
-    func optimizeWithOutcome(_ text: String) async throws -> OllamaService.OptimizationSanitizeOutcome {
+    func optimizeWithOutcome(_ text: String, timing: VoiceStageTiming? = nil) async throws -> OllamaService.OptimizationSanitizeOutcome {
         let preferences = InputExperiencePreferences.shared
         guard preferences.aiTrigger != .off else { throw CancellationError() }
         switch self {
         case .managed(let structured) where !preferences.developerMode:
-            let output = try await SomeIMCorrectionClient.live.correct(text, structured: structured)
+            let output = try await SomeIMCorrectionClient.live.correct(text, structured: structured, timing: timing)
             return OllamaService.evaluateOptimizationOutput(output, originalText: text)
         case .custom(let config) where preferences.developerAccess:
             return try await config.optimizeWithOutcome(text)

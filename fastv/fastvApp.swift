@@ -1151,6 +1151,7 @@ private static func handleShortcutPressedImmediate(shortcutType: ShortcutType = 
         session.evaluation = InputExperiencePreferences.shared.retainAudio ? VoiceEvaluationSession() : nil
         session.aiConfiguration = needsAI ? VoiceAIConfiguration.resolve() : nil
         session.evaluation?.record.aiModel = session.aiConfiguration?.model
+        if case .managed = session.aiConfiguration { SomeIMCorrectionClient.live.prepareConnection() }
         if case .custom = session.aiConfiguration { warmUpLocalAIModelIfNeeded() }
     } catch {
         voiceSessions.removeValue(forKey: session.capture.id)
@@ -1405,7 +1406,7 @@ private static func finishVoiceInputSession(_ session: VoiceInputSession) async 
                 do {
                     evaluation?.record.correctedText = inputBeforeAI
                     let outcome = try await measureVoiceAI(session.capture.timing) {
-                        try await config.optimizeWithOutcome(inputBeforeAI)
+                        try await config.optimizeWithOutcome(inputBeforeAI, timing: session.capture.timing)
                     }
                     let aiDuration = Date().timeIntervalSince(aiStartTime)
                     text = outcome.text
@@ -1543,7 +1544,7 @@ private static func finishVoiceInputSession(_ session: VoiceInputSession) async 
                 do {
                     evaluation?.record.correctedText = inputBeforeAI
                     let outcome = try await measureVoiceAI(session.capture.timing) {
-                        try await config.optimizeWithOutcome(inputBeforeAI)
+                        try await config.optimizeWithOutcome(inputBeforeAI, timing: session.capture.timing)
                     }
                     let optimizedText = outcome.text
                     evaluation?.record.status = outcome.didFallback ? "aiFallback" : "ai"
