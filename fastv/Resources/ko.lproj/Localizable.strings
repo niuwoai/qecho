@@ -542,6 +542,8 @@
 "ime.install.button" = "설치 및 활성화";
 "ime.reinstall.button" = "업데이트 및 재활성화";
 "ime.refresh" = "상태 새로 고침";
+"ime.update.automatic" = "설치된 입력기는 QEcho와 함께 업데이트되며 사용 설정은 그대로 유지됩니다.";
+"ime.update.failed" = "입력기를 업데이트할 수 없습니다. 상태를 새로 고친 후 다시 시도하세요.";
 "ime.hint" = "설치 후 메뉴 막대의 입력 메뉴(또는 시스템 설정 → 키보드 → 입력 소스)에서 \"Qecho IME\"를 선택하세요. Qecho IME가 선택된 동안 타이핑은 Rime 엔진(오필+병음 혼합 입력 지원)으로 처리되며, 음성 텍스트는 시스템 입력기 채널로 입력되어 키 입력 시뮬레이션보다 안정적입니다. 설치 후 목록에 표시되지 않으면 로그아웃 후 다시 로그인하세요.";
 "ime.scheme.label" = "입력 방식";
 "ime.scheme.mixed" = "오필+병음 혼합";

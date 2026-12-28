@@ -401,6 +401,11 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         print("📱 [AppDelegate] 应用启动完成，初始化状态栏")
         StatusBarManager.shared.show()
 
+        // Sparkle 重新启动、手动替换应用和输入法静默拉起都经过这里。
+        #if !DEBUG
+        InputMethodInstaller.shared.updateIfInstalled()
+        #endif
+
         // 启动本地 MCP 桥接端口：供外部 `QEcho --mcp` stdio 子进程实时同步读写主 App 状态
         let workflow = InputExperiencePreferences.shared
         developerObservation = workflow.$developerMode.combineLatest(UserPreferences.shared.$enableStdioMCP)

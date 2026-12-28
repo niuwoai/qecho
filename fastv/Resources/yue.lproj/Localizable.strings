@@ -542,6 +542,8 @@
 "ime.install.button" = "安裝並啟用";
 "ime.reinstall.button" = "更新並重新啟用";
 "ime.refresh" = "重新整理狀態";
+"ime.update.automatic" = "已安裝嘅輸入法會跟輕語一齊更新，保留原本嘅啟用狀態。";
+"ime.update.failed" = "輸入法更新失敗，請重新整理狀態再試。";
 "ime.hint" = "安裝後喺選單列輸入法選單（或 系統設定 → 鍵盤 → 輸入法）揀「輕語輸入法」。揀咗輕語輸入法嗰陣：打字由 Rime 引擎驅動（支援五筆·拼音混打），語音文字行系統輸入法通道上屏，比模擬按鍵更可靠。如果安裝後列表見唔到輸入法，請登出再重新登入。";
 "ime.scheme.label" = "輸入方案";
 "ime.scheme.mixed" = "五筆·拼音混打";

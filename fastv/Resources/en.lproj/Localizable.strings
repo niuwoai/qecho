@@ -693,6 +693,8 @@
 "ime.install.button" = "Install & Enable";
 "ime.reinstall.button" = "Update & Re-enable";
 "ime.refresh" = "Refresh Status";
+"ime.update.automatic" = "Installed input methods update with QEcho and keep their enabled or disabled state.";
+"ime.update.failed" = "The input method could not be updated. Refresh its status and try again.";
 "ime.hint" = "After installing, pick \"Qecho IME\" from the input menu in the menu bar (or System Settings → Keyboard → Input Sources). While Qecho IME is active, typing is powered by the Rime engine (Wubi + Pinyin mixed input) and voice text is committed through the system input method channel, which is more reliable than simulated keystrokes. If the input method does not appear after installing, log out and back in.";
 "ime.scheme.label" = "Input Scheme";
 "ime.scheme.mixed" = "Wubi + Pinyin";
