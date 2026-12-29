@@ -6,7 +6,7 @@
 */
 
 // 一般
-"app.name" = "Qecho";
+"app.name" = "QEcho";
 "someim.update.check" = "アップデートを確認…";
 "settings.section.general" = "一般";
 "hide.dock.icon" = "Dock のアイコンを隠す";
@@ -26,7 +26,7 @@
 "onboarding.complete.hint.language" = "認識言語はシステム言語に従います（設定で変更可）";
 "onboarding.complete.hint.ai" = "無料の AI 校正は「音声入力」でいつでもオフにできます。";
 "qecho.setup.title" = "無料の AI 校正";
-"qecho.setup.summary" = "話し終えると、軽語が誤字や句読点を直し、不要な口ぐせを取り除きます。無料で API キーも不要です。";
+"qecho.setup.summary" = "話し終えると、QEcho が誤字や句読点を直し、不要な口ぐせを取り除きます。無料で API キーも不要です。";
 "qecho.setup.choice" = "オンライン校正は確認後に有効になります。「オフ」を選ぶと Mac 内だけで文字起こしします。「設定 → 音声入力」で変更できます。";
 "qecho.setup.confirm" = "確認して AI 校正を有効にする";
 "qecho.setup.local" = "Mac 内だけで文字起こし";
@@ -121,7 +121,7 @@
 "waveform.position.followCursor" = "カーソルに追従";
 "waveform.position.followCursor.hint" = "入力カーソルに沿ってフローティング表示（アクセシビリティ未許可ならマウス位置にフォールバック）。";
 "recognition.language" = "認識言語";
-"default.language" = "デフォルト言語";
+"default.language" = "表示言語";
 "auto.detect" = "自動検出";
 "auto.detect.hint" = "ヒント：自動検出が不正確な場合は、より良い認識のために言語を明示的に選択することをお勧めします";
 "chinese" = "中国語";
@@ -175,7 +175,7 @@
 "stats.realtime.factor.unit" = "倍";
 
 // オンボーディング
-"onboarding.welcome" = "Qechoへようこそ";
+"onboarding.welcome" = "QEchoへようこそ";
 "onboarding.set.shortcut.title" = "ショートカットを設定";
 "onboarding.set.shortcut.description" = "音声入力を開始するグローバルショートカットを設定してください";
 "onboarding.select.language.title" = "デフォルト言語を選択";
@@ -223,7 +223,7 @@
 
 // 言語選択
 "select.language" = "言語を選択";
-"language.description" = "これがデフォルトの音声入力言語になります。";
+"language.description" = "変更は QEcho の再起動後に反映されます。音声の認識言語は「音声認識」で設定できます。";
 
 // モデルダウンロード
 "model.download.status.preparing" = "ダウンロード準備中...";
@@ -265,7 +265,7 @@
 "model.download.url.placeholder" = "モデルダウンロードURLを入力してください";
 
 // ウェルカムページ
-"welcome.title" = "Qechoへようこそ";
+"welcome.title" = "QEchoへようこそ";
 "welcome.subtitle" = "スマート音声入力";
 "welcome.feature.global.shortcut" = "グローバルショートカット";
 "welcome.feature.global.shortcut.desc" = "ショートカットを設定して、どのアプリケーションのテキストフィールドでもショートカットを押して話してテキストを入力";
@@ -280,7 +280,7 @@
 
 // 権限関連
 "microphone.permission.required" = "マイク権限が必要です";
-"microphone.permission.description" = "音声入力機能にはマイクへのアクセスが必要です。\n\n次の手順に従ってください：\n1. \"システム設定\"を開く\n2. \"プライバシーとセキュリティ\" > \"マイク\"に移動\n3. Qechoを見つけてチェック\n4. アプリを再起動";
+"microphone.permission.description" = "音声入力機能にはマイクへのアクセスが必要です。\n\n次の手順に従ってください：\n1. \"システム設定\"を開く\n2. \"プライバシーとセキュリティ\" > \"マイク\"に移動\n3. QEchoを見つけてチェック\n4. アプリを再起動";
 "open.system.settings" = "システム設定を開く";
 "later" = "後で";
 "microphone.in.use" = "マイク使用中";
@@ -354,11 +354,11 @@
 
 "help.section.voice" = "音声入力ガイド";
 "help.voice.keys.title" = "2 つの音声ショートカット";
-"help.voice.keys.body" = "Fn で音声入力、Control + Fn で AI ショートカットを使用します。「音声入力」で変更できます。AI は選択した条件でのみ実行されます。";
+"help.voice.keys.body" = "日本語で音声入力するには「音声入力」→「音声認識」→「認識言語」で「日本語」を選びます。標準では fn を押しながら話し、離すと入力されます。AI 専用のショートカットは Control + fn です。";
 "help.voice.trigger.title" = "3 つのトリガー方式";
 "help.voice.trigger.body" = "押している間：押して話し、離すと停止。短文に最適。トグル：1 回押すと開始、もう 1 回で停止。長文の口述に最適。ハイブリッド：短く押すとトグル、0.25 秒以上長押しすると押している間モードに。「音声入力」ページで切り替えます。";
-"help.voice.ai.title" = "AI 最適化とコンテキスト回改";
-"help.voice.ai.body" = "AI ショートカットで話すと自動的に口語表現が整えられます。「前の文を修正 / この文を推敲 / 書き直し」などの指示を話すと、現在の入力欄のカーソル前の直近の文を読み取って書き換えます。先に「AI テキスト処理」で AI サービスを設定してください。";
+"help.voice.ai.title" = "無料の AI 校正と文章の整理";
+"help.voice.ai.body" = "「音声入力」で AI 校正を有効にすると、話し終えた後で誤字や句読点を修正できます。アカウントや API キーは不要です。「文章の構造化」をオンにすると、内容に応じて段落や箇条書きに整理します。";
 "help.voice.terms.title" = "用語集とよくある誤字";
 "help.voice.terms.body" = "「入力と辞書」またはよくある誤字の管理で固有名詞・製品名・専門用語を登録すると、認識時に優先的に適用され、大文字小文字を区別しません。たとえば「open ai」と話すと「OpenAI」と出力されます。";
 "help.voice.power.title" = "Power Mode（コンテキストモード）";
@@ -378,7 +378,7 @@
 "help.faq.password.title" = "パスワード欄でなぜ使えないのですか？";
 "help.faq.password.body" = "macOS のセキュア入力（Secure Input）はパスワード欄でキーボードを引き継ぎ、いかなるサードパーティ入力メソッドも介入できません。これはシステムの制限で、音声もタイピングもパスワード欄には入りません。パスワード欄ではシステム入力メソッドで直接入力してください。";
 "help.faq.privacy.title" = "私の音声はアップロードされますか？";
-"help.faq.privacy.body" = "いいえ。音声から文字への変換はすべてこのデバイス上で行われ、ネットには接続しません。自分から AI 最適化を使ったときだけ「文字起こし後のテキスト」が設定した AI サービスに送られます（オフにできます）。音声そのものは決して外部に送られません。";
+"help.faq.privacy.body" = "音声は Mac で認識します。無料の AI 校正を使う場合は、文字起こしと整理の設定を送信します。校正前後の文は暗号化して 30 日間保存され、運営管理者が閲覧できます。録音は送信しません。";
 "help.faq.permission.title" = "どの権限が必要ですか？";
 "help.faq.permission.body" = "音声入力にはマイク権限が必要です。他のアプリへの文字挿入や、Power Mode が現在の URL を取得するにはアクセシビリティ権限が必要です。入力メソッドのタイピング自体にはアクセシビリティ権限は不要です。マイク権限は「音声入力」ページでテストできます。";
 "help.faq.relogin.title" = "なぜよくログアウト・再ログインを求められるのですか？";
@@ -396,13 +396,13 @@
 "permission.test.trigger" = "権限リクエストをトリガー";
 "permission.test.description" = "システム権限ダイアログをトリガーするためにマイクへのアクセスを試みます。\n\n権限ダイアログが表示されたら、「許可」をクリックしてください。";
 "permission.request.title" = "マイク権限をリクエスト";
-"permission.request.description" = "システムが権限リクエストダイアログを表示します。\n\nQechoがマイクにアクセスできるように「許可」をクリックしてください。";
+"permission.request.description" = "システムが権限リクエストダイアログを表示します。\n\nQEchoがマイクにアクセスできるように「許可」をクリックしてください。";
 "permission.granted.title" = "✅ マイク権限が付与されました";
 "permission.granted.description" = "マイク権限の付与に成功しました！\n\nこれで音声入力機能を使用できます。";
 "permission.already.granted.title" = "✅ マイク権限が付与されました";
 "permission.already.granted.description" = "すでにマイク権限が付与されています。\n\n音声入力機能を直接使用できます。";
 "permission.denied.title" = "⚠️ マイク権限が拒否されました";
-"permission.denied.description" = "音声入力機能にはマイク権限が必要です。\n\n次の手順で手動で権限を付与してください：\n1. \"システム設定\"を開く\n2. \"プライバシーとセキュリティ\" > \"マイク\"に移動\n3. Qechoを見つけてチェック";
+"permission.denied.description" = "音声入力機能にはマイク権限が必要です。\n\n次の手順で手動で権限を付与してください：\n1. \"システム設定\"を開く\n2. \"プライバシーとセキュリティ\" > \"マイク\"に移動\n3. QEchoを見つけてチェック";
 "continue" = "続ける";
 "great" = "素晴らしい";
 
@@ -437,15 +437,15 @@
 "about.app.museUploader.name" = "QPic";
 "about.app.museUploader.summary" = "Screenshots, image editing, and upload sharing.";
 "about.app.markReader.name" = "QMarkView";
-"about.app.markReader.summary" = "Clean Markdown reading.";
+"about.app.markReader.summary" = "Markdown を読みやすく表示。";
 "about.app.gitWise.name" = "MuseGit";
 "about.app.gitWise.summary" = "ローカル優先の Git とコード共同作業クライアント。";
 "about.app.veilPic.name" = "軽図";
 "about.app.veilPic.summary" = "スクリーンショット、画像編集、アップロード共有をひとつに。";
 "about.app.museMail.name" = "QMailMate";
-"about.app.museMail.summary" = "AI email writing, triage, summaries, and replies.";
+"about.app.museMail.summary" = "AI でメールの作成、振り分け、要約、返信をサポート。";
 "about.app.museMate.name" = "QNote";
-"about.app.museMate.summary" = "Light notes and Markdown writing.";
+"about.app.museMate.summary" = "手軽にメモや Markdown 文書を作成。";
 "about.copyright" = "著作権";
 "show.app" = "%@ を表示";
 
@@ -551,7 +551,7 @@
 "ime.install.button" = "インストールして有効化";
 "ime.reinstall.button" = "更新して再有効化";
 "ime.refresh" = "状態を更新";
-"ime.update.automatic" = "インストール済みの入力メソッドは軽語と一緒に更新され、有効・無効の設定が維持されます。";
+"ime.update.automatic" = "インストール済みの入力メソッドはQEcho と一緒に更新され、有効・無効の設定が維持されます。";
 "ime.update.failed" = "入力メソッドを更新できませんでした。状態を更新してから再試行してください。";
 "ime.hint" = "インストール後、メニューバーの入力メニュー（または システム設定 → キーボード → 入力ソース）で「Qecho IME」を選択してください。Qecho IME 選択中は、Rime エンジンによる入力（五筆・拼音ミックス対応）となり、音声テキストはシステム入力メソッド経由で確実に入力されます。インストール後に一覧に表示されない場合は、ログアウトして再ログインしてください。";
 "ime.scheme.label" = "入力方式";
@@ -598,21 +598,21 @@
 "ime.cand.preset.minimalMono" = "ミニマルモノ";
 "ime.cand.preset.bigReading" = "大きな文字";
 "ime.cand.preset.verticalInk" = "縦書き墨";
-"experience.ai.off" = "Off";
-"experience.ai.shortcut" = "AI shortcut only";
-"experience.ai.always" = "Every dictation";
-"experience.ai.empty" = "Empty AI response; recognition preserved.";
-"experience.retention.recent500" = "Latest 500 recordings (up to 5 GB)";
-"experience.retention.fiveGB" = "Up to 5 GB, oldest removed first";
-"experience.input.scheme" = "Input scheme";
-"experience.input.ranking" = "Candidate ordering";
-"experience.input.fixed" = "Fixed order";
-"experience.input.dynamic" = "Adaptive order";
-"experience.input.title" = "Typing preferences";
-"experience.input.rankingHint" = "Ordering and usage statistics are separate. Disable statistics in Privacy & Storage.";
-"experience.download.cancel" = "Cancel download";
-"experience.ai.trigger" = "Activation";
-"experience.ai.hint" = "Off disables AI for all voice shortcuts. Every dictation processes the complete utterance.";
+"experience.ai.off" = "オフ";
+"experience.ai.shortcut" = "AI ショートカットのみ";
+"experience.ai.always" = "毎回";
+"experience.ai.empty" = "AI からの応答が空のため、元の認識結果を使用しました。";
+"experience.retention.recent500" = "最新の録音 500 件（最大 5 GB）";
+"experience.retention.fiveGB" = "最大 5 GB（古い録音から削除）";
+"experience.input.scheme" = "中国語の入力方式";
+"experience.input.ranking" = "候補の表示順";
+"experience.input.fixed" = "固定";
+"experience.input.dynamic" = "使用頻度順";
+"experience.input.title" = "キーボード入力の設定";
+"experience.input.rankingHint" = "候補の表示順と使用履歴の記録は別々に設定できます。記録は「プライバシーと保存」で無効にできます。";
+"experience.download.cancel" = "ダウンロードをキャンセル";
+"experience.ai.trigger" = "AI 校正のタイミング";
+"experience.ai.hint" = "「オフ」では、どの音声ショートカットでも AI を使いません。「毎回」では話し終えた後に全文をまとめて校正します。";
 "experience.ai.provider" = "AI プロバイダー管理";
 "experience.ai.provider.select" = "音声校正プロバイダー";
 "experience.ai.provider.manage" = "プロバイダーを管理";
@@ -625,81 +625,81 @@
 "experience.ai.model.customPlaceholder" = "モデル ID を入力（例: gpt-4o-mini）";
 "experience.ai.model.apply" = "適用";
 "experience.ai.model.refreshHelp" = "選択中のプロバイダーから利用可能なモデル一覧を取得";
-"experience.ai.context" = "Allow short context from the active text field";
-"experience.ai.privacy" = "AI sends text and allowed context to the chosen service. Saving audio does not authorize uploading it.";
+"experience.ai.context" = "入力欄の前後の短いテキストを使用する";
+"experience.ai.privacy" = "選択したサービスにテキストと許可した範囲の前後の文を送信します。録音の保存を有効にしても音声は送信されません。";
 "experience.ai.title" = "起動条件とサービス";
-"experience.ai.prompt" = "Style and application rules";
-"experience.ai.rules" = "Use application rules";
-"experience.ai.editRules" = "Edit application rules";
-"experience.ai.rulesHint" = "Matching application rules override the global prompt. Tests and dictation share configuration resolution.";
-"experience.ai.rewrite" = "Allow AI shortcut to rewrite a selection or previous sentence";
-"experience.ai.test" = "Test processing";
-"experience.ai.testPlaceholder" = "Enter recognized text to test";
-"experience.ai.runTest" = "Test configuration";
-"experience.ai.unconfigured" = "Voice service unavailable. Check binding, endpoint and model.";
-"experience.audio.tooLarge" = "Recording exceeds 128 MB; saving skipped. Recognition continues.";
-"experience.audio.save" = "Save evaluation recordings";
-"experience.audio.privacy" = "Stored locally with no automatic upload. Existing recordings remain when disabled; delete them separately.";
-"experience.audio.policy" = "Retention policy";
-"experience.audio.limitHint" = "Oldest recordings are removed at the limit. Both policies cap storage at 5 GB, with 128 MB per recording.";
-"experience.audio.usage" = "Recordings and storage";
-"experience.audio.clear" = "Clear recordings and evaluation data";
-"experience.audio.clearConfirm" = "Delete all recordings, transcripts and annotations? This cannot be undone.";
+"experience.ai.prompt" = "校正スタイルとアプリ別ルール";
+"experience.ai.rules" = "アプリ別ルールを使用";
+"experience.ai.editRules" = "アプリ別ルールを編集";
+"experience.ai.rulesHint" = "一致するアプリ別ルールは共通のプロンプトより優先されます。テストと音声入力には同じ設定が適用されます。";
+"experience.ai.rewrite" = "AI ショートカットで選択範囲または直前の文を書き換える";
+"experience.ai.test" = "校正テスト";
+"experience.ai.testPlaceholder" = "テストする認識結果を入力";
+"experience.ai.runTest" = "設定をテスト";
+"experience.ai.unconfigured" = "校正サービスを利用できません。プロバイダー、接続先、モデルを確認してください。";
+"experience.audio.tooLarge" = "録音が 128 MB を超えたため保存しませんでした。音声認識は続行します。";
+"experience.audio.save" = "評価用に録音を保存";
+"experience.audio.privacy" = "この Mac にのみ保存され、自動送信されません。オフにしても既存の録音は残ります。不要な録音は別途削除してください。";
+"experience.audio.policy" = "保存方法";
+"experience.audio.limitHint" = "上限に達すると古い録音から削除します。どちらの設定でも合計 5 GB、1 件あたり 128 MB が上限です。";
+"experience.audio.usage" = "録音とストレージ";
+"experience.audio.clear" = "録音と評価データを削除";
+"experience.audio.clearConfirm" = "録音、文字起こし、注釈をすべて削除しますか？この操作は取り消せません。";
 "experience.audio.title" = "録音履歴";
-"experience.evaluation.hint" = "Listen and save a human reference. Recognition, correction and final output are kept separately.";
-"experience.evaluation.emptyText" = "No text recognized";
+"experience.evaluation.hint" = "録音を聞いて正しい内容を入力し、比較用に保存できます。認識結果、校正後の文、最終出力は個別に保存されます。";
+"experience.evaluation.emptyText" = "音声を認識できませんでした";
 "experience.evaluation.select" = "録音を選択";
-"experience.evaluation.play" = "Play recording";
-"experience.evaluation.stop" = "Stop playback";
-"experience.evaluation.raw" = "Raw recognition";
-"experience.evaluation.corrected" = "Rule correction";
-"experience.evaluation.final" = "Final output";
-"experience.evaluation.reference" = "Human reference";
-"experience.evaluation.saveReference" = "Save reference";
-"experience.evaluation.delete" = "Delete recording";
-"experience.evaluation.deleteConfirm" = "Delete recording and associated evaluation data?";
-"experience.onboarding.input" = "Typing";
-"experience.onboarding.appearance" = "Candidates";
-"experience.onboarding.voice" = "Voice";
-"experience.onboarding.ai" = "AI & data";
-"experience.onboarding.finish" = "Try it";
-"experience.onboarding.title" = "Set up QEcho";
-"experience.onboarding.enableVoice" = "Set up voice now";
-"experience.onboarding.voiceHint" = "Typing needs no speech model. Set up voice later if you prefer.";
-"experience.onboarding.microphone" = "Allow microphone";
-"experience.onboarding.try" = "Try typing";
-"experience.onboarding.tryPlaceholder" = "Select QEcho input, then type here";
-"experience.onboarding.tryHint" = "Select QEcho in the system input menu, or save settings and enable it later.";
-"experience.onboarding.voiceReady" = "Model downloaded. Try the voice shortcut.";
-"experience.onboarding.voiceLater" = "Speech model not configured. Typing remains available.";
-"experience.onboarding.downloading" = "Downloading; you can continue";
-"experience.onboarding.restart" = "Open setup again";
-"experience.appearance.advanced" = "Advanced appearance";
-"experience.voice.model" = "Speech model and download";
+"experience.evaluation.play" = "録音を再生";
+"experience.evaluation.stop" = "再生を停止";
+"experience.evaluation.raw" = "認識結果";
+"experience.evaluation.corrected" = "ルール適用後";
+"experience.evaluation.final" = "最終出力";
+"experience.evaluation.reference" = "比較用の正しいテキスト";
+"experience.evaluation.saveReference" = "比較用テキストを保存";
+"experience.evaluation.delete" = "録音を削除";
+"experience.evaluation.deleteConfirm" = "この録音と関連する評価データを削除しますか？";
+"experience.onboarding.input" = "文字入力";
+"experience.onboarding.appearance" = "変換候補";
+"experience.onboarding.voice" = "音声入力";
+"experience.onboarding.ai" = "AI とデータ";
+"experience.onboarding.finish" = "試してみる";
+"experience.onboarding.title" = "QEcho の初期設定";
+"experience.onboarding.enableVoice" = "音声入力を設定する";
+"experience.onboarding.voiceHint" = "キーボード入力には音声モデルは不要です。音声入力は後から設定できます。";
+"experience.onboarding.microphone" = "マイクの使用を許可";
+"experience.onboarding.try" = "入力を試す";
+"experience.onboarding.tryPlaceholder" = "Qecho IME に切り替えて、ここに入力してください";
+"experience.onboarding.tryHint" = "入力メニューから Qecho IME を選ぶか、設定を保存して後で有効にしてください。";
+"experience.onboarding.voiceReady" = "モデルの準備ができました。音声入力のショートカットをお試しください。";
+"experience.onboarding.voiceLater" = "音声モデルは未設定です。キーボード入力は使えます。";
+"experience.onboarding.downloading" = "ダウンロード中です。次に進めます。";
+"experience.onboarding.restart" = "初期設定をもう一度開く";
+"experience.appearance.advanced" = "外観の詳細設定";
+"experience.voice.model" = "音声モデルのダウンロードと管理";
 "experience.nav.input" = "入力と辞書";
 "experience.nav.appearance" = "候補ウインドウ";
 "experience.nav.history" = "入力履歴";
 "experience.nav.ai" = "AI テキスト処理";
 "experience.nav.privacy" = "プライバシーと保存";
 "experience.history.text" = "文字起こし履歴";
-"experience.privacy.learning" = "Candidate learning";
-"experience.privacy.recordCandidates" = "Record candidate usage statistics";
-"experience.privacy.learningHint" = "Controls statistics only. Adaptive ordering is set in Typing & Dictionary. Disabling statistics does not delete learned words.";
-"experience.privacy.other" = "Performance and more";
-"experience.model.downloadVerify" = "Download or verify selected model";
-"experience.model.ready" = "Model verified and loaded";
-"experience.model.failed" = "Model could not be loaded. Retry or check the files.";
-"experience.voice.correction" = "Local text correction";
-"experience.voice.correctLocally" = "Enable local correction rules";
-"experience.voice.correctionRules" = "Manage correction rules";
-"experience.voice.advanced" = "Advanced recognition";
-"experience.voice.ctc" = "CTC deduplication (experimental)";
+"experience.privacy.learning" = "変換候補の学習";
+"experience.privacy.recordCandidates" = "候補の使用状況を記録";
+"experience.privacy.learningHint" = "使用状況の記録のみを変更します。候補の表示順は「入力と辞書」で設定できます。オフにしても学習した単語は削除されません。";
+"experience.privacy.other" = "パフォーマンスとその他の設定";
+"experience.model.downloadVerify" = "選択したモデルをダウンロードまたは検証";
+"experience.model.ready" = "モデルの検証と読み込みが完了しました";
+"experience.model.failed" = "モデルを読み込めませんでした。もう一度試すか、ファイルを確認してください。";
+"experience.voice.correction" = "この Mac でのテキスト修正";
+"experience.voice.correctLocally" = "この Mac で修正ルールを適用";
+"experience.voice.correctionRules" = "修正ルールを管理";
+"experience.voice.advanced" = "音声認識の詳細設定";
+"experience.voice.ctc" = "CTC の重複除去（試験機能）";
 
 "experience.evaluation.noRecordings" = "録音履歴がありません";
 "settings.voice.shortcuts" = "ショートカットと起動方法";
 "settings.voice.shortcut.dictation" = "音声入力";
 "settings.voice.shortcut.ai" = "AI で処理する音声入力";
-"settings.voice.shortcut.aiHint" = "先に「AI テキスト処理」でサービスを設定してください。";
+"settings.voice.shortcut.aiHint" = "「AI 校正のタイミング」で「AI ショートカットのみ」または「毎回」を選択してください。";
 "settings.voice.recognition" = "音声認識";
 "settings.voice.waveform" = "録音オーバーレイ";
 "settings.voice.output" = "テキスト出力";
@@ -883,7 +883,8 @@
 "welcome.installed" = "音声モデルの準備完了";
 "welcome.later" = "あとで設定";
 "welcome.ready" = "音声入力の準備完了";
-"welcome.try" = "入力欄をクリックし、fn を押しながら話してください。離すとカーソル位置に入力されます。";
+"welcome.tryJapanese" = "認識言語は日本語です。今の入力ソースのまま、fn を押しながら「明日また会いましょう」と話してみてください。";
+"welcome.try" = "入力欄で fn を押しながら話し、指を離してください。";
 "welcome.disclosure" = "確認後、毎回テキストと整理設定を some.im または og.niuwoai.com に送信します。校正前後の文は暗号化して 30 日間保存され、運営管理者が閲覧できます。録音は送信しません。";
 "welcome.localHint" = "この Mac だけで認識します。AI 校正は「設定 → 音声入力」で有効にできます。";
 "welcome.preserved" = "音声入力の設定はそのままです。";
@@ -897,7 +898,7 @@
 "guide.menu" = "画面右上の入力メニューをクリック。";
 "guide.choose" = "Qecho IME を選択し、fn を押して話します。";
 "guide.keyboard" = "入力ソース設定を開く";
-"guide.path" = "表示されない場合は、システム設定 → キーボード → テキスト入力 → 編集 → ＋。";
+"guide.path" = "見つからない場合は「システム設定」→「キーボード」→「テキスト入力」→「編集」→「＋」から中国語の入力ソースを確認してください。";
 "guide.access" = "アクセシビリティ設定を開く";
 "guide.instead" = "Qecho IME を使う";
 "guide.setup" = "Qecho IME に切り替える";
@@ -906,8 +907,30 @@
 "guide.install" = "Qecho IME をインストールして有効にする";
 "guide.back" = "アクセシビリティに戻る";
 "guide.global" = "すべての入力ソースで fn を有効にする";
-"guide.optional" = "Qecho IME で文字も入力";
-"guide.accessHint" = "ほかの入力ソースでも fn を使うには「プライバシーとセキュリティ → アクセシビリティ」で QEcho を許可してください。自動で確認します。";
+"guide.optional" = "中国語のキーボード入力も使う";
+"guide.accessHint" = "ほかの入力ソースでも fn を使うには「プライバシーとセキュリティ」→「アクセシビリティ」で QEcho をオンにしてください。許可すると自動で次に進みます。";
 "guide.blocked" = "Qecho IME に切り替えるか、すべての入力ソースで fn を有効にしてください。";
 "guide.activeHint" = "fn は Qecho IME でのみ使えます。図のメニューで戻してください。";
 "guide.globalFailed" = "ショートカットを保存できません。再試行してください。";
+
+/* 機能紹介とモデル読み込み画面 */
+"feature.intro.skip" = "スキップ";
+"feature.intro.previous" = "戻る";
+"feature.intro.next" = "次へ";
+"feature.intro.start" = "使い始める";
+"feature.intro.speed.title" = "Mac で高速に文字起こし";
+"feature.intro.speed.description" = "音声モデルを一度ダウンロードすると、オフラインでも音声を認識できます。";
+"feature.intro.speed.highlight" = "音声認識は Mac 上で完結";
+"feature.intro.accuracy.title" = "自然な区切りで認識";
+"feature.intro.accuracy.description" = "話す速さや間に合わせて長い音声を分割します。";
+"feature.intro.accuracy.highlight" = "発話の間を検出";
+"feature.intro.smart.title" = "話しながら文字起こし";
+"feature.intro.smart.description" = "長い音声は録音中に少しずつ認識します。AI 校正は話し終えた後にまとめて行います。";
+"feature.intro.smart.highlight" = "話し終えた後の待ち時間を短縮";
+"feature.intro.multilang.title" = "5 言語に対応";
+"feature.intro.multilang.description" = "日本語、中国語、英語、韓国語、広東語を認識できます。言語の自動検出も選べます。";
+"feature.intro.multilang.highlight" = "認識言語は設定で変更可能";
+"feature.splash.speed.subtitle" = "Mac 上ですばやく認識";
+"feature.splash.accuracy.subtitle" = "話す間に合わせて音声を分割";
+"feature.splash.smart.subtitle" = "録音中に順次認識";
+"feature.splash.multilang.subtitle" = "日本語を含む 5 言語に対応";

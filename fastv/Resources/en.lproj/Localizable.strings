@@ -121,7 +121,7 @@
 "waveform.position.followCursor" = "Follow Cursor";
 "waveform.position.followCursor.hint" = "Floats next to your text cursor (falls back to mouse position if accessibility access is unavailable).";
 "recognition.language" = "Recognition Language";
-"default.language" = "Default Language";
+"default.language" = "Display language";
 "auto.detect" = "Auto Detect";
 "auto.detect.hint" = "Tip: If auto detection is inaccurate, we recommend explicitly selecting the language for better recognition";
 "chinese" = "Chinese";
@@ -223,7 +223,7 @@
 
 // Language Selection
 "select.language" = "Select Language";
-"language.description" = "This will be your default voice input language.";
+"language.description" = "Restart QEcho to apply changes. Set the spoken language separately under Speech Recognition.";
 
 // Model Download
 "model.download.status.preparing" = "Preparing download...";
@@ -1030,6 +1030,7 @@
 "welcome.installed" = "Speech model ready";
 "welcome.later" = "Set up later";
 "welcome.ready" = "Ready to dictate";
+"welcome.tryJapanese" = "Japanese recognition is on. Keep your current keyboard and hold fn to say “明日また会いましょう”.";
 "welcome.try" = "Click in a text field. Hold fn to speak, then release it to insert your words.";
 "welcome.disclosure" = "Once confirmed, each transcript and formatting preference goes to some.im or og.niuwoai.com for correction. Both text versions are encrypted and kept for 30 days, accessible to service admins. Audio stays on your Mac.";
 "welcome.localHint" = "Dictation stays on this Mac. Turn on AI correction later in Settings → Voice Input.";

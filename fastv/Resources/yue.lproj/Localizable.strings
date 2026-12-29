@@ -149,7 +149,7 @@
 "waveform.position.followCursor" = "跟住光標";
 "waveform.position.followCursor.hint" = "懸浮指示器跟住輸入光標走（冇輔助功能權限就用滑鼠位置兜底）。";
 "recognition.language" = "識別語言";
-"default.language" = "預設語言";
+"default.language" = "介面語言";
 "auto.detect" = "自動檢測";
 "auto.detect.hint" = "提示：如果自動檢測不準確，建議明確選擇對應的語言以獲得更好的識別效果";
 "chinese" = "中文";
@@ -251,7 +251,7 @@
 
 // 語言選擇
 "select.language" = "選擇語言";
-"language.description" = "這將是您語音輸入的預設語言。";
+"language.description" = "重新啟動輕語後生效。語音識別語言請喺「語音識別」設定。";
 
 // 模型下載
 "model.download.status.preparing" = "準備下載...";
@@ -879,6 +879,7 @@
 "welcome.installed" = "語音模型已就緒";
 "welcome.later" = "遲啲設定";
 "welcome.ready" = "可以開始講嘢喇";
+"welcome.tryJapanese" = "已開啟日語識別。唔使切換輸入法，撳住 fn 試講「明日また会いましょう」。";
 "welcome.try" = "點入輸入框，撳住 fn 講句說話，放手就會喺游標位置出字。";
 "welcome.disclosure" = "確認後，每次會將轉寫文字同整理選項傳去 some.im 或 og.niuwoai.com 校正。校正前後嘅文字會加密保存 30 日，營運管理員可以查看。錄音唔會上傳。";
 "welcome.localHint" = "淨係喺本機辨識語音。之後可以喺「設定 → 語音輸入」開啟 AI 校正。";

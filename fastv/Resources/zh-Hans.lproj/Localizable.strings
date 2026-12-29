@@ -121,7 +121,7 @@
 "waveform.position.followCursor" = "跟随光标";
 "waveform.position.followCursor.hint" = "悬浮指示器贴着输入光标移动（无辅助功能权限时回退到鼠标位置）。";
 "recognition.language" = "识别语言";
-"default.language" = "默认语言";
+"default.language" = "界面语言";
 "auto.detect" = "自动检测";
 "auto.detect.hint" = "提示：如果自动检测不准确，建议明确选择对应的语言以获得更好的识别效果";
 "chinese" = "中文";
@@ -223,7 +223,7 @@
 
 // 语言选择
 "select.language" = "选择语言";
-"language.description" = "这将是您语音输入的默认语言。";
+"language.description" = "重启轻语后生效。语音识别语言请在「语音识别」中设置。";
 
 // 模型下载
 "model.download.status.preparing" = "准备下载...";
@@ -1030,6 +1030,7 @@
 "welcome.installed" = "语音模型已就绪";
 "welcome.later" = "稍后设置";
 "welcome.ready" = "可以开始说话了";
+"welcome.tryJapanese" = "已启用日语识别。无需切换输入法，按住 fn 试说「明日また会いましょう」。";
 "welcome.try" = "在输入框里按住 fn，试着说一句「明天见」。";
 "welcome.disclosure" = "确认后，每次语音都会把转写文字和整理选项发给 some.im 或 og.niuwoai.com 纠错。校正前后的文字加密保存 30 天，运营管理员可查看。录音不上传。";
 "welcome.localHint" = "仅在本机识别语音。以后可以在「设置 → 语音输入」中开启 AI 纠错。";

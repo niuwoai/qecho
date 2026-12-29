@@ -99,6 +99,18 @@ struct DictationStreamTests {
         #expect(abs(stream.audioSeconds - 6.3) < 0.001)
     }
 
+    @Test func japaneseStreamKeepsEnglishWordBreaksAndJoinsKana() async {
+        var words = ["今日 は ", "いい 天気。 Mac ", "Book を 使い ます。"]
+        let stream = DictationStream(language: .ja) { _ in self.pieces(words.removeFirst(), start: 2) }
+        var live = ""
+        stream.onStableText = { live += $0 }
+        stream.enqueue(capture(1000), reason: .pause)
+        stream.enqueue(capture(1000), reason: .pause)
+        let final = await stream.finish(capture(500))
+        #expect(final == "今日はいい天気。 Mac Book を使います。")
+        #expect(live == final)
+    }
+
     @Test func immediateReleaseFlushesDeferredText() async {
         let stream = DictationStream(language: .zh) { _ in self.pieces("结尾", start: 85) }
         stream.enqueue(capture(6000), reason: .continuous)

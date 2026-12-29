@@ -31,6 +31,7 @@ struct OnboardingView: View {
             speed: downloader.downloadSpeed,
             showCorrection: endPreview != nil || workflow.needsInitialCorrectionChoice,
             inputMethodOnly: selected && !(trusted && globalAvailable),
+            recognizesJapanese: UserPreferences.shared.voiceInputLanguage == TranscriptLanguage.ja.rawValue,
             selected: selected, trusted: trusted, installing: installer.isInstalling,
             install: installAction, canEnableGlobal: trusted && endPreview == nil,
             setupError: shortcutError ?? installer.lastError,

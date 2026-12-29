@@ -8,6 +8,8 @@ final class DictationStream {
     typealias Decode = (VoiceRecording) async throws -> [DictationPiece]
     private let timing: VoiceStageTiming?
     private let decode: Decode
+    private let language: TranscriptLanguage
+    private var pendingJapaneseSpace = false
     private var task: Task<Void, Never>?
     private var closed = false
     private var cancelled = false
@@ -23,6 +25,7 @@ final class DictationStream {
 
     init(language: TranscriptLanguage, timing: VoiceStageTiming? = nil, decode: Decode? = nil) {
         self.timing = timing
+        self.language = language
         self.decode = decode ?? { recording in
             try await SpeechTranscriber.transcribeWindow(recording, language: language, timing: timing)
         }
@@ -121,6 +124,14 @@ final class DictationStream {
 
     private func commit(_ pieces: [DictationPiece], final: Bool) {
         var delta = DictationPiece.render(pieces, trim: false)
+        if language == .ja {
+            // 下一段的首字决定是否保留上一段末尾的英语分词空格。
+            let prefix = String(rawText.suffix(1))
+            delta = String(DictationPiece.japaneseText(prefix + (pendingJapaneseSpace ? " " : "") + delta)
+                .dropFirst(prefix.count))
+            pendingJapaneseSpace = !final && delta.last == " "
+            if pendingJapaneseSpace { delta.removeLast() }
+        }
         if (rawText.isEmpty || rawText.last == " ") && delta.first == " " { delta.removeFirst() }
         if final && delta.last == " " { delta.removeLast() }
         guard !delta.isEmpty else { return }

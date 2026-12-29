@@ -918,7 +918,7 @@ private static func handleShortcutPressedImmediate(shortcutType: ShortcutType = 
     let preferences = UserPreferences.shared
     let needsAI = InputExperiencePreferences.shared.aiTrigger.shouldProcess(isAIShortcut: shortcutType == .voiceInputWithAI)
     let session = VoiceInputSession(shortcutType: shortcutType, needsAI: needsAI,
-        language: TranscriptLanguage(rawValue: preferences.voiceInputLanguage) ?? .zh,
+        language: TranscriptLanguage(rawValue: preferences.voiceInputLanguage) ?? .auto,
         policy: VoiceTranscriptionPolicy(incrementalEnabled: preferences.enableIncrementalTranscription, needsAI: needsAI))
     voiceSessions[session.capture.id] = session
     session.silenceDetector.silenceThreshold = preferences.silenceThreshold

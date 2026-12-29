@@ -1,3 +1,6 @@
 /* Localized versions of Info.plist keys */
-CFBundleDisplayName = "Qecho";
+CFBundleDisplayName = "QEcho";
+CFBundleName = "QEcho";
+NSMicrophoneUsageDescription = "音声入力のためにマイクを使用します。音声認識はこの Mac で行います。";
+NSAppleEventsUsageDescription = "認識したテキストをほかのアプリの入力欄に挿入するために使用します。";
 

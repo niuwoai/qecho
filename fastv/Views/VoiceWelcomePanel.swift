@@ -42,6 +42,7 @@ struct VoiceWelcomePanel: View {
     var speed = ""
     var showCorrection = true
     var inputMethodOnly = false
+    var recognizesJapanese = false
     var selected = false
     var trusted = false
     var installing = false
@@ -87,7 +88,11 @@ struct VoiceWelcomePanel: View {
                 if phase.isPermission {
                     permissionRows
                 } else if phase == .ready {
-                    inputGuide
+                    if recognizesJapanese && !inputMethodOnly && !selected {
+                        DisclosureGroup("guide.optional") { inputGuide.padding(.top, 10) }
+                    } else {
+                        inputGuide
+                    }
                     readyOptions
                 } else if phase == .inputMethod {
                     inputGuide
@@ -111,7 +116,10 @@ struct VoiceWelcomePanel: View {
         case .microphone, .microphoneSettings: "welcome.micHint"
         case .accessibility: "guide.accessHint"
         case .inputMethod: trusted ? "guide.blocked" : "guide.native"
-        case .ready: inputMethodOnly ? "guide.activeHint" : "welcome.try"
+        case .ready:
+            if inputMethodOnly { "guide.activeHint" }
+            else if recognizesJapanese { "welcome.tryJapanese" }
+            else { "welcome.try" }
         }
     }
 
@@ -135,7 +143,7 @@ struct VoiceWelcomePanel: View {
             if selected {
                 Label("guide.selected", systemImage: "checkmark.circle.fill")
                     .font(.headline).foregroundStyle(.green)
-            } else if phase == .ready {
+            } else if phase == .ready && !recognizesJapanese {
                 Text("guide.optional").font(.headline)
             }
             if installing {

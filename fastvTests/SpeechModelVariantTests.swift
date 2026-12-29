@@ -9,8 +9,8 @@
 //  4. intra-op 线程数只用性能核——8 线程 + 自旋正是本次性能问题的元凶。
 //
 
-import Testing
 import Foundation
+import Testing
 @testable import musetype
 
 @Suite("语音模型变体")
@@ -116,14 +116,29 @@ struct SpeechModelVariantTests {
 
     // MARK: - 模型路径
 
-    @Test("两个变体落在同一目录下的不同文件")
+    @Test("全新下载不受界面语言影响")
     func fileURLsShareDirectory() {
-        let int8URL = SpeechModelLocator.fileURL(for: .int8)
-        let fp32URL = SpeechModelLocator.fileURL(for: .float32)
-        #expect(int8URL.deletingLastPathComponent() == SpeechModelLocator.modelDirectory())
-        #expect(fp32URL.deletingLastPathComponent() == SpeechModelLocator.modelDirectory())
-        #expect(int8URL != fp32URL)
-        #expect(SpeechModelLocator.modelDirectory().path.hasSuffix("Models/sensevoice-small"))
+        let support = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        for variant in SpeechModelVariant.allCases {
+            let path = SpeechModelLocator.fileURL(for: variant, in: support)
+            #expect(path.path == support.path + "/QEcho/Models/sensevoice-small/" + variant.fileName)
+        }
+    }
+
+    @Test("切换语言后仍能使用原来的模型", arguments: ["轻语", "輕語", "Qecho"])
+    func legacyModels(name: String) throws {
+        let support = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let directory = support.appendingPathComponent(name + "/Models/sensevoice-small")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: support) }
+        let file = directory.appendingPathComponent(SpeechModelVariant.int8.fileName)
+        try Data().write(to: file)
+        let handle = try FileHandle(forWritingTo: file)
+        defer { try? handle.close() }
+        try handle.truncate(atOffset: UInt64(SpeechModelVariant.int8.expectedByteSize))
+        let resolved = SpeechModelLocator.fileURL(for: .int8, in: support)
+        #expect(FileManager.default.fileExists(atPath: resolved.path))
+        #expect(resolved.path.lowercased() == file.path.lowercased())
     }
 }
 
