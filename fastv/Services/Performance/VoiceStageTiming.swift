@@ -41,6 +41,7 @@ nonisolated final class VoiceStageTiming: Sendable {
     }
 
     @TaskLocal static var active: VoiceStageTiming?
+    static let resumeInterval: TimeInterval = 300
     static var now: Double { PerformanceCPUTrigger.monotonicTime }
     private let state = OSAllocatedUnfairLock(initialState: State())
     let generation: Int
@@ -53,7 +54,7 @@ nonisolated final class VoiceStageTiming: Sendable {
         self.start = start
         self.generation = generation
         let idle = previousEnd.map { max(0, start - $0) }
-        let context = idle.map { $0 >= 300 ? "resumed" : "repeat" } ?? "first"
+        let context = idle.map { $0 >= Self.resumeInterval ? "resumed" : "repeat" } ?? "first"
         phase = (test ? "test." : "") + context + "." + model.phase.rawValue
         if let idle { add(.idle, seconds: idle) }
         if let ready = model.readyAt, ready <= start { add(.preloadAge, seconds: start - ready) }
@@ -69,6 +70,14 @@ nonisolated final class VoiceStageTiming: Sendable {
             value.model = model.variant
             if let load = model.load { value.durations[.load] = load }
             if let warmup = model.warmup { value.durations[.warmup] = warmup }
+        }
+    }
+
+    func recordRefresh(_ model: VoiceModelState) {
+        state.withLock { value in
+            value.model = model.variant
+            value.durations[.load] = nil
+            value.durations[.warmup] = model.warmup
         }
     }
 

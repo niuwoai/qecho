@@ -24,7 +24,12 @@
 "onboarding.complete.subtitle" = "按住快捷键开始说话，松开自动转写并插入到当前输入框。";
 "onboarding.complete.hint.shortcut" = "默认快捷键已设好（可在设置中改）";
 "onboarding.complete.hint.language" = "识别语言已按系统语言设置（设置可改）";
-"onboarding.complete.hint.ai" = "AI 优化默认关闭（设置中开启并填 API Key 即可启用）";
+"onboarding.complete.hint.ai" = "官方免费 AI 纠错，随时可以在「语音输入」里关闭。";
+"qecho.setup.title" = "免费 AI 纠错";
+"qecho.setup.summary" = "说完后，轻语帮你改错字、补标点、去掉口头禅。官方免费提供，无需 API 密钥。";
+"qecho.setup.choice" = "确认后才会联网纠错。选择「关闭」即可只在本机转写。以后可在「设置 → 语音输入」更改。";
+"qecho.setup.confirm" = "确认开启 AI 纠错";
+"qecho.setup.local" = "仅用本机转写";
 "onboarding.complete.hint.privacy" = "语音识别完全在本机完成，无需联网";
 "ok" = "确定";
 "cancel" = "取消";

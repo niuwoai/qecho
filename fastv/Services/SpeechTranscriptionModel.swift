@@ -44,12 +44,20 @@ actor SpeechTranscriptionModel {
 
     /// 预加载模型（应用启动、快捷键按下时调用，首次语音输入即可直接使用）
     /// - Returns: true 表示已加载或已缓存，false 表示跳过（无模型文件）
-    func preload() async -> Bool {
+    func preload(forVoiceInput: Bool = false, timing: VoiceStageTiming? = nil) async -> Bool {
         guard SpeechModelLocator.resolvedModelURL() != nil else {
             return false
         }
         if wrapper != nil, loadedVariant == SpeechModelLocator.resolvedVariant() {
-            warmUpIfNeeded()
+            let refresh = forVoiceInput && hasWarmedUp
+                && Self.shouldRefresh(variant: loadedVariant, lastUse: lastUseTime, now: Date())
+            if refresh {
+                // 仅在按键时触碰常驻权重。不能把启动时的加载耗时算到本次刷新。
+                let warming = VoiceModelState(phase: .warming, variant: loadedVariant)
+                VoiceModelState.current.withLock { $0 = warming }
+            }
+            warmUpIfNeeded(refresh: refresh)
+            if refresh { timing?.recordRefresh(VoiceModelState.current.withLock { $0 }) }
             return true
         }
         do {
@@ -60,6 +68,12 @@ actor SpeechTranscriptionModel {
             print("⚠️ [SpeechTranscriptionModel] 预加载失败: \(error)")
             return false
         }
+    }
+
+    /// 与性能报告的 resumed 窗口一致。大模型的额外推理可能挤占短句，维持原策略。
+    nonisolated static func shouldRefresh(variant: SpeechModelVariant?, lastUse: Date?, now: Date) -> Bool {
+        guard variant == .int8, let lastUse else { return false }
+        return now.timeIntervalSince(lastUse) >= VoiceStageTiming.resumeInterval
     }
 
     /// 当前加载的变体（未加载时为 nil），用于日志与设置页展示。
@@ -118,12 +132,15 @@ actor SpeechTranscriptionModel {
 
     /// 空跑一次推理，把 ONNX Runtime 的惰性分配（内存 arena、线程池、算子 kernel）提前做掉。
     /// 本机实测：加载后第一次推理 203ms，之后稳定在 69ms，这 130ms 全在用户第一次说话时付。
-    private func warmUpIfNeeded() {
-        guard !hasWarmedUp, let w = wrapper else { return }
+    private func warmUpIfNeeded(refresh: Bool = false) {
+        guard (!hasWarmedUp || refresh), let w = wrapper else { return }
         hasWarmedUp = true
         let warmUpStart = CFAbsoluteTimeGetCurrent()
         let warmStart = VoiceStageTiming.now
-        defer { recordReady(warmStart: warmStart) }
+        defer {
+            lastUseTime = Date()
+            recordReady(warmStart: warmStart)
+        }
         // 约 2 秒语音对应的帧数（16kHz、10ms 帧移、LFR 降采样 6 倍）。
         let frames = 34
         let dimension = 560
@@ -228,6 +245,7 @@ actor SpeechTranscriptionModel {
         let began = VoiceStageTiming.now
         defer {
             timing?.elapsed(.inference, since: began)
+            lastUseTime = Date()
             if !hasWarmedUp { hasWarmedUp = true; recordReady(warmStart: nil) }
         }
         let inputFeatures: [[[Float]]] = [features]

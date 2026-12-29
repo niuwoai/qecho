@@ -60,6 +60,34 @@ private final class ManualGate {
 @MainActor
 struct VoiceInputSessionCoordinatorTests {
 
+    @Test("收到最后一块后唤醒等待，仍由原会话封存一次")
+    func earlyWakeSealsCurrentCapture() async throws {
+        let source = FakeCaptureSource()
+        var now = 0.95
+        let coordinator = VoiceInputSessionCoordinator(source: source, clock: { now })
+        let session = VoiceCaptureSession(retainsCompleteRecording: true)
+        try coordinator.start(session)
+        source.onFirstAudioBuffer?(session.id)
+        source.onSessionAudioData?(session.id, 0.12, 0.1)
+        now = 1
+        _ = coordinator.releaseActive(tailBuffer: 0.3, silenceThreshold: 0.01)
+        let timer = try #require(session.captureTask)
+        for time in [1.05, 1.15] {
+            now = time
+            source.onSessionAudioData?(session.id, 0.002, 0.1)
+            #expect(!timer.isCancelled)
+        }
+        now = 1.25
+        source.onSessionAudioData?(UUID(), 0.002, 0.1)
+        #expect(!timer.isCancelled)
+        source.onSessionAudioData?(session.id, 0.002, 0.1)
+        #expect(timer.isCancelled)
+        let result = await timer.value
+        #expect(result?.sessionID == session.id)
+        #expect(coordinator.active == nil)
+        #expect(session.phase == .processing)
+    }
+
     private func makeCoordinator(_ source: FakeCaptureSource, timeout: TimeInterval = 2) -> VoiceInputSessionCoordinator {
         VoiceInputSessionCoordinator(source: source, firstFrameTimeout: timeout,
                                      waitForTail: { _ in }, waitForFirstFrame: { _ in })

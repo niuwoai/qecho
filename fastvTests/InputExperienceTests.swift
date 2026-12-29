@@ -3,6 +3,53 @@ import XCTest
 
 @MainActor
 final class InputExperienceTests: XCTestCase {
+    func testOnboardingDraftOnlyEnablesCorrectionOnConfirmation() throws {
+        let name = "InputExperienceTests-" + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        let prefs = InputExperiencePreferences(defaults: defaults)
+        let draft = InitialCorrectionChoice()
+        XCTAssertEqual(draft.trigger, .always)
+        XCTAssertTrue(prefs.needsInitialCorrectionChoice)
+        XCTAssertNil(VoiceAIConfiguration.resolve(preferences: prefs))
+        XCTAssertNil(defaults.object(forKey: "someIMCorrectionTrigger"))
+        XCTAssertEqual(InputExperiencePreferences(defaults: defaults).aiTrigger, .off)
+        prefs.confirmInitialCorrection(draft)
+        XCTAssertEqual(InputExperiencePreferences(defaults: defaults).aiTrigger, .always)
+        XCTAssertFalse(prefs.needsInitialCorrectionChoice)
+        XCTAssertFalse(prefs.performanceReportsEnabled)
+        XCTAssertFalse(prefs.retainAudio)
+    }
+
+    func testOnboardingRespectsLocalOnlyShortcutAndLaterChanges() throws {
+        for trigger in VoiceAITrigger.allCases {
+            let name = "InputExperienceTests-" + UUID().uuidString
+            let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+            defer { defaults.removePersistentDomain(forName: name) }
+            let prefs = InputExperiencePreferences(defaults: defaults)
+            prefs.confirmInitialCorrection(InitialCorrectionChoice(trigger: trigger))
+            let restored = InputExperiencePreferences(defaults: defaults)
+            XCTAssertFalse(restored.needsInitialCorrectionChoice)
+            restored.confirmInitialCorrection(InitialCorrectionChoice())
+            XCTAssertEqual(restored.aiTrigger, trigger)
+            restored.aiTrigger = .off
+            XCTAssertNil(VoiceAIConfiguration.resolve(preferences: restored))
+        }
+    }
+
+    func testExistingInstallAndDeveloperModesDoNotGetManagedOptIn() throws {
+        for key in ["hasCompletedOnboarding", "inputExperienceOnboardingVersion", "developerMode"] {
+            let name = "InputExperienceTests-" + UUID().uuidString
+            let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+            defer { defaults.removePersistentDomain(forName: name) }
+            defaults.set(1, forKey: key)
+            let prefs = InputExperiencePreferences(defaults: defaults)
+            XCTAssertFalse(prefs.needsInitialCorrectionChoice)
+            prefs.confirmInitialCorrection(InitialCorrectionChoice())
+            XCTAssertNil(defaults.object(forKey: "someIMCorrectionTrigger"))
+        }
+    }
+
     func testSmartSegmentationDefaultsToOff() {
         XCTAssertFalse(VoiceTranscriptionPolicy.defaultIncrementalEnabled)
     }
