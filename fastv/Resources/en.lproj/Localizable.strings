@@ -898,6 +898,7 @@
 "qecho.developer" = "Developer mode";
 "qecho.developer.hint" = "Use your own AI service and show models, prompts, app rules and MCP. Each mode remembers its own trigger.";
 "qecho.correction" = "AI correction";
+"welcome.structured" = "Structured formatting";
 "qecho.structured" = "Organize into paragraphs and lists";
 "qecho.correction.privacy" = "Transcription runs locally. When enabled, only the transcript and formatting choice go to either some.im or og.niuwoai.com. Originals and corrections are stored encrypted for 30 days and can be viewed by operations admins. Audio and field context stay on this Mac.";
 "qecho.correction.help" = "Choose when to correct text in Voice Input. QEcho fixes spelling and punctuation and can organize paragraphs. Offline, it keeps the local transcript.";
@@ -1002,3 +1003,58 @@
 "experience.ai.vocabulary.importTitle" = "Batch Import Words";
 "experience.ai.vocabulary.importHint" = "One entry per line. Supported formats:\n1) Word (auto-pinyin): 轻语\n2) Word: alias1, alias2\n3) Word | phonetic | alias1, alias2 | note";
 "experience.ai.vocabulary.importConfirm" = "Import";
+
+/* Voice model setup */
+"welcome.greeting" = "Welcome to QEcho";
+"welcome.hero1" = "Just speak.";
+"welcome.hero2" = "It’s typed.";
+"welcome.shortcut" = "Hold fn to speak. Release to type.";
+"welcome.intro" = "Download the speech model once to start dictating on your Mac.";
+"welcome.offline" = "On-device dictation";
+"welcome.offlineHint" = "Works offline. Audio stays on your Mac.";
+"welcome.freeHint" = "Fix typos and punctuation online. Optional, no account needed.";
+"welcome.download" = "Download model";
+"welcome.keyboard" = "Use keyboard only for now";
+"welcome.downloading" = "Downloading model";
+"welcome.verifying" = "Preparing dictation";
+"welcome.wait" = "QEcho will check and load the model automatically after download.";
+"welcome.failed" = "Model not ready";
+"welcome.retryHint" = "Check your connection and free disk space, then try again.";
+"welcome.retry" = "Retry download";
+"welcome.invalidFile" = "Model integrity check failed. Download again.";
+"welcome.mic" = "Allow microphone access";
+"welcome.micHint" = "QEcho needs the microphone to hear you. It records only when you start dictating.";
+"welcome.allowMic" = "Allow microphone";
+"welcome.access" = "Dictate in other apps";
+"welcome.accessHint" = "Enable QEcho in Privacy & Security → Accessibility for global shortcuts and text insertion. Skip if you only use the QEcho input source.";
+"welcome.installed" = "Speech model ready";
+"welcome.later" = "Set up later";
+"welcome.ready" = "Ready to dictate";
+"welcome.try" = "Click in a text field. Hold fn to speak, then release it to insert your words.";
+"welcome.disclosure" = "Once confirmed, each transcript and formatting preference goes to some.im or og.niuwoai.com for correction. Both text versions are encrypted and kept for 30 days, accessible to service admins. Audio stays on your Mac.";
+"welcome.localHint" = "Dictation stays on this Mac. Turn on AI correction later in Settings → Voice Input.";
+"welcome.preserved" = "Your existing voice settings are unchanged.";
+"welcome.confirm" = "Enable AI correction and start";
+"welcome.start" = "Get started";
+"welcome.loading" = "Loading the local model and vocabulary.";
+"welcome.imeOnly" = "Global shortcuts are off. Switch to the QEcho input source or allow Accessibility in System Settings.";
+
+/* Input source guide */
+"guide.name" = "Qecho IME";
+"guide.menu" = "Click the input menu at the top right of your screen.";
+"guide.choose" = "Choose Qecho IME, then hold fn to speak.";
+"guide.keyboard" = "Open Input Sources";
+"guide.path" = "If missing, go to System Settings → Keyboard → Text Input → Edit → +.";
+"guide.access" = "Open Accessibility Settings";
+"guide.instead" = "Use Qecho IME instead";
+"guide.setup" = "Switch to Qecho IME";
+"guide.native" = "With Qecho IME selected, hold fn to speak without Accessibility permission.";
+"guide.selected" = "Qecho IME is selected";
+"guide.install" = "Install and enable Qecho IME";
+"guide.back" = "Back to Accessibility";
+"guide.global" = "Enable fn for all input sources";
+"guide.optional" = "Want to type with Qecho IME too?";
+"guide.accessHint" = "Enable QEcho in Privacy & Security → Accessibility to use fn with other input sources. We’ll detect the change.";
+"guide.blocked" = "Global shortcuts are off. Switch to Qecho IME or enable fn for all input sources.";
+"guide.activeHint" = "fn works in Qecho IME only. Use the menu below to switch back.";
+"guide.globalFailed" = "Couldn’t save the shortcut. Try again.";

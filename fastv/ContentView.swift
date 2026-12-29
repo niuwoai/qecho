@@ -23,6 +23,7 @@ let isRunningUnderXCTest: Bool = {
 
 struct ContentView: View {
     @ObservedObject private var preferences = UserPreferences.shared
+    @State private var previewOnboarding = OnboardingView.previewRequested
 
     var body: some View {
         if isRunningUnderXCTest {
@@ -43,6 +44,8 @@ struct ContentView: View {
         Group {
             if !preferences.hasCompletedOnboarding {
                 OnboardingView()
+            } else if previewOnboarding {
+                OnboardingView(endPreview: { previewOnboarding = false })
             } else {
                 // 设置窗现在就是打开 App 看到的主窗口；测试输入框 / 统计 / 历史
                 // 已并入设置窗的「语音输入」tab。

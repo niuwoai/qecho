@@ -40,6 +40,14 @@ nonisolated enum SpeechModelVariant: String, CaseIterable, Sendable {
         }
     }
 
+    /// 与发布桶中模型文件对应的 SHA-256。更换权重需同步更新地址、大小和摘要。
+    var sha256: String {
+        switch self {
+        case .int8: return "21dc965f689a78d1604717bf561e40d5a236087c85a95584567835750549e822"
+        case .float32: return "e6cae166cba6ce6c4b7556706829e653e77a80ac33956f9bf7953f28daa52c01"
+        }
+    }
+
     /// 官方下载地址。
     var officialDownloadURL: String {
         switch self {

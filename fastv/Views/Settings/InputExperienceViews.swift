@@ -118,12 +118,13 @@ struct SpeechModelSettingsView: View {
             defer { checking = false }
             do {
                 if !SpeechModelLocator.isInstalled(variant) {
-                    try await downloader.downloadModel(baseURL: variant.officialDownloadURL) { _, _, _ in }
+                    try await downloader.downloadModel(variant)
                 }
                 ready = await SpeechTranscriptionModel.shared.preload()
                 UserPreferences.shared.isModelDownloaded = ready
                 if !ready { error = NSLocalizedString("experience.model.failed", comment: "") }
-            } catch { self.error = error.localizedDescription }
+            } catch is CancellationError { return }
+            catch { self.error = error.localizedDescription }
         }
     }
 }

@@ -1009,13 +1009,9 @@ class UserPreferences: ObservableObject {
         // Hugging Face Token 默认值
         huggingFaceToken = defaults.string(forKey: Keys.huggingFaceToken) ?? ""
 
-        // 检查模型是否已下载（在所有属性初始化之后）
-        isModelDownloaded = defaults.object(forKey: Keys.isModelDownloaded) as? Bool ?? false
-        // 如果标记为已下载，验证文件是否真的存在
-        if isModelDownloaded {
-            isModelDownloaded = verifyModelFilesExist()
-        }
-        
+        // 模型与内置词表分开存储，和实际推理使用同一个定位器。
+        isModelDownloaded = SpeechModelLocator.hasAnyModel()
+
         // 加载和迁移 AI 服务配置（在所有属性初始化之后）
         loadAIServiceConfig()
     }
@@ -1074,27 +1070,10 @@ class UserPreferences: ObservableObject {
         hasCompletedOnboarding = true
     }
     
-    /// 验证模型文件是否存在
-    func verifyModelFilesExist() -> Bool {
-        let modelDir = URL(fileURLWithPath: modelStoragePath)
-        let requiredFiles = ["model.onnx", "tokens.json", "config.yaml", "am.mvn"]
-        
-        for fileName in requiredFiles {
-            let fileURL = modelDir.appendingPathComponent(fileName)
-            if !FileManager.default.fileExists(atPath: fileURL.path) {
-                return false
-            }
-        }
-        return true
-    }
-    
-    /// 获取模型文件路径
     func getModelPath() -> URL? {
-        let modelDir = URL(fileURLWithPath: modelStoragePath)
-        let modelFile = modelDir.appendingPathComponent("model.onnx")
-        return FileManager.default.fileExists(atPath: modelFile.path) ? modelFile : nil
+        SpeechModelLocator.resolvedModelURL()
     }
-    
+
     func getTokensPath() -> URL? {
         let modelDir = URL(fileURLWithPath: modelStoragePath)
         let tokensFile = modelDir.appendingPathComponent("tokens.json")
