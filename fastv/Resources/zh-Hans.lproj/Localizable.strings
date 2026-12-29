@@ -898,6 +898,7 @@
 "qecho.developer" = "开发者模式";
 "qecho.developer.hint" = "开启后使用自选 AI 服务，显示模型、提示词、应用规则和 MCP 设置。两种模式分别保存 AI 触发方式。";
 "qecho.correction" = "AI 校正";
+"welcome.structured" = "结构化整理";
 "qecho.structured" = "分段整理，分条列出要点";
 "qecho.correction.privacy" = "语音在本机转写。启用 AI 校正后，仅向 some.im 或 og.niuwoai.com 其中一个入口发送转写文字和整理选项。校正前后文字加密保存 30 天，运营管理员可查看。录音和输入框内容留在本机。";
 "qecho.correction.help" = "在「语音输入」里选择何时校正。轻语会修正错字、补标点，也可以按意思分段。网络不可用时保留本地转写。";
@@ -1002,3 +1003,58 @@
 "experience.ai.vocabulary.importTitle" = "批量导入易错词";
 "experience.ai.vocabulary.importHint" = "每行一条，支持三种格式：\n1) 正确词（自动生成拼音），如：轻语\n2) 正确词：近音1、近音2，如：近音：间音、金音\n3) 正确词 | 读音 | 近音1、近音2 | 备注，如：Magpie | mai ge pai | 麦格派 | 本地网关";
 "experience.ai.vocabulary.importConfirm" = "导入";
+
+/* Voice model setup */
+"welcome.greeting" = "欢迎使用轻语";
+"welcome.hero1" = "开口说话，";
+"welcome.hero2" = "落字如飞。";
+"welcome.shortcut" = "按住 fn 说话，松开就出字。";
+"welcome.intro" = "首次使用只需下载一次语音模型。";
+"welcome.offline" = "在 Mac 上识别语音";
+"welcome.offlineHint" = "断网也能输入，录音留在本机。";
+"welcome.freeHint" = "自动改错字、补标点，可随时关闭。";
+"welcome.download" = "下载语音模型";
+"welcome.keyboard" = "稍后下载，先去设置";
+"welcome.downloading" = "正在下载语音模型";
+"welcome.verifying" = "正在准备语音识别";
+"welcome.wait" = "下载完成后，轻语会自动检查文件并加载模型。";
+"welcome.failed" = "模型还没准备好";
+"welcome.retryHint" = "检查网络连接和可用磁盘空间，然后重试。";
+"welcome.retry" = "重新下载";
+"welcome.invalidFile" = "模型文件校验失败，请重新下载。";
+"welcome.mic" = "允许轻语使用麦克风";
+"welcome.micHint" = "轻语只在你启动语音输入时录音，语音识别在本机完成。";
+"welcome.allowMic" = "允许使用麦克风";
+"welcome.access" = "在其他应用里输入";
+"welcome.accessHint" = "在「隐私与安全性 → 辅助功能」中允许轻语使用全局快捷键。只用轻语输入法时可跳过。";
+"welcome.installed" = "语音模型已就绪";
+"welcome.later" = "稍后设置";
+"welcome.ready" = "可以开始说话了";
+"welcome.try" = "在输入框里按住 fn，试着说一句「明天见」。";
+"welcome.disclosure" = "确认后，每次语音都会把转写文字和整理选项发给 some.im 或 og.niuwoai.com 纠错。校正前后的文字加密保存 30 天，运营管理员可查看。录音不上传。";
+"welcome.localHint" = "仅在本机识别语音。以后可以在「设置 → 语音输入」中开启 AI 纠错。";
+"welcome.preserved" = "已保留你原来的语音输入设置。";
+"welcome.confirm" = "开启 AI 纠错并开始使用";
+"welcome.start" = "开始使用";
+"welcome.loading" = "正在加载本地语音模型和词表。";
+"welcome.imeOnly" = "未授权全局快捷键。请先切换到轻语输入法，或在系统设置中允许轻语使用辅助功能。";
+
+/* Input source guide */
+"guide.name" = "轻语输入法";
+"guide.menu" = "点屏幕右上角的输入法图标。";
+"guide.choose" = "选择「轻语输入法」，按住 fn 说话。";
+"guide.keyboard" = "打开系统输入法设置";
+"guide.path" = "找不到？系统设置 → 键盘 → 文字输入 → 编辑 → ＋";
+"guide.access" = "打开辅助功能设置";
+"guide.instead" = "改用轻语输入法";
+"guide.setup" = "切换到轻语输入法";
+"guide.native" = "选中轻语输入法后，按住 fn 就能说话，无需辅助功能权限。";
+"guide.selected" = "已选中轻语输入法";
+"guide.install" = "安装并启用轻语输入法";
+"guide.back" = "返回辅助功能授权";
+"guide.global" = "在所有输入法中启用 fn";
+"guide.optional" = "也想用轻语打字？";
+"guide.accessHint" = "在「隐私与安全性 → 辅助功能」中打开轻语，才能在其他输入法下按 fn 说话。授权后会自动检测。";
+"guide.blocked" = "全局快捷键未开启。请切换到轻语输入法，或允许在所有输入法中使用 fn。";
+"guide.activeHint" = "当前仅在轻语输入法下响应 fn。切换输入法后，请按下图切回来。";
+"guide.globalFailed" = "无法保存快捷键设置，请重试。";

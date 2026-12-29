@@ -74,6 +74,10 @@ struct InputMethodSettingsSection: View {
                 }
             }
 
+            DisclosureGroup("guide.setup") {
+                InputSourceGuide().padding(.vertical, 8)
+            }
+
             Text(NSLocalizedString("ime.shortcuts.hint", comment: ""))
                 .font(.caption)
                 .foregroundStyle(.secondary)
@@ -88,7 +92,11 @@ struct InputMethodSettingsSection: View {
                 .foregroundStyle(.secondary)
         }
         .onAppear {
+            installer.refresh()
             imeSettings.reload()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            installer.refresh()
         }
     }
 

@@ -10,6 +10,7 @@ final class InputExperienceTests: XCTestCase {
         let prefs = InputExperiencePreferences(defaults: defaults)
         let draft = InitialCorrectionChoice()
         XCTAssertEqual(draft.trigger, .always)
+        XCTAssertFalse(draft.structured)
         XCTAssertTrue(prefs.needsInitialCorrectionChoice)
         XCTAssertNil(VoiceAIConfiguration.resolve(preferences: prefs))
         XCTAssertNil(defaults.object(forKey: "someIMCorrectionTrigger"))
@@ -19,6 +20,26 @@ final class InputExperienceTests: XCTestCase {
         XCTAssertFalse(prefs.needsInitialCorrectionChoice)
         XCTAssertFalse(prefs.performanceReportsEnabled)
         XCTAssertFalse(prefs.retainAudio)
+    }
+
+    func testStructuredChoicePersistsOnlyWithCorrectionAndCannotBeOverwritten() throws {
+        for trigger in [VoiceAITrigger.off, .always] {
+            let name = "InputExperienceTests-" + UUID().uuidString
+            let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+            defer { defaults.removePersistentDomain(forName: name) }
+            let prefs = InputExperiencePreferences(defaults: defaults)
+            prefs.confirmInitialCorrection(InitialCorrectionChoice(trigger: trigger, structured: true))
+            let restored = InputExperiencePreferences(defaults: defaults)
+            restored.confirmInitialCorrection(InitialCorrectionChoice())
+            XCTAssertEqual(restored.structuredCorrection, trigger == .always)
+            if trigger == .off {
+                XCTAssertNil(VoiceAIConfiguration.resolve(preferences: restored))
+            } else if case .managed(let structured) = VoiceAIConfiguration.resolve(preferences: restored) {
+                XCTAssertTrue(structured)
+            } else {
+                XCTFail("Expected managed correction")
+            }
+        }
     }
 
     func testOnboardingRespectsLocalOnlyShortcutAndLaterChanges() throws {

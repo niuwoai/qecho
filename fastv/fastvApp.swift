@@ -640,27 +640,10 @@ struct fastvApp: App {
         }
         voiceInputDidSetup = true
 
-        // 请求麦克风权限（异步，不阻塞）
-        Task { @MainActor in
-            requestMicrophonePermission()
-        }
-
-        // 请求辅助功能权限（异步，不阻塞）
-        Task { @MainActor in
-            let hasAccessibility = TextInsertionService.checkAccessibilityPermission()
-            if hasAccessibility {
-                print("✅ [fastvApp] 辅助功能权限已授权")
-            } else if BackgroundLaunchController.shared.isBackgroundLaunch {
-                // 静默启动是输入法拉起来的，用户没主动开 App，这时候弹系统授权框属于骚扰。
-                // 改由菜单栏图标警示 + AccessibilityTrustWatcher 等待授权。
-                print("⚠️ [fastvApp] 静默启动且未获辅助功能权限，改由菜单栏提示引导授权")
-            } else {
-                print("⚠️ [fastvApp] 辅助功能权限未授权，请求权限...")
-                print("💡 [fastvApp] 提示：系统将弹出权限请求对话框，请点击'打开系统偏好设置'")
-                let appName = NSLocalizedString("app.name", comment: "")
-                print("💡 [fastvApp] 然后在'系统设置 > 隐私与安全性 > 辅助功能'中找到 \(appName) 并勾选")
-                TextInsertionService.requestAccessibilityPermission()
-            }
+        // 新用户先看到下载页。授权由引导按需触发，不在启动时叠加两个系统弹窗。
+        if UserPreferences.shared.hasCompletedOnboarding, !OnboardingView.previewRequested,
+           UserDefaults.standard.integer(forKey: "inputExperienceOnboardingVersion") < OnboardingView.version {
+            requestVoicePermissions()
         }
 
         // 启动 IME 原生热键桥接服务端：轻语输入法内按 Fn 可直接经 IMKit 通道送达，无需辅助功能权限
@@ -691,6 +674,31 @@ struct fastvApp: App {
 
         // 监听设置变化（由 AppDelegate 转发）
         setupShortcutConfigObserver()
+    }
+
+    private static func requestVoicePermissions() {
+        // 请求麦克风权限（异步，不阻塞）
+        Task { @MainActor in
+            requestMicrophonePermission()
+        }
+
+        // 请求辅助功能权限（异步，不阻塞）
+        Task { @MainActor in
+            let hasAccessibility = TextInsertionService.checkAccessibilityPermission()
+            if hasAccessibility {
+                print("✅ [fastvApp] 辅助功能权限已授权")
+            } else if BackgroundLaunchController.shared.isBackgroundLaunch {
+                // 静默启动是输入法拉起来的，用户没主动开 App，这时候弹系统授权框属于骚扰。
+                // 改由菜单栏图标警示 + AccessibilityTrustWatcher 等待授权。
+                print("⚠️ [fastvApp] 静默启动且未获辅助功能权限，改由菜单栏提示引导授权")
+            } else {
+                print("⚠️ [fastvApp] 辅助功能权限未授权，请求权限...")
+                print("💡 [fastvApp] 提示：系统将弹出权限请求对话框，请点击'打开系统偏好设置'")
+                let appName = NSLocalizedString("app.name", comment: "")
+                print("💡 [fastvApp] 然后在'系统设置 > 隐私与安全性 > 辅助功能'中找到 \(appName) 并勾选")
+                TextInsertionService.requestAccessibilityPermission()
+            }
+        }
     }
 
     /// 辅助功能权限刚授权：强制重新注册全局监听，并刷新菜单栏就绪状态

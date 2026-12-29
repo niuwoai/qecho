@@ -747,6 +747,7 @@
 "qecho.developer" = "開發者模式";
 "qecho.developer.hint" = "開啟後使用自選 AI 服務，顯示模型、提示詞、應用程式規則同 MCP。兩個模式分開儲存 AI 觸發方式。";
 "qecho.correction" = "AI 校正";
+"welcome.structured" = "結構化整理";
 "qecho.structured" = "分段整理，逐項列出要點";
 "qecho.correction.privacy" = "語音喺本機轉寫。開啟 AI 校正後，只會將轉寫文字同整理選項傳送去 some.im 或 og.niuwoai.com 其中一個入口。校正前後嘅文字會加密保存 30 日，營運管理員可以查看。錄音同輸入框內容會留喺本機。";
 "qecho.correction.help" = "喺「語音輸入」揀幾時校正。輕語會改錯字、加標點，亦可以按意思分段。冇網絡時保留本機轉寫。";
@@ -851,3 +852,58 @@
 "experience.ai.vocabulary.importTitle" = "批量匯入易錯詞";
 "experience.ai.vocabulary.importHint" = "每行一條，支援三種格式：\n1) 正確詞（自動生成拼音）\n2) 正確詞：近音1、近音2\n3) 正確詞 | 讀音 | 近音1、近音2 | 備註";
 "experience.ai.vocabulary.importConfirm" = "匯入";
+
+/* Voice model setup */
+"welcome.greeting" = "輕語歡迎你";
+"welcome.hero1" = "開口講，";
+"welcome.hero2" = "即刻有字。";
+"welcome.shortcut" = "撳住 fn 講嘢，放手就出字。";
+"welcome.intro" = "首次使用要下載一次語音模型，之後打開輕語就用得。";
+"welcome.offline" = "喺 Mac 上辨識語音";
+"welcome.offlineHint" = "冇網絡都可以輸入，錄音留喺本機。";
+"welcome.freeHint" = "自動改錯字、加標點。自由選用，唔使註冊。";
+"welcome.download" = "下載語音模型";
+"welcome.keyboard" = "暫時淨係用鍵盤輸入";
+"welcome.downloading" = "下載緊語音模型";
+"welcome.verifying" = "準備緊語音辨識";
+"welcome.wait" = "下載完，輕語會自動檢查檔案同載入模型。";
+"welcome.failed" = "模型未準備好";
+"welcome.retryHint" = "檢查網絡連線同可用磁碟空間，再試一次。";
+"welcome.retry" = "重新下載";
+"welcome.invalidFile" = "模型檔案驗證失敗，請重新下載。";
+"welcome.mic" = "允許輕語使用咪高峰";
+"welcome.micHint" = "輕語需要咪高峰先聽到你講嘢。只會喺啟動語音輸入時錄音。";
+"welcome.allowMic" = "允許使用咪高峰";
+"welcome.access" = "喺其他 App 輸入";
+"welcome.accessHint" = "喺「私隱與保安 → 輔助使用」開啟輕語，就可以用全域快捷鍵輸入。淨用輕語輸入法可以略過。";
+"welcome.installed" = "語音模型已就緒";
+"welcome.later" = "遲啲設定";
+"welcome.ready" = "可以開始講嘢喇";
+"welcome.try" = "點入輸入框，撳住 fn 講句說話，放手就會喺游標位置出字。";
+"welcome.disclosure" = "確認後，每次會將轉寫文字同整理選項傳去 some.im 或 og.niuwoai.com 校正。校正前後嘅文字會加密保存 30 日，營運管理員可以查看。錄音唔會上傳。";
+"welcome.localHint" = "淨係喺本機辨識語音。之後可以喺「設定 → 語音輸入」開啟 AI 校正。";
+"welcome.preserved" = "保留咗你原本嘅語音輸入設定。";
+"welcome.confirm" = "確認開啟 AI 校正並開始";
+"welcome.start" = "開始使用";
+"welcome.loading" = "載入緊本機語音模型同詞表。";
+"welcome.imeOnly" = "未開啟全域快捷鍵。請切換到輕語輸入法，或喺系統設定允許輕語使用輔助使用。";
+
+/* Input source guide */
+"guide.name" = "輕語輸入法";
+"guide.menu" = "撳畫面右上角嘅輸入法圖示。";
+"guide.choose" = "揀「輕語輸入法」，撳住 fn 講嘢。";
+"guide.keyboard" = "打開系統輸入法設定";
+"guide.path" = "搵唔到？系統設定 → 鍵盤 → 文字輸入 → 編輯 → ＋";
+"guide.access" = "打開輔助使用設定";
+"guide.instead" = "改用輕語輸入法";
+"guide.setup" = "轉用輕語輸入法";
+"guide.native" = "揀咗輕語輸入法，撳住 fn 就可以講嘢，唔使輔助使用權限。";
+"guide.selected" = "已揀輕語輸入法";
+"guide.install" = "安裝並啟用輕語輸入法";
+"guide.back" = "返回輔助使用授權";
+"guide.global" = "所有輸入法都用 fn";
+"guide.optional" = "想用輕語打字？";
+"guide.accessHint" = "喺「私隱與保安 → 輔助使用」開啟輕語，先可以喺其他輸入法撳 fn 講嘢。授權後會自動檢查。";
+"guide.blocked" = "全域快捷鍵未開。請揀輕語輸入法，或者喺所有輸入法開啟 fn。";
+"guide.activeHint" = "而家淨係喺輕語輸入法先用到 fn。可以照圖切換返嚟。";
+"guide.globalFailed" = "儲存唔到快捷鍵設定，請再試。";

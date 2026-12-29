@@ -751,6 +751,7 @@
 "qecho.developer" = "開発者モード";
 "qecho.developer.hint" = "独自の AI サービスを使用し、モデル、プロンプト、アプリ別ルールと MCP を表示します。起動条件はモードごとに保存されます。";
 "qecho.correction" = "AI 校正";
+"welcome.structured" = "文章の構造化";
 "qecho.structured" = "段落や箇条書きに整理";
 "qecho.correction.privacy" = "音声は Mac 上で文字起こしします。校正を有効にすると、文字起こしと整理の設定だけを some.im または og.niuwoai.com のどちらかに送信します。校正前後の文は暗号化して 30 日間保存され、運用管理者が閲覧できます。音声や入力欄の内容は送信しません。";
 "qecho.correction.help" = "「音声入力」で校正のタイミングを選択します。誤字や句読点を直し、必要に応じて段落を整理します。オフライン時は元の文を保持します。";
@@ -855,3 +856,58 @@
 "experience.ai.vocabulary.importTitle" = "一括インポート";
 "experience.ai.vocabulary.importHint" = "1 行に 1 件ずつ入力します：\n1) 正しい表記\n2) 正しい表記：類似音1、類似音2\n3) 正しい表記 | 読み | 類似音1、類似音2 | メモ";
 "experience.ai.vocabulary.importConfirm" = "インポート";
+
+/* Voice model setup */
+"welcome.greeting" = "QEcho へようこそ";
+"welcome.hero1" = "話すだけで、";
+"welcome.hero2" = "文字になる。";
+"welcome.shortcut" = "fn を押したまま話し、離すと入力。";
+"welcome.intro" = "最初に一度だけ音声モデルをダウンロードしてください。";
+"welcome.offline" = "Mac 上で音声認識";
+"welcome.offlineHint" = "オフラインでも使えます。音声は Mac 内に留まります。";
+"welcome.freeHint" = "誤字や句読点をオンラインで修正。登録不要で、利用は任意です。";
+"welcome.download" = "モデルをダウンロード";
+"welcome.keyboard" = "今はキーボードのみ使う";
+"welcome.downloading" = "ダウンロード中";
+"welcome.verifying" = "音声認識を準備中";
+"welcome.wait" = "完了後にファイルを確認し、モデルを自動で読み込みます。";
+"welcome.failed" = "モデルを準備できません";
+"welcome.retryHint" = "接続と空き容量を確認して、再試行してください。";
+"welcome.retry" = "再ダウンロード";
+"welcome.invalidFile" = "ファイルの検証に失敗しました。もう一度ダウンロードしてください。";
+"welcome.mic" = "マイクの使用を許可";
+"welcome.micHint" = "音声入力にマイクが必要です。入力を開始したときだけ録音します。";
+"welcome.allowMic" = "マイクを許可";
+"welcome.access" = "ほかのアプリで入力";
+"welcome.accessHint" = "「プライバシーとセキュリティ → アクセシビリティ」で QEcho を許可すると、ほかのアプリでも入力できます。QEcho 入力ソースのみ使う場合は不要です。";
+"welcome.installed" = "音声モデルの準備完了";
+"welcome.later" = "あとで設定";
+"welcome.ready" = "音声入力の準備完了";
+"welcome.try" = "入力欄をクリックし、fn を押しながら話してください。離すとカーソル位置に入力されます。";
+"welcome.disclosure" = "確認後、毎回テキストと整理設定を some.im または og.niuwoai.com に送信します。校正前後の文は暗号化して 30 日間保存され、運営管理者が閲覧できます。録音は送信しません。";
+"welcome.localHint" = "この Mac だけで認識します。AI 校正は「設定 → 音声入力」で有効にできます。";
+"welcome.preserved" = "音声入力の設定はそのままです。";
+"welcome.confirm" = "AI 校正を有効にして開始";
+"welcome.start" = "使い始める";
+"welcome.loading" = "音声モデルと辞書を読み込んでいます。";
+"welcome.imeOnly" = "グローバルショートカットは無効です。QEcho 入力ソースに切り替えるか、アクセシビリティを許可してください。";
+
+/* Input source guide */
+"guide.name" = "Qecho IME";
+"guide.menu" = "画面右上の入力メニューをクリック。";
+"guide.choose" = "Qecho IME を選択し、fn を押して話します。";
+"guide.keyboard" = "入力ソース設定を開く";
+"guide.path" = "表示されない場合は、システム設定 → キーボード → テキスト入力 → 編集 → ＋。";
+"guide.access" = "アクセシビリティ設定を開く";
+"guide.instead" = "Qecho IME を使う";
+"guide.setup" = "Qecho IME に切り替える";
+"guide.native" = "Qecho IME なら、アクセシビリティの許可なしで fn を押して話せます。";
+"guide.selected" = "Qecho IME を選択中";
+"guide.install" = "Qecho IME をインストールして有効にする";
+"guide.back" = "アクセシビリティに戻る";
+"guide.global" = "すべての入力ソースで fn を有効にする";
+"guide.optional" = "Qecho IME で文字も入力";
+"guide.accessHint" = "ほかの入力ソースでも fn を使うには「プライバシーとセキュリティ → アクセシビリティ」で QEcho を許可してください。自動で確認します。";
+"guide.blocked" = "Qecho IME に切り替えるか、すべての入力ソースで fn を有効にしてください。";
+"guide.activeHint" = "fn は Qecho IME でのみ使えます。図のメニューで戻してください。";
+"guide.globalFailed" = "ショートカットを保存できません。再試行してください。";
