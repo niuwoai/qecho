@@ -24,7 +24,12 @@
 "onboarding.complete.subtitle" = "Hold the shortcut and start talking. Release it, and the transcribed text drops into your current input.";
 "onboarding.complete.hint.shortcut" = "Default shortcut is configured (changeable in Settings)";
 "onboarding.complete.hint.language" = "Recognition language follows your system language (changeable in Settings)";
-"onboarding.complete.hint.ai" = "AI polishing is off by default (enable it in Settings with your API key)";
+"onboarding.complete.hint.ai" = "You can turn off free AI correction in Voice Input anytime.";
+"qecho.setup.title" = "Free AI correction";
+"qecho.setup.summary" = "After dictation, QEcho fixes typos, adds punctuation and removes filler words for free. No API key required.";
+"qecho.setup.choice" = "Online correction starts only after you confirm. Choose Off for local transcription only. You can change this in Settings → Voice Input.";
+"qecho.setup.confirm" = "Confirm and enable AI correction";
+"qecho.setup.local" = "Use local transcription only";
 "onboarding.complete.hint.privacy" = "Speech recognition runs entirely on this device — no network required";
 "ok" = "OK";
 "cancel" = "Cancel";

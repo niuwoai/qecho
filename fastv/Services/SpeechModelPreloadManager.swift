@@ -79,12 +79,12 @@ final class SpeechModelPreloadManager {
 
     /// 快捷键按下时的轻量预热。
     /// 模型可能因长时间空闲被卸载；这里不展示启动屏，只尽早把加载工作与用户说话时间重叠。
-    func warmUpForImmediateVoiceInput() {
+    func warmUpForImmediateVoiceInput(timing: VoiceStageTiming? = nil) {
         guard !isPreloading, interactiveWarmUpTask == nil else { return }
 
         interactiveWarmUpTask = Task.detached(priority: .userInitiated) {
             let startTime = CFAbsoluteTimeGetCurrent()
-            let loaded = await SpeechTranscriptionModel.shared.preload()
+            let loaded = await SpeechTranscriptionModel.shared.preload(forVoiceInput: true, timing: timing)
             let duration = CFAbsoluteTimeGetCurrent() - startTime
 
             await MainActor.run {

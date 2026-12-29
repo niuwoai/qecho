@@ -15,6 +15,9 @@ struct OnboardingView: View {
     @AppStorage("inputExperienceWantsVoice") private var wantsVoice = false
     @ObservedObject private var preferences = UserPreferences.shared
     @ObservedObject private var downloader = ModelDownloader.shared
+    @ObservedObject private var workflow = InputExperiencePreferences.shared
+    @State private var correction = InitialCorrectionChoice()
+    private let correctionStep = 3
     @State private var testText = ""
     private let steps = ["experience.onboarding.input", "experience.onboarding.appearance",
                          "experience.onboarding.voice", "experience.onboarding.ai", "experience.onboarding.finish"]
@@ -53,8 +56,12 @@ struct OnboardingView: View {
                                     }
                                 }
                             }
-                        case 3:
-                            AITriggerSection()
+                        case correctionStep:
+                            if workflow.needsInitialCorrectionChoice {
+                                initialCorrectionSection
+                            } else {
+                                AITriggerSection()
+                            }
                             AudioRetentionSection()
                         default:
                             InputMethodSettingsSection()
@@ -76,7 +83,10 @@ struct OnboardingView: View {
                         ProgressView(value: downloader.downloadProgress).frame(width: 100)
                         Text("experience.onboarding.downloading").font(.caption)
                     }
-                    Button(currentStep == steps.count - 1 ? "onboarding.complete" : "onboarding.next") {
+                    Button(advanceTitle) {
+                        if currentStep == correctionStep {
+                            workflow.confirmInitialCorrection(correction)
+                        }
                         if currentStep == steps.count - 1 {
                             preferences.markOnboardingCompleted()
                             UserDefaults.standard.set(1, forKey: "inputExperienceOnboardingVersion")
@@ -87,7 +97,33 @@ struct OnboardingView: View {
                 }.padding(20)
             }
             .frame(minWidth: 800, idealWidth: 960, minHeight: 640, idealHeight: 720)
-            .onAppear { currentStep = min(max(currentStep, 0), steps.count - 1) }
+            .onAppear {
+                let lastStep = workflow.needsInitialCorrectionChoice ? correctionStep : steps.count - 1
+                currentStep = min(max(currentStep, 0), lastStep)
+            }
+        }
+    }
+
+    private var advanceTitle: LocalizedStringKey {
+        if currentStep == correctionStep && workflow.needsInitialCorrectionChoice {
+            return correction.trigger == .off ? "qecho.setup.local" : "qecho.setup.confirm"
+        }
+        return currentStep == steps.count - 1 ? "onboarding.complete" : "onboarding.next"
+    }
+
+    private var initialCorrectionSection: some View {
+        Section("qecho.setup.title") {
+            Text("qecho.setup.summary").fixedSize(horizontal: false, vertical: true)
+            Picker("experience.ai.trigger", selection: $correction.trigger) {
+                ForEach(VoiceAITrigger.allCases) { trigger in
+                    Text(NSLocalizedString(trigger.titleKey, comment: "")).tag(trigger)
+                }
+            }.pickerStyle(.segmented)
+            if correction.trigger != .off {
+                Toggle("qecho.structured", isOn: $correction.structured)
+            }
+            Text("qecho.correction.privacy").fixedSize(horizontal: false, vertical: true)
+            Text("qecho.setup.choice").foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
     }
 }

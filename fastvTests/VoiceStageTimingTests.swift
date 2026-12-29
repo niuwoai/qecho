@@ -3,6 +3,18 @@ import Testing
 @testable import musetype
 
 struct VoiceStageTimingTests {
+    @Test func refreshReportsCurrentWarmupWithoutOldLoad() throws {
+        let model = VoiceModelState(phase: .ready, variant: .int8, load: 2, warmup: 0.15, readyAt: 5)
+        let timing = VoiceStageTiming(at: 405, previousEnd: nil, generation: 0, model: model)
+        timing.recordRefresh(VoiceModelState(phase: .ready, variant: .int8, warmup: 0.073, readyAt: 405.073))
+        timing.release(at: 407)
+        let result = try #require(timing.finish(at: 407.3))
+        #expect(result.ms["load"] == nil)
+        #expect(result.ms["preload_age"] == 400000)
+        #expect(result.ms["warmup"] == 73)
+        #expect(result.ms["after_release"] == 300)
+    }
+
     @Test func stopsAtDeliveryAndKeepsOverlappingWorkSeparate() throws {
         let model = VoiceModelState(phase: .ready, variant: .int8, load: 1.3, warmup: 0.08, readyAt: 4)
         let timing = VoiceStageTiming(at: 7, previousEnd: nil, generation: 0, model: model)

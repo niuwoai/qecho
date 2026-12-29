@@ -11,6 +11,7 @@ final class VoiceCaptureSession {
     private(set) var snapshot: VoiceCaptureSnapshot?
     private(set) var failure: Error?
     fileprivate var readyTask: Task<Void, Never>?
+    fileprivate var releaseTail = VoiceReleaseTail()
     fileprivate(set) var captureTask: Task<VoiceCaptureSnapshot?, Never>?
 
     init(id: UUID = UUID(), retainsCompleteRecording: Bool, timing: VoiceStageTiming? = nil) {
@@ -57,14 +58,17 @@ final class VoiceInputSessionCoordinator {
 
     private let source: any VoiceCaptureSource
     private let firstFrameTimeout: TimeInterval
+    private let clock: () -> Double
     private let waitForTail: (TimeInterval) async -> Void
     private let waitForFirstFrame: (TimeInterval) async -> Void
 
     /// 首帧等待放宽到 10 秒：蓝牙麦克风或系统音频路由慢时，宁可多等也不整次无输出。
     init(source: any VoiceCaptureSource, firstFrameTimeout: TimeInterval = 10,
+         clock: @escaping () -> Double = { VoiceStageTiming.now },
          waitForTail: @escaping (TimeInterval) async -> Void = VoiceInputSessionCoordinator.sleep,
          waitForFirstFrame: @escaping (TimeInterval) async -> Void = VoiceInputSessionCoordinator.sleep) {
         self.source = source
+        self.clock = clock
         self.firstFrameTimeout = firstFrameTimeout
         self.waitForTail = waitForTail
         self.waitForFirstFrame = waitForFirstFrame
@@ -73,6 +77,12 @@ final class VoiceInputSessionCoordinator {
             guard let self, let session = self.active, session.id == id,
                   session.phase == .recording || session.phase == .tail else { return }
             self.onLevel?(session, level, blockSeconds)
+            if session.releaseTail.observe(level: level, seconds: blockSeconds, at: self.clock()),
+               session.phase == .tail {
+                // Wake only the tail timer. Normal ownership, handoff and seal
+                // checks below still apply and the current block is retained.
+                session.captureTask?.cancel()
+            }
         }
         source.onCaptureFailure = { [weak self] id, error in
             guard let self, let session = self.active, session.id == id else { return }
@@ -121,10 +131,11 @@ final class VoiceInputSessionCoordinator {
     }
 
     /// 必须在物理释放回调内同步调用，不能先创建 Task 再读取 active。
-    func releaseActive(tailBuffer: TimeInterval) -> VoiceCaptureSession? {
+    func releaseActive(tailBuffer: TimeInterval, silenceThreshold: Float = 0) -> VoiceCaptureSession? {
         guard let session = active,
               session.phase == .starting || session.phase == .recording else { return nil }
         session.beginTail()
+        session.releaseTail.begin(wait: tailBuffer, threshold: silenceThreshold, at: clock())
         session.captureTask = Task { @MainActor [weak self, session] in
             guard let self else { return nil }
             await self.waitForTail(tailBuffer)

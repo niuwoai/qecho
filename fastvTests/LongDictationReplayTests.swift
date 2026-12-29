@@ -8,7 +8,7 @@ import Testing
 struct LongDictationReplayTests {
     private static let rate = 16_000
     private let env = ProcessInfo.processInfo.environment
-    private struct Clip {
+    @MainActor private struct Clip {
         let url: URL
         let record: VoiceEvaluationRecord
         func samples() throws -> [Float] {
@@ -18,7 +18,7 @@ struct LongDictationReplayTests {
         }
     }
     private enum ReplayError: Error { case invalidAudio, incomplete }
-    private func clips() throws -> [Clip] {
+    private func clips(minimum: Double = 10, requireTranscript: Bool = true) throws -> [Clip] {
         let root = try #require(env["QECHO_REPLAY_ARCHIVE"])
         let cutoff = Double(env["QECHO_REPLAY_BEFORE"] ?? "") ?? Date().timeIntervalSince1970
         let urls = try FileManager.default.contentsOfDirectory(at: URL(fileURLWithPath: root),
@@ -27,9 +27,126 @@ struct LongDictationReplayTests {
             guard let data = try? Data(contentsOf: url.appendingPathComponent("record.json")),
                   let item = try? JSONDecoder().decode(VoiceEvaluationRecord.self, from: data),
                   item.date.timeIntervalSince1970 < cutoff, item.language == "zh",
-                  !item.rawText.isEmpty, item.duration >= 10 else { return nil }
+                  (!requireTranscript || !item.rawText.isEmpty), item.duration >= minimum else { return nil }
             return Clip(url: url.appendingPathComponent("audio.wav"), record: item)
         }.sorted { $0.record.duration > $1.record.duration }
+    }
+
+    @Test("同一短句实等两轮空闲，分别测旧按键路径和恢复预热", .enabled(
+        if: ProcessInfo.processInfo.environment["QECHO_REPLAY_MODE"] == "idle"))
+    func idleReplay() async throws {
+        let recent = try clips(minimum: 1.5).filter { $0.record.duration <= 2 }
+        let clip = try #require(recent.max { $0.record.date < $1.record.date })
+        let loaded = await SpeechTranscriptionModel.shared.preload()
+        try #require(loaded)
+        await SpeechTranscriber.preloadTokens()
+        var results = [[String: Int]]()
+        var previous: String?
+        let input = try #require(try SpeechTranscriptionIntegrationTests.loadRecording(from: clip.url))
+        for refresh in [false, true] {
+            let idleStart = VoiceStageTiming.now
+            try await Task.sleep(for: .seconds(VoiceStageTiming.resumeInterval + 1))
+            let press = VoiceStageTiming.now
+            let timing = VoiceStageTiming(previousEnd: idleStart, generation: 0, test: true)
+            let preheat = Task.detached(priority: .userInitiated) {
+                _ = await SpeechTranscriptionModel.shared.preload(forVoiceInput: refresh, timing: timing)
+                return Int(((VoiceStageTiming.now - press) * 1000).rounded())
+            }
+            try await Task.sleep(for: .seconds(clip.record.duration))
+            timing.release()
+            let pieces = try await SpeechTranscriber.transcribeWindow(input, language: .zh, timing: timing)
+            let output = DictationPiece.render(pieces)
+            var row = try #require(timing.finish()?.ms)
+            row["press_work"] = await preheat.value
+            row["audio"] = Int(clip.record.duration * 1000)
+            row["identical"] = output == previous ? 1 : 0
+            previous = output
+            results.append(row)
+            try save(results)
+        }
+    }
+
+    @Test("使用归档的真实尾段比较松键等待和末四字", .enabled(
+        if: ["tail", "coverage", "latency", "reference"].contains(ProcessInfo.processInfo.environment["QECHO_REPLAY_MODE"])))
+    func tailReplay() async throws {
+        let ready = await SpeechTranscriptionModel.shared.preload()
+        try #require(ready)
+        await SpeechTranscriber.preloadTokens()
+        var rows = [[String: Int]]()
+        let mode = env["QECHO_REPLAY_MODE"]
+        if mode == "reference" {
+            let root = try #require(env["QECHO_ASR_FIXTURE_DIR"])
+            let urls = try FileManager.default.contentsOfDirectory(at: URL(fileURLWithPath: root),
+                                                                   includingPropertiesForKeys: nil)
+            for url in urls.filter({ $0.pathExtension == "wav" }).sorted(by: { $0.path < $1.path }) {
+                let sample = try #require(try SpeechTranscriptionIntegrationTests.loadRecording(from: url))
+                let base = url.deletingPathExtension()
+                let expected = base.appendingPathExtension("expected.txt")
+                let source = FileManager.default.fileExists(atPath: expected.path) ? expected : base.appendingPathExtension("txt")
+                let answer = try String(contentsOf: source, encoding: .utf8)
+                rows.append(try await pair(sample.normalizedSamples(), reference: answer, paced: false, flip: rows.count % 2 == 1))
+            }
+        } else {
+            var list = try clips(minimum: 0.4, requireTranscript: false).sorted { $0.record.date > $1.record.date }
+            if mode == "latency" {
+                list = Array(list.filter { $0.record.duration <= 6 }.prefix(20))
+            } else if mode == "tail", let count = Int(env["QECHO_REPLAY_COUNT"] ?? ""), count > 0 {
+                list = Array(list.prefix(count))
+            }
+            for clip in list {
+                let audio = try clip.samples()
+                let row = try await pair(audio, reference: clip.record.referenceText, paced: mode == "latency",
+                                         flip: rows.count % 2 == 1)
+                rows.append(row)
+                if rows.count % 10 == 0 { try save(rows) }
+            }
+        }
+        try #require(!rows.isEmpty)
+        try save(rows)
+    }
+
+    private func pair(_ audio: [Float], reference: String, paced: Bool, flip: Bool) async throws -> [String: Int] {
+        var row = ["duration": audio.count / 16]
+        var old = "", new = ""
+        var priorInput: [Data]?
+        let checkInputs = env["QECHO_REPLAY_MODE"] == "coverage"
+        for early in [flip, !flip] {
+            let timing = VoiceStageTiming(previousEnd: nil, generation: 0, test: true)
+            var input: [Data] = []
+            let player = Playback(legacy: false, timing: timing, check: checkInputs ? { input.append($0) } : nil)
+            let output = try await player.released(audio, early: early, paced: paced, timing: timing)
+            if checkInputs {
+                if let priorInput { row["input_diff"] = input == priorInput ? 0 : 1 }
+                priorInput = input
+            }
+            if early { new = output } else { old = output }
+            let prefix = early ? "new_" : "old_"
+            for key in ["limit", "kept", "segments", "inference", "asr", "after_release", "tail"] {
+                row[prefix + key] = player.metrics[key]
+            }
+        }
+        let normalized = SpeechTranscriptionIntegrationTests.normalized
+        let before = normalized(old)
+        let after = normalized(new)
+        let differences = Differences(new, against: old, at: [before.count], usingReferenceCuts: true)
+        row.merge(differences.counts) { _, value in value }
+        row["tail_diff"] = before.suffix(4) == after.suffix(4) ? 0 : 1
+        row["raw_diff"] = old == new ? 0 : 1
+        row["chars"] = before.count
+        if checkInputs {
+            #expect(row["input_diff"] == 0)
+            #expect(row["new_kept"] == row["old_kept"])
+        }
+        if let kept = row["new_kept"], let original = row["old_kept"], kept < original {
+            let rms = audio[kept..<original].withUnsafeBytes { VoiceCapturePCM.rms(Data($0)) }
+            row["skipped_rms"] = Int((rms * 100_000).rounded())
+        }
+        if !normalized(reference).isEmpty {
+            row["reference"] = normalized(reference).count
+            row["old_errors"] = Differences(old, against: reference, at: []).errors
+            row["new_errors"] = Differences(new, against: reference, at: []).errors
+        }
+        return row
     }
 
     private func sample(_ seconds: Int, from clips: [Clip]) throws -> (audio: [Float], count: Int) {
@@ -372,11 +489,16 @@ struct LongDictationReplayTests {
         var result = ""
         var pending = Data()
         var trigger = DictationWindowTrigger()
-        let stream = DictationStream(language: .zh)
+        let stream: DictationStream
         let legacy: Bool
         var positions = [Int]()
         var committed = 0
-        init(legacy: Bool) {
+        init(legacy: Bool, timing: VoiceStageTiming? = nil, check: ((Data) -> Void)? = nil) {
+            if let check {
+                stream = DictationStream(language: .zh, timing: timing, decode: { check($0.pcmData); return [] })
+            } else {
+                stream = DictationStream(language: .zh, timing: timing)
+            }
             self.legacy = legacy
             stream.onStableText = { [weak self] delta in
                 guard let self else { return }
@@ -391,6 +513,68 @@ struct LongDictationReplayTests {
         var cuts = [Int]()
         private let block = 352 // 22 ms @ 16 kHz
         private let rate = LongDictationReplayTests.rate
+
+        /// Reconstruct release 50 ms after the preceding tap. Real archive PCM
+        /// supplies all three remaining blocks. No synthetic post-release silence.
+        func released(_ samples: [Float], early: Bool, paced: Bool,
+                      timing: VoiceStageTiming) async throws -> String {
+            let frames = rate / 10
+            let release = samples.count - frames * 3
+            guard release > 0 else { throw ReplayError.invalidAudio }
+            _ = try store.begin(sessionID: session, engineID: engine, sampleRate: Double(rate),
+                                replacing: nil, retainsCompleteRecording: false)
+            detector.minimumSilenceDuration = 0.8
+            detector.relativeThreshold = 0.25
+            detector.maximumAudioGap = 0.3
+            detector.onSilenceDetected = { [weak self] _ in self?.natural = true }
+            let start = VoiceStageTiming.now
+            var gate = VoiceReleaseTail()
+            let pressed = Double(release) / Double(rate) + 0.05
+            for offset in stride(from: 0, to: release, by: frames) {
+                let end = min(offset + frames, release)
+                let elapsed = Double(end) / Double(rate)
+                if paced { try await wait(until: start + elapsed) }
+                time = Date(timeIntervalSince1970: elapsed)
+                let level = try feed(samples[offset..<end])
+                _ = gate.observe(level: level, seconds: Double(end - offset) / Double(rate), at: elapsed)
+            }
+            if paced { try await wait(until: start + pressed) }
+            time = Date(timeIntervalSince1970: pressed)
+            detector.onSilenceDetected = nil
+            let waitLimit = detector.remainingReleaseBuffer(0.3)
+            let keyUp = VoiceStageTiming.now
+            timing.release(at: keyUp)
+            if early { gate.begin(wait: waitLimit, threshold: detector.silenceThreshold, at: pressed) }
+            var tail = waitLimit
+            var accepted = release
+            for index in 0..<3 {
+                let elapsed = 0.05 + Double(index) * 0.1
+                guard elapsed <= waitLimit else { break }
+                if paced { try await wait(until: keyUp + elapsed) }
+                let slice = samples[accepted..<(accepted + frames)]
+                let event = store.append(engineID: engine, sampleRate: Double(rate)) { slice.withUnsafeBytes { Data($0) } }
+                guard case let .audio(level) = event else { throw ReplayError.invalidAudio }
+                accepted += frames
+                if gate.observe(level: level.rms, seconds: level.blockSeconds, at: pressed + elapsed) {
+                    tail = elapsed
+                    break
+                }
+            }
+            if paced { try await wait(until: keyUp + tail) }
+            let final = try #require(store.seal(sessionID: session))
+            timing.sealed()
+            guard let text = await stream.finish(final) else { throw ReplayError.incomplete }
+            metrics = try #require(timing.finish()?.ms)
+            metrics["limit"] = Int((tail * 1000).rounded())
+            metrics["kept"] = accepted
+            metrics["segments"] = cuts.count
+            return text
+        }
+
+        private func wait(until deadline: Double) async throws {
+            let delay = deadline - VoiceStageTiming.now
+            if delay > 0 { try await Task.sleep(for: .seconds(delay)) }
+        }
 
         static func containsPause(_ audio: [Float]) -> Bool {
             let check = Playback(legacy: true)
@@ -450,7 +634,8 @@ struct LongDictationReplayTests {
             return result
         }
 
-        private func feed(_ samples: ArraySlice<Float>) throws {
+        @discardableResult
+        private func feed(_ samples: ArraySlice<Float>) throws -> Float {
             let event = store.append(engineID: engine, sampleRate: Double(rate)) { samples.withUnsafeBytes { Data($0) } }
             guard case let .audio(level) = event else { throw ReplayError.invalidAudio }
             detector.processAudioLevel(level.rms)
@@ -462,9 +647,9 @@ struct LongDictationReplayTests {
                     cuts.append(Int(snapshot.endFrame))
                     stream.enqueue(snapshot, reason: reason)
                 }
-                return
+                return level.rms
             }
-            guard natural, let snapshot = store.takeSegment(sessionID: session) else { return }
+            guard natural, let snapshot = store.takeSegment(sessionID: session) else { return level.rms }
             natural = false
             let previous = job
             job = Task { @MainActor in
@@ -472,6 +657,7 @@ struct LongDictationReplayTests {
                 try await self.consume(snapshot, final: false)
                 self.cuts.append(SpeechTranscriptionIntegrationTests.normalized(self.result).count)
             }
+            return level.rms
         }
 
         private func consume(_ snapshot: VoiceCaptureSnapshot, final: Bool) async throws {

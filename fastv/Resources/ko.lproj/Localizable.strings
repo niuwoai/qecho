@@ -52,7 +52,12 @@
 "onboarding.complete.subtitle" = "단축키를 누른 채로 말하세요. 손을 떼면 변환된 텍스트가 현재 입력란에 자동으로 들어갑니다.";
 "onboarding.complete.hint.shortcut" = "기본 단축키가 설정되어 있습니다 (설정에서 변경 가능)";
 "onboarding.complete.hint.language" = "인식 언어는 시스템 언어를 따릅니다 (설정에서 변경 가능)";
-"onboarding.complete.hint.ai" = "AI 다듬기는 기본적으로 꺼져 있습니다 (설정에서 API 키와 함께 활성화)";
+"onboarding.complete.hint.ai" = "무료 AI 교정은 음성 입력에서 언제든지 끌 수 있습니다.";
+"qecho.setup.title" = "무료 AI 교정";
+"qecho.setup.summary" = "말을 마치면 QEcho가 오타를 고치고 문장 부호를 넣으며 군더더기를 덜어냅니다. 무료로 제공되며 API 키가 필요 없습니다.";
+"qecho.setup.choice" = "확인한 후에만 온라인 교정이 시작됩니다. 끄기를 선택하면 Mac에서만 변환합니다. 설정 → 음성 입력에서 변경할 수 있습니다.";
+"qecho.setup.confirm" = "확인하고 AI 교정 켜기";
+"qecho.setup.local" = "Mac에서만 변환";
 "onboarding.complete.hint.privacy" = "음성 인식은 모두 이 기기에서 실행됩니다 — 인터넷 불필요";
 "ok" = "확인";
 "cancel" = "취소";

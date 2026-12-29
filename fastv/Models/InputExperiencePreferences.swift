@@ -10,6 +10,12 @@ enum VoiceAITrigger: String, CaseIterable, Identifiable {
     }
 }
 
+/// 首次引导只预选，不绑定运行中的服务。退出或返回上一步都不授权联网。
+struct InitialCorrectionChoice {
+    var trigger: VoiceAITrigger = .always
+    var structured = false
+}
+
 /// 每次录音开始时固定转写策略，普通语音和 AI 语音都必须尊重分段开关。
 nonisolated struct VoiceTranscriptionPolicy: Equatable, Sendable {
     static let defaultIncrementalEnabled = false
@@ -57,6 +63,19 @@ final class InputExperiencePreferences: ObservableObject {
         set {
             if developerMode { customTrigger = newValue } else { managedTrigger = newValue }
         }
+    }
+
+    var needsInitialCorrectionChoice: Bool {
+        !developerMode && !defaults.bool(forKey: "hasCompletedOnboarding")
+            && defaults.integer(forKey: "inputExperienceOnboardingVersion") == 0
+            && defaults.object(forKey: "someIMCorrectionTrigger") == nil
+    }
+
+    func confirmInitialCorrection(_ choice: InitialCorrectionChoice) {
+        // 其他窗口可能已保存设置，旧引导页面不可再次覆盖。
+        guard needsInitialCorrectionChoice else { return }
+        if choice.trigger != .off { structuredCorrection = choice.structured }
+        managedTrigger = choice.trigger
     }
     @Published var retainAudio: Bool {
         didSet {

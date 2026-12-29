@@ -24,7 +24,12 @@
 "onboarding.complete.subtitle" = "ショートカットを押しながら話してください。離すと文字起こし結果が現在の入力欄に挿入されます。";
 "onboarding.complete.hint.shortcut" = "デフォルトのショートカットを設定済み（設定で変更可）";
 "onboarding.complete.hint.language" = "認識言語はシステム言語に従います（設定で変更可）";
-"onboarding.complete.hint.ai" = "AI 最適化は既定でオフ（設定で API キーを入れて有効化）";
+"onboarding.complete.hint.ai" = "無料の AI 校正は「音声入力」でいつでもオフにできます。";
+"qecho.setup.title" = "無料の AI 校正";
+"qecho.setup.summary" = "話し終えると、軽語が誤字や句読点を直し、不要な口ぐせを取り除きます。無料で API キーも不要です。";
+"qecho.setup.choice" = "オンライン校正は確認後に有効になります。「オフ」を選ぶと Mac 内だけで文字起こしします。「設定 → 音声入力」で変更できます。";
+"qecho.setup.confirm" = "確認して AI 校正を有効にする";
+"qecho.setup.local" = "Mac 内だけで文字起こし";
 "onboarding.complete.hint.privacy" = "音声認識はすべてこのデバイス上で実行されます。ネット接続不要";
 "ok" = "OK";
 "cancel" = "キャンセル";

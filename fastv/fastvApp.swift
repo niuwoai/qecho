@@ -969,7 +969,7 @@ private static func handleShortcutPressedImmediate(shortcutType: ShortcutType = 
         }
     }
     do {
-        SpeechModelPreloadManager.shared.warmUpForImmediateVoiceInput()
+        SpeechModelPreloadManager.shared.warmUpForImmediateVoiceInput(timing: session.capture.timing)
         try captureCoordinator.start(session.capture)
         // 到这里，麦克风已开始；这些工作再慢也不延迟首段采集。
         session.evaluation = InputExperiencePreferences.shared.retainAudio ? VoiceEvaluationSession() : nil
@@ -1046,7 +1046,8 @@ private static func handleShortcutReleased(shortcutType: ShortcutType = .voiceIn
     let configured = max(0, min(1, UserPreferences.shared.voiceInputReleaseTailBufferSeconds))
     let tail = session.silenceDetector.remainingReleaseBuffer(configured)
     session.silenceDetector.onSilenceDetected = nil
-    guard captureCoordinator.releaseActive(tailBuffer: tail) === active else { return }
+    let threshold = configured <= VoiceReleaseTail.defaultLimit.nextUp ? session.silenceDetector.silenceThreshold : 0
+    guard captureCoordinator.releaseActive(tailBuffer: tail, silenceThreshold: threshold) === active else { return }
     Task { @MainActor in await finishVoiceInputSession(session) }
 }
 
