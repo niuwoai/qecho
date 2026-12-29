@@ -24,7 +24,6 @@ class LocalizationManager: ObservableObject {
     private init() {
         // 从UserPreferences加载语言设置
         currentLanguage = UserPreferences.shared.defaultLanguage
-        setLanguage(currentLanguage)
     }
     
     /// 设置当前语言

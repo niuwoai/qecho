@@ -87,16 +87,23 @@ nonisolated enum SpeechModelVariant: String, CaseIterable, Sendable {
 /// 模型路径，改动时极易漏改；统一收口到这里。
 nonisolated enum SpeechModelLocator {
 
-    /// 模型目录：`~/Library/Application Support/<应用名>/Models/sensevoice-small`。
+    /// 新模型使用固定目录。按文件复用旧目录，切换语言不搬动或重新下载模型。
     static func modelDirectory() -> URL {
-        let appSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
-        let appDir = appSupport.appendingPathComponent(NSLocalizedString("app.name", comment: ""))
-        return appDir.appendingPathComponent("Models/sensevoice-small")
+        supportDirectory.appendingPathComponent("QEcho/Models/sensevoice-small")
     }
 
-    /// 指定变体的落盘路径（不判断是否存在）。
-    static func fileURL(for variant: SpeechModelVariant) -> URL {
-        modelDirectory().appendingPathComponent(variant.fileName)
+    private static var supportDirectory: URL {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+    }
+
+    static func fileURL(for variant: SpeechModelVariant, in support: URL = supportDirectory) -> URL {
+        let paths = ["QEcho", "轻语", "輕語", "Qecho"].map {
+            support.appendingPathComponent($0 + "/Models/sensevoice-small").appendingPathComponent(variant.fileName)
+        }
+        return paths.first { url in
+            guard let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize else { return false }
+            return matchesExpectedSize(variant, byteSize: Int64(size))
+        } ?? paths[0]
     }
 
     /// 该变体是否已经装好。

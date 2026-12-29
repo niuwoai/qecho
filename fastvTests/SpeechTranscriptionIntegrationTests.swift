@@ -212,3 +212,47 @@ struct SpeechTranscriptionIntegrationTests {
         #expect(characterErrorRate <= Self.maxCharacterErrorRate)
     }
 }
+
+extension SpeechTranscriptionIntegrationTests {
+    /// 用 macOS Kyoko 合成 sample0.wav … sample11.wav，16 kHz 单声道。仅本机验证。
+    @Test("日语短句和长句对照", .enabled(if: ProcessInfo.processInfo.environment["QECHO_JA_FIXTURES"] != nil))
+    func japaneseDictation() async throws {
+        let directory = try #require(ProcessInfo.processInfo.environment["QECHO_JA_FIXTURES"])
+        let references = [
+            "おはようございます。",
+            "ありがとうございます。",
+            "よろしくお願いします。",
+            "お疲れ様でした。",
+            "明日の会議は午前十時からです。",
+            "来週の月曜日に東京駅で会いましょう。",
+            "資料を確認してからメールで送ってください。",
+            "今日はとてもいい天気ですね。",
+            "新しいパソコンで日本語の音声入力を試しています。",
+            "このアプリはインターネットに接続しなくても使えます。",
+            "すみません、もう一度ゆっくり説明していただけますか。",
+            "今日は朝から雨が降っていたので、いつもより少し早く家を出ました。駅に着いたときにはもう雨がやんでいました。",
+        ]
+        _ = await SpeechTranscriptionModel.shared.preload()
+        for language in [TranscriptLanguage.auto, .ja] {
+            var total = 0
+            var errors = 0
+            for (index, reference) in references.enumerated() {
+                let path = URL(fileURLWithPath: directory).appendingPathComponent("sample\(index).wav")
+                let recording = try Self.loadRecording(from: path)
+                let input = try #require(recording)
+                let text = try await SpeechTranscriber.transcribe(recording: input, language: language)
+                let expected = Array(Self.normalized(reference))
+                let distance = Self.editDistance(expected, Array(Self.normalized(text)))
+                total += expected.count
+                errors += distance
+                print("JA-ASR \(language.rawValue) \(index) \(distance)/\(expected.count) \(text)")
+                if language == .ja {
+                    #expect(!text.isEmpty)
+                    #expect(!text.contains(" "))
+                    if index == 0 || index == 1 { #expect(text == reference) }
+                }
+            }
+            print("JA-CER \(language.rawValue) \(errors)/\(total)")
+        }
+    }
+}

@@ -753,7 +753,9 @@ class UserPreferences: ObservableObject {
 
     // MARK: - Initialization
     
-    init(defaults: UserDefaults = .standard) {
+    init(defaults: UserDefaults = .standard,
+         preferredLanguages: [String] = Locale.preferredLanguages,
+         interfaceLanguage: String? = Bundle.main.preferredLocalizations.first) {
         self.defaults = defaults
         // 加载默认值
         hideDockIcon = defaults.object(forKey: Keys.hideDockIcon) as? Bool ?? false
@@ -836,7 +838,19 @@ class UserPreferences: ObservableObject {
             hotkeyTriggerMode = .pushToTalk
         }
 
-        voiceInputLanguage = defaults.string(forKey: Keys.voiceInputLanguage) ?? "auto"
+        // 只在首次设置时预选日语。已有用户继续使用原来的识别方式。
+        let firstSetup = !defaults.bool(forKey: Keys.hasCompletedOnboarding)
+            && defaults.integer(forKey: "inputExperienceOnboardingVersion") == 0
+        let primary = preferredLanguages.first.flatMap { Locale.Language(identifier: $0).languageCode?.identifier }
+        if let saved = defaults.string(forKey: Keys.voiceInputLanguage),
+           let language = TranscriptLanguage(rawValue: saved), language != .nospeech {
+            voiceInputLanguage = saved
+        } else if firstSetup && primary == "ja" {
+            voiceInputLanguage = TranscriptLanguage.ja.rawValue
+            defaults.set(TranscriptLanguage.ja.rawValue, forKey: Keys.voiceInputLanguage)
+        } else {
+            voiceInputLanguage = TranscriptLanguage.auto.rawValue
+        }
         
         // 文本稿语言设置，默认为自动检测
         if let languageString = defaults.string(forKey: Keys.transcriptLanguage),
@@ -916,8 +930,10 @@ class UserPreferences: ObservableObject {
             modelStoragePath = defaults.string(forKey: Keys.modelStoragePath) ?? ""
         }
         
-        // 多语言设置，默认为中文
-        defaultLanguage = defaults.string(forKey: Keys.defaultLanguage) ?? "zh-Hans"
+        // 无手动覆盖时与 macOS 为当前应用选中的语言资源一致。
+        let localized = interfaceLanguage.flatMap(SupportedLanguage.init(rawValue:))
+        defaultLanguage = defaults.string(forKey: Keys.defaultLanguage)
+            ?? (localized ?? .english).rawValue
         
         // AI Todo 设置，默认继承 AI 优化设置
         // 说话人分离设置，默认不启用

@@ -19,6 +19,14 @@ nonisolated struct DictationPiece: Sendable, Equatable {
     let frame: Int
     let text: String
 
+    /// 日语模型有时逐词输出 SentencePiece 空格。保留英语词间距、全角空格和换行。
+    static func japaneseText(_ text: String) -> String {
+        text.replacingOccurrences(
+            of: #"(?<=[\p{Hiragana}\p{Katakana}\p{Han}ー々、。]) +(?=[\p{Hiragana}\p{Katakana}\p{Han}ー々、。])"#,
+            with: "", options: .regularExpression
+        ).replacingOccurrences(of: #"ござ[、。](?=いま[すしせ])"#, with: "ござ", options: .regularExpression)
+    }
+
     static func render(_ pieces: [Self], trim: Bool = true) -> String {
         let text = pieces.map(\.text).joined().replacingOccurrences(of: "▁", with: " ")
             .replacingOccurrences(of: "  ", with: " ")

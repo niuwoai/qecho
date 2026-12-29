@@ -602,7 +602,8 @@ struct SpeechTranscriber {
         }
 
         let pieces = try await recognize(features, language: language)
-        return DictationPiece.render(pieces)
+        let text = DictationPiece.render(pieces)
+        return language == .ja ? DictationPiece.japaneseText(text) : text
     }
 
     /// 与整段转写共用模型、词表和 CTC 解码。额外保留时间位置，避免按相同字面截断叠词。
