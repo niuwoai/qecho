@@ -37,6 +37,7 @@ struct PrivacyStorageSettingsView: View {
     var body: some View {
         Form {
             AudioRetentionSection()
+            ReviewSharingSection()
             Section {
                 PerformanceReportSettings(preferences: workflow)
             }
@@ -924,6 +925,7 @@ private struct AIProcessingRecordRow: View {
 private struct EvaluationLibraryView: View {
     @ObservedObject private var archive = VoiceEvaluationArchive.shared
     @State private var selected: UUID?
+    @State private var showingReports = false
 
     private var recordsByDay: [(key: Date, value: [VoiceEvaluationRecord])] {
         let days = Dictionary(grouping: archive.records) { Calendar.current.startOfDay(for: $0.date) }
@@ -932,6 +934,11 @@ private struct EvaluationLibraryView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Spacer()
+                Button("voiceShare.history") { showingReports = true }
+                    .sheet(isPresented: $showingReports) { ReviewReceiptList() }
+            }
             if archive.records.isEmpty {
                 ContentUnavailableView("experience.evaluation.noRecordings", systemImage: "waveform")
                     .frame(maxWidth: .infinity, maxHeight: .infinity)

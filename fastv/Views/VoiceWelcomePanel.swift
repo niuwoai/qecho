@@ -52,6 +52,7 @@ struct VoiceWelcomePanel: View {
     var postpone: (() -> Void)?
     @Binding var correctionEnabled: Bool
     @Binding var structured: Bool
+    @Binding var shareClips: Bool
     let primary: () -> Void
     let secondary: () -> Void
 
@@ -183,6 +184,11 @@ struct VoiceWelcomePanel: View {
                 .opacity(correctionEnabled ? 1 : 0.55)
                 Text(correctionEnabled ? "welcome.disclosure" : "welcome.localHint")
                     .font(.system(size: 14)).lineSpacing(4).foregroundStyle(.secondary)
+                Divider()
+                ReviewSwitch(enabled: $shareClips)
+                    .onChange(of: correctionEnabled) { _, enabled in
+                        if !enabled { shareClips = false }
+                    }
             }
         } else {
             detail("checkmark.circle", "welcome.installed", "welcome.preserved")
@@ -235,7 +241,7 @@ struct VoiceWelcomePanel: View {
                     .frame(maxWidth: .infinity).padding(.top, 14)
             }
         case .ready:
-            action(showCorrection ? (correctionEnabled ? "welcome.confirm" : "qecho.setup.local") : "welcome.start",
+            action(showCorrection ? (shareClips ? "voiceShare.accept" : (correctionEnabled ? "voiceShare.skip" : "qecho.setup.local")) : "welcome.start",
                    icon: "arrow.right")
                 .disabled(installing)
         }

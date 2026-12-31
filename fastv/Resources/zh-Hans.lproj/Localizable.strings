@@ -18,7 +18,18 @@
 "statusbar.hotkey.notReady.menu" = "语音输入未就绪：缺少辅助功能权限";
 "quit" = "退出";
 "about.privacy.title" = "隐私承诺";
-"about.privacy.body" = "语音转写全部在本机完成，无需联网。录音数据不会发送到任何服务器，使用 AI 优化时也只发送转写后的纯文本（且可关闭）。断网照常可用。";
+"about.privacy.body" = "语音识别在本机完成。AI 纠错可发送文字。单独开启「分享疑似识别错误」后，相关短句和最长 6 秒的录音会上传供人工校对。";
+"voiceShare.title" = "分享疑似识别错误";
+"voiceShare.disclosure" = "开启后，轻语会把可疑短句发给 some.im 和它使用的文本模型。命中后自动上传相关文字和最长 6 秒的录音，每天最多 5 段，供授权人员试听校对。可能包含附近的声音，最多保存 30 天。可在「隐私与存储」关闭分享或撤回单条上报。";
+"voiceShare.accept" = "开启分享并继续";
+"voiceShare.skip" = "不分享，继续使用";
+"voiceShare.decline" = "暂不分享";
+"voiceShare.history" = "语音上报记录";
+"voiceShare.withdraw" = "撤回";
+"voiceShare.pending" = "未确认送达";
+"voiceShare.empty" = "暂无上报";
+"voiceShare.failed" = "上报或撤回未完成，请检查网络与钥匙串权限。";
+"voiceShare.done" = "完成";
 "settings.privacy.local.processing" = "语音转写在本机完成，无需联网。";
 "onboarding.complete.title" = "全部就绪";
 "onboarding.complete.subtitle" = "按住快捷键开始说话，松开自动转写并插入到当前输入框。";
@@ -378,7 +389,7 @@
 "help.faq.password.title" = "密码框里为什么用不了？";
 "help.faq.password.body" = "macOS 的安全输入（Secure Input）会在密码框接管键盘，任何第三方输入法都无法介入，这是系统限制，语音和打字都进不去密码框。请在密码框用系统输入法直接输入。";
 "help.faq.privacy.title" = "我的语音会上传吗？";
-"help.faq.privacy.body" = "不会。语音转文字全部在本机完成，不联网。只有在你主动用 AI 优化时才会把「转写后的文字」发给你配置的 AI 服务（可以关闭），语音本身绝不外传。";
+"help.faq.privacy.body" = "语音识别在本机完成。AI 纠错可发送文字。单独开启「分享疑似识别错误」后，相关短句和最长 6 秒的录音会上传供人工校对。";
 "help.faq.permission.title" = "需要哪些权限？";
 "help.faq.permission.body" = "语音输入需要麦克风权限；把文字插入到其它 App、以及 Power Mode 抓取当前网址需要辅助功能权限。输入法打字本身不需要辅助功能权限。可在「语音输入」页测试麦克风权限。";
 "help.faq.relogin.title" = "为什么常让我注销重登？";
@@ -900,7 +911,7 @@
 "qecho.correction" = "AI 校正";
 "welcome.structured" = "结构化整理";
 "qecho.structured" = "分段整理，分条列出要点";
-"qecho.correction.privacy" = "语音在本机转写。启用 AI 校正后，仅向 some.im 或 og.niuwoai.com 其中一个入口发送转写文字和整理选项。校正前后文字加密保存 30 天，运营管理员可查看。录音和输入框内容留在本机。";
+"qecho.correction.privacy" = "AI 校正只将转写文字和整理选项发给 some.im 或 og.niuwoai.com。前后文字加密保存 30 天，运营管理员可查看。录音分享由独立开关控制。";
 "qecho.correction.help" = "在「语音输入」里选择何时校正。轻语会修正错字、补标点，也可以按意思分段。网络不可用时保留本地转写。";
 "qecho.correction.invalid" = "可校正 1 至 4000 个字符，已保留本地转写。";
 "qecho.correction.failed" = "暂时无法校正，已保留本地转写。";
@@ -1011,7 +1022,7 @@
 "welcome.shortcut" = "按住 fn 说话，松开就出字。";
 "welcome.intro" = "首次使用只需下载一次语音模型。";
 "welcome.offline" = "在 Mac 上识别语音";
-"welcome.offlineHint" = "断网也能输入，录音留在本机。";
+"welcome.offlineHint" = "听写可离线使用。";
 "welcome.freeHint" = "自动改错字、补标点，可随时关闭。";
 "welcome.download" = "下载语音模型";
 "welcome.keyboard" = "稍后下载，先去设置";
@@ -1032,8 +1043,8 @@
 "welcome.ready" = "可以开始说话了";
 "welcome.tryJapanese" = "已启用日语识别。无需切换输入法，按住 fn 试说「明日また会いましょう」。";
 "welcome.try" = "在输入框里按住 fn，试着说一句「明天见」。";
-"welcome.disclosure" = "确认后，每次语音都会把转写文字和整理选项发给 some.im 或 og.niuwoai.com 纠错。校正前后的文字加密保存 30 天，运营管理员可查看。录音不上传。";
-"welcome.localHint" = "仅在本机识别语音。以后可以在「设置 → 语音输入」中开启 AI 纠错。";
+"welcome.disclosure" = "AI 校正只将转写文字和整理选项发给 some.im 或 og.niuwoai.com。前后文字加密保存 30 天，运营管理员可查看。录音分享由独立开关控制。";
+"welcome.localHint" = "AI 纠错已关闭。要仅在本机处理，请同时关闭分享。";
 "welcome.preserved" = "已保留你原来的语音输入设置。";
 "welcome.confirm" = "开启 AI 纠错并开始使用";
 "welcome.start" = "开始使用";

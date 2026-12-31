@@ -45,7 +45,18 @@
 "about.app.museMate.name" = "輕記";
 "about.app.museMate.summary" = "輕量筆記與 Markdown 創作。";
 "about.privacy.title" = "私隱承諾";
-"about.privacy.body" = "語音轉文字全部喺呢部機度搞掂，唔使聯網。錄音絕對唔會傳去任何伺服器。用 AI 執靚嘅時候都淨係傳轉好嘅文字（仲可以閂咗佢）。冇網都照用得。";
+"about.privacy.body" = "語音識別喺本機完成。AI 校正可發送文字。另行開啟分享後，短句同最長 6 秒錄音會上傳供人工校對。";
+"voiceShare.title" = "分享疑似識別錯誤";
+"voiceShare.disclosure" = "開啟後，輕語會將可疑短句傳送至 some.im 同佢使用嘅文字模型。命中後會自動上傳相關文字同最長 6 秒錄音，每日最多 5 段，供獲授權人員試聽校對。可能包含附近聲音，最多保存 30 日。可喺「私隱與儲存」停止分享或撤回。";
+"voiceShare.accept" = "開啟分享並繼續";
+"voiceShare.skip" = "唔分享，繼續使用";
+"voiceShare.decline" = "暫不分享";
+"voiceShare.history" = "語音上報記錄";
+"voiceShare.withdraw" = "撤回";
+"voiceShare.pending" = "未確認送達";
+"voiceShare.empty" = "暫無上報";
+"voiceShare.failed" = "上報或撤回未完成，請檢查網絡同鑰匙圈權限。";
+"voiceShare.done" = "完成";
 "about.copyright" = "版權所有";
 "settings.privacy.local.processing" = "語音轉文字喺呢部機度做晒，唔使聯網。";
 "onboarding.complete.title" = "搞掂晒";
@@ -406,7 +417,7 @@
 "help.faq.password.title" = "密碼框入面點解用唔到？";
 "help.faq.password.body" = "macOS 嘅安全輸入（Secure Input）會喺密碼框接管鍵盤，任何第三方輸入法都插唔到手，呢個係系統限制，語音同打字都入唔到密碼框。請喺密碼框用系統輸入法直接輸入。";
 "help.faq.privacy.title" = "我嘅語音會唔會上傳？";
-"help.faq.privacy.body" = "唔會。語音轉文字全部喺呢部機度搞掂，唔聯網。淨係喺你主動用 AI 優化嗰陣先會將「轉好嘅文字」傳去你設定嘅 AI 服務（可以閂咗佢），語音本身絕對唔會外傳。";
+"help.faq.privacy.body" = "語音識別喺本機完成。AI 校正可發送文字。另行開啟分享後，短句同最長 6 秒錄音會上傳供人工校對。";
 "help.faq.permission.title" = "需要邊啲權限？";
 "help.faq.permission.body" = "語音輸入需要麥克風權限；將文字插入去其他 App、以及 Power Mode 攞而家嘅網址需要輔助功能權限。輸入法打字本身唔需要輔助功能權限。可以喺「語音輸入」頁測試麥克風權限。";
 "help.faq.relogin.title" = "點解成日叫我登出重登？";
@@ -749,7 +760,7 @@
 "qecho.correction" = "AI 校正";
 "welcome.structured" = "結構化整理";
 "qecho.structured" = "分段整理，逐項列出要點";
-"qecho.correction.privacy" = "語音喺本機轉寫。開啟 AI 校正後，只會將轉寫文字同整理選項傳送去 some.im 或 og.niuwoai.com 其中一個入口。校正前後嘅文字會加密保存 30 日，營運管理員可以查看。錄音同輸入框內容會留喺本機。";
+"qecho.correction.privacy" = "AI 校正只將文字同整理選項傳送至 some.im 或 og.niuwoai.com。校正前後文字加密保存 30 日，營運管理員可以查看。錄音分享有獨立開關。";
 "qecho.correction.help" = "喺「語音輸入」揀幾時校正。輕語會改錯字、加標點，亦可以按意思分段。冇網絡時保留本機轉寫。";
 "qecho.correction.invalid" = "只可校正 1 至 4000 個字元，已保留本機轉寫。";
 "qecho.correction.failed" = "暫時無法校正，已保留本機轉寫。";
@@ -860,7 +871,7 @@
 "welcome.shortcut" = "撳住 fn 講嘢，放手就出字。";
 "welcome.intro" = "首次使用要下載一次語音模型，之後打開輕語就用得。";
 "welcome.offline" = "喺 Mac 上辨識語音";
-"welcome.offlineHint" = "冇網絡都可以輸入，錄音留喺本機。";
+"welcome.offlineHint" = "離線都可以語音輸入。";
 "welcome.freeHint" = "自動改錯字、加標點。自由選用，唔使註冊。";
 "welcome.download" = "下載語音模型";
 "welcome.keyboard" = "暫時淨係用鍵盤輸入";
@@ -881,8 +892,8 @@
 "welcome.ready" = "可以開始講嘢喇";
 "welcome.tryJapanese" = "已開啟日語識別。唔使切換輸入法，撳住 fn 試講「明日また会いましょう」。";
 "welcome.try" = "點入輸入框，撳住 fn 講句說話，放手就會喺游標位置出字。";
-"welcome.disclosure" = "確認後，每次會將轉寫文字同整理選項傳去 some.im 或 og.niuwoai.com 校正。校正前後嘅文字會加密保存 30 日，營運管理員可以查看。錄音唔會上傳。";
-"welcome.localHint" = "淨係喺本機辨識語音。之後可以喺「設定 → 語音輸入」開啟 AI 校正。";
+"welcome.disclosure" = "AI 校正只將文字同整理選項傳送至 some.im 或 og.niuwoai.com。校正前後文字加密保存 30 日，營運管理員可以查看。錄音分享有獨立開關。";
+"welcome.localHint" = "AI 校正已關閉。如要只喺本機處理，請同時關閉分享。";
 "welcome.preserved" = "保留咗你原本嘅語音輸入設定。";
 "welcome.confirm" = "確認開啟 AI 校正並開始";
 "welcome.start" = "開始使用";
