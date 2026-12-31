@@ -220,7 +220,7 @@ final class VoiceEvaluationSession {
         Task { await VoiceEvaluationArchive.shared.save(snapshot, wav: wav, consent: consent) }
     }
 
-    static func wav(pcm: Data, sampleRate: Int, channels: Int) -> Data {
+    nonisolated static func wav(pcm: Data, sampleRate: Int, channels: Int) -> Data {
         var data = Data("RIFF".utf8)
         func append<T: FixedWidthInteger>(_ number: T) {
             var value = number.littleEndian

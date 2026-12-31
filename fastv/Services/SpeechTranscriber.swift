@@ -75,13 +75,14 @@ struct SpeechTranscriber {
         recording: VoiceRecording,
         language: TranscriptLanguage = .auto,
         timing: VoiceStageTiming? = nil,
+        review: ReviewCapture? = nil,
         cancellationCheck: (() -> Bool)? = nil
     ) async throws -> String {
         let start = VoiceStageTiming.now
         defer { timing?.elapsed(.asr, since: start) }
         return try await Task.detached(priority: .userInitiated) {
             try await VoiceStageTiming.$active.withValue(timing) {
-                try await transcribeImpl(recording: recording, language: language, cancellationCheck: cancellationCheck)
+                try await transcribeImpl(recording: recording, language: language, review: review, cancellationCheck: cancellationCheck)
             }
         }.value
     }
@@ -90,6 +91,7 @@ struct SpeechTranscriber {
     private static func transcribeImpl(
         recording: VoiceRecording,
         language: TranscriptLanguage = .auto,
+        review: ReviewCapture?,
         cancellationCheck: (() -> Bool)? = nil
     ) async throws -> String {
         // 检查取消
@@ -126,6 +128,7 @@ struct SpeechTranscriber {
                 samples: samples,
                 sampleRate: recording.sampleRate,
                 language: language,
+                review: review,
                 cancellationCheck: cancellationCheck
             )
         }
@@ -133,7 +136,7 @@ struct SpeechTranscriber {
         // 短录音：直接处理
         let cmvnURL = resolveCMVNURL()
         let features = try await AudioFeatureExtractor.extractMelFeatures(from: recording, cmvnURL: cmvnURL)
-        let transcript = try await performTranscription(features: features, language: language)
+        let transcript = try await performTranscription(features: features, language: language, review: review)
         // 短录音单次处理完成后回收
         autoreleasepool { }
         return transcript
@@ -144,6 +147,7 @@ struct SpeechTranscriber {
         samples: [Float],
         sampleRate: Double,
         language: TranscriptLanguage,
+        review: ReviewCapture?,
         cancellationCheck: (() -> Bool)? = nil
     ) async throws -> String {
         // 使用实时配置进行分段
@@ -183,6 +187,7 @@ struct SpeechTranscriber {
             let segmentTranscript = try await performTranscription(
                 features: features,
                 language: language,
+                review: review, baseSample: segment.startSample,
                 cancellationCheck: cancellationCheck
             )
 
@@ -594,6 +599,8 @@ struct SpeechTranscriber {
     private static func performTranscription(
         features: [[Float]],
         language: TranscriptLanguage,
+        review: ReviewCapture? = nil,
+        baseSample: Int = 0,
         cancellationCheck: (() -> Bool)? = nil
     ) async throws -> String {
         // 检查取消
@@ -602,6 +609,7 @@ struct SpeechTranscriber {
         }
 
         let pieces = try await recognize(features, language: language)
+        review?.record(pieces, baseSample: baseSample, step: AudioFeatureExtractor.samplesPerStep)
         let text = DictationPiece.render(pieces)
         return language == .ja ? DictationPiece.japaneseText(text) : text
     }

@@ -18,7 +18,18 @@
 "statusbar.hotkey.notReady.menu" = "音声入力は使用できません：アクセシビリティ権限が必要";
 "quit" = "終了";
 "about.privacy.title" = "プライバシーの約束";
-"about.privacy.body" = "音声認識はすべてこのデバイス上で行われ、ネットワーク接続は不要です。録音データはサーバーに送信されません。AI 最適化を使う場合も、送信するのは文字起こし結果のテキストのみ（オフにもできます）。オフラインでも動作します。";
+"about.privacy.body" = "音声認識は端末内で行います。AI 校正はテキストを送信します。認識ミスの共有を有効にすると、短文と最長 6 秒の音声を人による確認のために送信します。";
+"voiceShare.title" = "認識ミスの候補を共有";
+"voiceShare.disclosure" = "短い文を some.im とそのテキストモデルに送ります。該当する場合、文字と最長 6 秒の音声を 1 日 5 件まで自動送信し、許可された担当者が聞いて確認します。周囲の声が入る場合があります。最長 30 日間保存します。「プライバシーとストレージ」で停止や撤回ができます。";
+"voiceShare.accept" = "共有を有効にして続ける";
+"voiceShare.skip" = "共有せずに続ける";
+"voiceShare.decline" = "今は共有しない";
+"voiceShare.history" = "音声の送信履歴";
+"voiceShare.withdraw" = "撤回";
+"voiceShare.pending" = "到着未確認";
+"voiceShare.empty" = "履歴なし";
+"voiceShare.failed" = "送信または撤回に失敗しました。通信とキーチェーンの権限を確認してください。";
+"voiceShare.done" = "完了";
 "settings.privacy.local.processing" = "音声認識はこのデバイスで完結します。ネット接続は不要です。";
 "onboarding.complete.title" = "準備完了";
 "onboarding.complete.subtitle" = "ショートカットを押しながら話してください。離すと文字起こし結果が現在の入力欄に挿入されます。";
@@ -378,7 +389,7 @@
 "help.faq.password.title" = "パスワード欄でなぜ使えないのですか？";
 "help.faq.password.body" = "macOS のセキュア入力（Secure Input）はパスワード欄でキーボードを引き継ぎ、いかなるサードパーティ入力メソッドも介入できません。これはシステムの制限で、音声もタイピングもパスワード欄には入りません。パスワード欄ではシステム入力メソッドで直接入力してください。";
 "help.faq.privacy.title" = "私の音声はアップロードされますか？";
-"help.faq.privacy.body" = "音声は Mac で認識します。無料の AI 校正を使う場合は、文字起こしと整理の設定を送信します。校正前後の文は暗号化して 30 日間保存され、運営管理者が閲覧できます。録音は送信しません。";
+"help.faq.privacy.body" = "音声認識は端末内で行います。AI 校正はテキストを送信します。認識ミスの共有を有効にすると、短文と最長 6 秒の音声を人による確認のために送信します。";
 "help.faq.permission.title" = "どの権限が必要ですか？";
 "help.faq.permission.body" = "音声入力にはマイク権限が必要です。他のアプリへの文字挿入や、Power Mode が現在の URL を取得するにはアクセシビリティ権限が必要です。入力メソッドのタイピング自体にはアクセシビリティ権限は不要です。マイク権限は「音声入力」ページでテストできます。";
 "help.faq.relogin.title" = "なぜよくログアウト・再ログインを求められるのですか？";
@@ -753,7 +764,7 @@
 "qecho.correction" = "AI 校正";
 "welcome.structured" = "文章の構造化";
 "qecho.structured" = "段落や箇条書きに整理";
-"qecho.correction.privacy" = "音声は Mac 上で文字起こしします。校正を有効にすると、文字起こしと整理の設定だけを some.im または og.niuwoai.com のどちらかに送信します。校正前後の文は暗号化して 30 日間保存され、運用管理者が閲覧できます。音声や入力欄の内容は送信しません。";
+"qecho.correction.privacy" = "AI 校正は文字と整形設定を some.im または og.niuwoai.com に送信します。校正前後の文は 30 日間暗号化して保存し、運営管理者が閲覧できます。音声共有は別に設定します。";
 "qecho.correction.help" = "「音声入力」で校正のタイミングを選択します。誤字や句読点を直し、必要に応じて段落を整理します。オフライン時は元の文を保持します。";
 "qecho.correction.invalid" = "校正は 1～4000 文字に対応しています。元の文を保持しました。";
 "qecho.correction.failed" = "校正できないため、元の文を保持しました。";
@@ -864,7 +875,7 @@
 "welcome.shortcut" = "fn を押したまま話し、離すと入力。";
 "welcome.intro" = "最初に一度だけ音声モデルをダウンロードしてください。";
 "welcome.offline" = "Mac 上で音声認識";
-"welcome.offlineHint" = "オフラインでも使えます。音声は Mac 内に留まります。";
+"welcome.offlineHint" = "オフラインで音声入力できます。";
 "welcome.freeHint" = "誤字や句読点をオンラインで修正。登録不要で、利用は任意です。";
 "welcome.download" = "モデルをダウンロード";
 "welcome.keyboard" = "今はキーボードのみ使う";
@@ -885,8 +896,8 @@
 "welcome.ready" = "音声入力の準備完了";
 "welcome.tryJapanese" = "認識言語は日本語です。今の入力ソースのまま、fn を押しながら「明日また会いましょう」と話してみてください。";
 "welcome.try" = "入力欄で fn を押しながら話し、指を離してください。";
-"welcome.disclosure" = "確認後、毎回テキストと整理設定を some.im または og.niuwoai.com に送信します。校正前後の文は暗号化して 30 日間保存され、運営管理者が閲覧できます。録音は送信しません。";
-"welcome.localHint" = "この Mac だけで認識します。AI 校正は「設定 → 音声入力」で有効にできます。";
+"welcome.disclosure" = "AI 校正は文字と整形設定を some.im または og.niuwoai.com に送信します。校正前後の文は 30 日間暗号化して保存し、運営管理者が閲覧できます。音声共有は別に設定します。";
+"welcome.localHint" = "AI 校正はオフです。端末内のみで使うには共有もオフにしてください。";
 "welcome.preserved" = "音声入力の設定はそのままです。";
 "welcome.confirm" = "AI 校正を有効にして開始";
 "welcome.start" = "使い始める";

@@ -962,6 +962,7 @@ private static func handleShortcutPressedImmediate(shortcutType: ShortcutType = 
         session?.pauseDetected = true
     }
     if session.usesIncremental {
+        session.stream.review = session.review
         session.stream.onAudio = { [weak session] in session?.evaluation?.append($0) }
         if session.usesLiveInsertion {
             session.stream.onStableText = { [weak session] stable in
@@ -1107,6 +1108,7 @@ private static func finishVoiceInputSession(_ session: VoiceInputSession) async 
                 evaluation?.record.rawText = complete
                 evaluation?.record.recognitionSeconds = transcriptionDuration
                 if session.usesLiveInsertion {
+                    ReviewSharing.shared.submit(session.review, raw: complete, ai: nil)
                     waveformManager.finishWithoutAICorrection()
                     let inserted = session.insertedText
                     evaluation?.record.correctedText = inserted
@@ -1140,8 +1142,9 @@ private static func finishVoiceInputSession(_ session: VoiceInputSession) async 
                 }
                 audioDuration = recording.durationSeconds
                 let start = VoiceStageTiming.now
+                session.review?.append(recording)
                 text = try await SpeechTranscriber.transcribe(recording: recording, language: session.language,
-                                                              timing: session.capture.timing)
+                                                              timing: session.capture.timing, review: session.review)
                 transcriptionDuration = VoiceStageTiming.now - start
             }
             guard !text.isEmpty else {
@@ -1149,6 +1152,8 @@ private static func finishVoiceInputSession(_ session: VoiceInputSession) async 
                 return
             }
             evaluation?.record.rawText = text
+            let rawForReview = text
+            var aiForReview: String?
             evaluation?.record.recognitionSeconds = transcriptionDuration
             print("✅ [fastvApp] 语音转文字成功，文本长度: \(text.count)")
             // 转录完成后主动回收 C/ObjC 层 autorelease 对象，便于释放大块 PCM 等内存
@@ -1209,6 +1214,8 @@ private static func finishVoiceInputSession(_ session: VoiceInputSession) async 
                         try await config.optimizeWithOutcome(inputBeforeAI, timing: session.capture.timing)
                     }
                     let optimizedText = outcome.text
+                    if !outcome.didFallback, inputBeforeAI == rawForReview,
+                       !InputExperiencePreferences.shared.structuredCorrection { aiForReview = optimizedText }
                     evaluation?.record.status = outcome.didFallback ? "aiFallback" : "ai"
                     let aiDuration = Date().timeIntervalSince(aiStartTime)
                     print("✅ [fastvApp] AI 優化完成，耗時: \(String(format: "%.2f", aiDuration))秒")
@@ -1269,6 +1276,7 @@ private static func finishVoiceInputSession(_ session: VoiceInputSession) async 
                     transcriptionDurationSeconds: transcriptionDuration > 0 ? transcriptionDuration : nil
                 )
                 print("✅ [fastvApp] 文本已插入")
+                ReviewSharing.shared.submit(session.review, raw: rawForReview, ai: aiForReview)
             } else {
                 print("ℹ️ [fastvApp] 识别结果为空，跳过文本插入")
             }

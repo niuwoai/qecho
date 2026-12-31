@@ -12,6 +12,7 @@ final class VoiceInputSession {
     let usesLiveInsertion: Bool
     var aiConfiguration: VoiceAIConfiguration?
     var evaluation: VoiceEvaluationSession?
+    let review: ReviewCapture?
     let silenceDetector = SilenceDetector()
     var pauseDetected = false
     var trigger = DictationWindowTrigger()
@@ -24,6 +25,7 @@ final class VoiceInputSession {
         self.shortcutType = shortcutType
         self.needsAI = needsAI
         self.language = language
+        review = ReviewSharing.shared.begin(language: language.rawValue)
         usesIncremental = policy.usesIncremental
         usesLiveInsertion = policy.usesLiveInsertion
     }

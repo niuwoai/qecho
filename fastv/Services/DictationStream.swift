@@ -21,6 +21,8 @@ final class DictationStream {
     private(set) var transcriptionSeconds: TimeInterval = 0
     private(set) var failure = false
     var onAudio: ((VoiceRecording) -> Void)?
+    var review: ReviewCapture?
+    private var receivedSamples = 0
     var onStableText: ((String) -> Void)?
 
     init(language: TranscriptLanguage, timing: VoiceStageTiming? = nil, decode: Decode? = nil) {
@@ -81,8 +83,13 @@ final class DictationStream {
         }
         guard !cancelled else { return }
         if pending.isEmpty || pending.allSatisfy({ $0 == 0 }) {
+            let deferredBase = receivedSamples - (overlap.pcm.count + pending.count) / 2
             pending.removeAll()
-            if reason == .release { commit(overlap.deferred, final: true) }
+            if reason == .release {
+                review?.record(overlap.deferred, baseSample: deferredBase,
+                               step: AudioFeatureExtractor.samplesPerStep)
+                commit(overlap.deferred, final: true)
+            }
             return
         }
         do {
@@ -103,6 +110,8 @@ final class DictationStream {
         guard !snapshot.isEmpty, let recording = try await VoiceInputService.recording(from: snapshot, timing: timing),
               !cancelled else { return }
         audioSeconds += recording.durationSeconds
+        receivedSamples += recording.pcmData.count / 2
+        review?.append(recording)
         onAudio?(recording)
         pending.append(recording.pcmData)
     }
@@ -118,6 +127,9 @@ final class DictationStream {
         let stable = overlap.accept(pieces, input: input.pcmData,
                                     stepBytes: AudioFeatureExtractor.samplesPerStep * MemoryLayout<Int16>.stride,
                                     continuous: reason == .continuous)
+        if overlap.unanchored > 0 { review?.discard() }
+        review?.record(stable, baseSample: receivedSamples - input.pcmData.count / 2,
+                       step: AudioFeatureExtractor.samplesPerStep)
         pending.removeAll()
         commit(stable, final: reason == .release)
     }

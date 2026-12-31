@@ -13,6 +13,7 @@ struct OnboardingView: View {
     @State private var phase: WelcomePhase = .checking
     @State private var correctionEnabled = InitialCorrectionChoice().trigger == .always
     @State private var structured = InitialCorrectionChoice().structured
+    @State private var shareClips = true
     @ObservedObject private var installer = InputMethodInstaller.shared
     @ObservedObject private var imeSettings = InputMethodSettingsStore.shared
     @State private var useInputMethod = false
@@ -37,6 +38,7 @@ struct OnboardingView: View {
             setupError: shortcutError ?? installer.lastError,
             postpone: { finish(confirm: false) },
             correctionEnabled: $correctionEnabled, structured: $structured,
+            shareClips: $shareClips,
             primary: performAction,
             secondary: performSecondary
         )
@@ -215,6 +217,9 @@ struct OnboardingView: View {
     private func finish(confirm: Bool) {
         if let endPreview { endPreview(); return }
         if confirm {
+            if workflow.needsInitialCorrectionChoice, ReviewSharing.shared.choice == nil {
+                ReviewSharing.shared.set(shareClips)
+            }
             workflow.confirmInitialCorrection(InitialCorrectionChoice(
                 trigger: correctionEnabled ? .always : .off, structured: correctionEnabled && structured
             ))

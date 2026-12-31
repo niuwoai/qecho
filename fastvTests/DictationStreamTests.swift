@@ -84,6 +84,8 @@ struct DictationStreamTests {
             if inputs.count == 1 { return self.pieces("答", start: 5) + self.pieces("谢谢", start: 73) }
             return self.pieces("谢谢", start: 13) + self.pieces("你", start: 44)
         }
+        let review = ReviewCapture(language: "zh", generation: 1)
+        stream.review = review
         stream.onAudio = { archived.append($0.pcmData) }
         stream.onStableText = { live += $0 }
         stream.enqueue(capture(6000), reason: .continuous)
@@ -96,6 +98,9 @@ struct DictationStreamTests {
         #expect(live == "答谢谢你")
         #expect(inputs == [6, 2.7])
         #expect(archived.count == 6300 * 32)
+        let snapshot = review.take()
+        #expect(snapshot.pcm == archived)
+        #expect(snapshot.peaks.map(\.ms) == [60, 4140, 4320, 6000])
         #expect(abs(stream.audioSeconds - 6.3) < 0.001)
     }
 

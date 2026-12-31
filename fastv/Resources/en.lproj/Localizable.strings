@@ -18,7 +18,18 @@
 "statusbar.hotkey.notReady.menu" = "Voice input not ready: grant Accessibility permission";
 "quit" = "Quit";
 "about.privacy.title" = "Privacy promise";
-"about.privacy.body" = "Speech-to-text happens entirely on this device. Recordings are never uploaded. AI polishing (if enabled) only sends the transcribed text, never the audio. Works offline.";
+"about.privacy.body" = "Recognition runs locally. AI correction can send text. If you enable error sharing, short passages and up to 6 seconds of audio are uploaded for human review.";
+"voiceShare.title" = "Share possible recognition errors";
+"voiceShare.disclosure" = "QEcho sends short passages to some.im and its text model. For matches, it automatically uploads the relevant text and up to 6 seconds of audio, up to 5 clips daily. Authorized reviewers can listen and correct them. Nearby voices may be included. Reports expire after 30 days. Turn sharing off or withdraw reports in Privacy & Storage.";
+"voiceShare.accept" = "Enable sharing and continue";
+"voiceShare.skip" = "Continue without sharing";
+"voiceShare.decline" = "Not now";
+"voiceShare.history" = "Voice reports";
+"voiceShare.withdraw" = "Withdraw";
+"voiceShare.pending" = "Delivery unconfirmed";
+"voiceShare.empty" = "No reports";
+"voiceShare.failed" = "Sharing or withdrawal failed. Check the network and Keychain access.";
+"voiceShare.done" = "Done";
 "settings.privacy.local.processing" = "Speech-to-text runs on this device. No network required.";
 "onboarding.complete.title" = "You're all set";
 "onboarding.complete.subtitle" = "Hold the shortcut and start talking. Release it, and the transcribed text drops into your current input.";
@@ -378,7 +389,7 @@
 "help.faq.password.title" = "Why doesn't it work in password fields?";
 "help.faq.password.body" = "macOS Secure Input takes over the keyboard in password fields, and no third-party input method can intervene — this is a system restriction, so neither voice nor typing can reach password fields. Please use the system input method directly in password fields.";
 "help.faq.privacy.title" = "Is my voice uploaded?";
-"help.faq.privacy.body" = "No. Speech-to-text happens entirely on this device, offline. Only when you actively use AI polishing is the \"transcribed text\" sent to the AI service you configured (which you can turn off); the audio itself is never sent out.";
+"help.faq.privacy.body" = "Recognition runs locally. AI correction can send text. If you enable error sharing, short passages and up to 6 seconds of audio are uploaded for human review.";
 "help.faq.permission.title" = "What permissions are needed?";
 "help.faq.permission.body" = "Voice input needs microphone permission; inserting text into other apps and Power Mode reading the current URL need accessibility permission. IME typing itself does not need accessibility permission. You can test microphone permission on the \"Voice Input\" page.";
 "help.faq.relogin.title" = "Why does it keep asking me to log out and back in?";
@@ -900,7 +911,7 @@
 "qecho.correction" = "AI correction";
 "welcome.structured" = "Structured formatting";
 "qecho.structured" = "Organize into paragraphs and lists";
-"qecho.correction.privacy" = "Transcription runs locally. When enabled, only the transcript and formatting choice go to either some.im or og.niuwoai.com. Originals and corrections are stored encrypted for 30 days and can be viewed by operations admins. Audio and field context stay on this Mac.";
+"qecho.correction.privacy" = "AI correction sends text and formatting options to some.im or og.niuwoai.com. Both texts are encrypted for 30 days and available to operations admins. Audio sharing is controlled separately.";
 "qecho.correction.help" = "Choose when to correct text in Voice Input. QEcho fixes spelling and punctuation and can organize paragraphs. Offline, it keeps the local transcript.";
 "qecho.correction.invalid" = "Correction supports 1 to 4,000 characters. Kept the local transcript.";
 "qecho.correction.failed" = "Correction unavailable. Kept the local transcript.";
@@ -1011,7 +1022,7 @@
 "welcome.shortcut" = "Hold fn to speak. Release to type.";
 "welcome.intro" = "Download the speech model once to start dictating on your Mac.";
 "welcome.offline" = "On-device dictation";
-"welcome.offlineHint" = "Works offline. Audio stays on your Mac.";
+"welcome.offlineHint" = "Dictation works offline.";
 "welcome.freeHint" = "Fix typos and punctuation online. Optional, no account needed.";
 "welcome.download" = "Download model";
 "welcome.keyboard" = "Use keyboard only for now";
@@ -1032,8 +1043,8 @@
 "welcome.ready" = "Ready to dictate";
 "welcome.tryJapanese" = "Japanese recognition is on. Keep your current keyboard and hold fn to say “明日また会いましょう”.";
 "welcome.try" = "Click in a text field. Hold fn to speak, then release it to insert your words.";
-"welcome.disclosure" = "Once confirmed, each transcript and formatting preference goes to some.im or og.niuwoai.com for correction. Both text versions are encrypted and kept for 30 days, accessible to service admins. Audio stays on your Mac.";
-"welcome.localHint" = "Dictation stays on this Mac. Turn on AI correction later in Settings → Voice Input.";
+"welcome.disclosure" = "AI correction sends text and formatting options to some.im or og.niuwoai.com. Both texts are encrypted for 30 days and available to operations admins. Audio sharing is controlled separately.";
+"welcome.localHint" = "AI correction is off. Also turn off sharing for local-only use.";
 "welcome.preserved" = "Your existing voice settings are unchanged.";
 "welcome.confirm" = "Enable AI correction and start";
 "welcome.start" = "Get started";
