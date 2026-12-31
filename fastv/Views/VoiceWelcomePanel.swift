@@ -52,6 +52,8 @@ struct VoiceWelcomePanel: View {
     var postpone: (() -> Void)?
     @Binding var correctionEnabled: Bool
     @Binding var structured: Bool
+    let showUsage: Bool
+    @Binding var shareUsage: Bool
     let primary: () -> Void
     let secondary: () -> Void
 
@@ -94,6 +96,10 @@ struct VoiceWelcomePanel: View {
                         inputGuide
                     }
                     readyOptions
+                    if showUsage {
+                        Divider()
+                        InstallationSwitch(enabled: $shareUsage)
+                    }
                 } else if phase == .inputMethod {
                     inputGuide
                 } else {
@@ -235,7 +241,7 @@ struct VoiceWelcomePanel: View {
                     .frame(maxWidth: .infinity).padding(.top, 14)
             }
         case .ready:
-            action(showCorrection ? (correctionEnabled ? "welcome.confirm" : "qecho.setup.local") : "welcome.start",
+            action(showUsage ? "usage.confirm" : (showCorrection ? (correctionEnabled ? "welcome.confirm" : "qecho.setup.local") : "welcome.start"),
                    icon: "arrow.right")
                 .disabled(installing)
         }

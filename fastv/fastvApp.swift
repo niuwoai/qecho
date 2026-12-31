@@ -236,6 +236,13 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         PerformanceWatchdog.shared.start(isActive: NSApp.isActive)
 
         let isBackgroundLaunch = BackgroundLaunchController.shared.isBackgroundLaunch
+        if !OnboardingView.previewRequested,
+           let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String {
+            let installed = FileManager.default.fileExists(atPath: InputMethodInstaller.shared.installedIMEURL.path)
+            InstallationStats.shared.start(existing: installed || UserPreferences.shared.hasCompletedOnboarding ||
+                UserDefaults.standard.object(forKey: "inputExperienceOnboardingVersion") != nil,
+                version: version, foreground: !isBackgroundLaunch)
+        }
         if isBackgroundLaunch {
             print("🤫 [AppDelegate] 静默启动（由输入法拉起）：只起托盘与全局热键，不显示主窗口")
         } else {
@@ -480,6 +487,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidBecomeActive(_ notification: Notification) {
         PerformanceWatchdog.shared.setActive(true)
+        InstallationStats.shared.foregroundActivity()
     }
 
     func applicationDidResignActive(_ notification: Notification) {
@@ -1112,6 +1120,7 @@ private static func finishVoiceInputSession(_ session: VoiceInputSession) async 
                     evaluation?.record.correctedText = inserted
                     evaluation?.record.finalText = inserted
                     if !inserted.isEmpty {
+                        InstallationStats.shared.record([.dictation])
                         VoiceInputHistoryManager.shared.add(text: inserted, audioDurationSeconds: audioDuration,
                                                             transcriptionDurationSeconds: transcriptionDuration)
                     }
@@ -1263,6 +1272,7 @@ private static func finishVoiceInputSession(_ session: VoiceInputSession) async 
             // 先插入文本（优先保证用户体验）
             if !text.isEmpty {
                 insertVoiceText(text, preferences: preferences, timing: session.capture.timing)
+                InstallationStats.shared.record([.dictation])
                 VoiceInputHistoryManager.shared.add(
                     text: text,
                     audioDurationSeconds: audioDuration > 0 ? audioDuration : nil,

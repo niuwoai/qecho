@@ -24,6 +24,8 @@ let isRunningUnderXCTest: Bool = {
 struct ContentView: View {
     @ObservedObject private var preferences = UserPreferences.shared
     @State private var previewOnboarding = OnboardingView.previewRequested
+    @State private var showUsageChoice = false
+    @State private var offeredUsage = false
 
     var body: some View {
         if isRunningUnderXCTest {
@@ -51,6 +53,11 @@ struct ContentView: View {
                 // 已并入设置窗的「语音输入」tab。
                 SettingsView()
                     .frame(minWidth: 720, idealWidth: 900, minHeight: 580)
+                    .task { offerSharingIfVisible(NSApp.keyWindow) }
+                    .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) {
+                        offerSharingIfVisible($0.object as? NSWindow)
+                    }
+                    .sheet(isPresented: $showUsageChoice) { InstallationUpgradeSheet() }
             }
         }
         .onChange(of: preferences.hasCompletedOnboarding) { _, completed in
@@ -58,6 +65,13 @@ struct ContentView: View {
                 SpeechModelPreloadManager.shared.startPreloadIfNeeded()
             }
         }
+    }
+    private func offerSharingIfVisible(_ window: NSWindow?) {
+        guard !offeredUsage, !OnboardingView.previewRequested,
+              InstallationStats.shared.choice == nil,
+              NSApp.isActive, let window, window.isVisible, window.canBecomeMain, !(window is NSPanel) else { return }
+        offeredUsage = true
+        showUsageChoice = true
     }
 }
 

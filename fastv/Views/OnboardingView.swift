@@ -10,6 +10,7 @@ struct OnboardingView: View {
     @State private var requestingMicrophone = false
     @ObservedObject private var downloader = ModelDownloader.shared
     @ObservedObject private var workflow = InputExperiencePreferences.shared
+    @State private var shareUsage = true
     @State private var phase: WelcomePhase = .checking
     @State private var correctionEnabled = InitialCorrectionChoice().trigger == .always
     @State private var structured = InitialCorrectionChoice().structured
@@ -37,6 +38,8 @@ struct OnboardingView: View {
             setupError: shortcutError ?? installer.lastError,
             postpone: { finish(confirm: false) },
             correctionEnabled: $correctionEnabled, structured: $structured,
+            showUsage: endPreview != nil || InstallationStats.shared.choice == nil,
+            shareUsage: $shareUsage,
             primary: performAction,
             secondary: performSecondary
         )
@@ -215,6 +218,9 @@ struct OnboardingView: View {
     private func finish(confirm: Bool) {
         if let endPreview { endPreview(); return }
         if confirm {
+            if InstallationStats.shared.choice == nil && !Self.previewRequested {
+                InstallationStats.shared.set(shareUsage)
+            }
             workflow.confirmInitialCorrection(InitialCorrectionChoice(
                 trigger: correctionEnabled ? .always : .off, structured: correctionEnabled && structured
             ))

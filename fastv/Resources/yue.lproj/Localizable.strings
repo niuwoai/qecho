@@ -754,6 +754,13 @@
 "qecho.correction.invalid" = "只可校正 1 至 4000 個字元，已保留本機轉寫。";
 "qecho.correction.failed" = "暫時無法校正，已保留本機轉寫。";
 "qecho.history.corrections" = "校正記錄";
+"usage.title" = "分享匿名安裝統計";
+"usage.description" = "確認後會將隨機安裝識別碼、日期、版本、啟動、升級、輸入法安裝同啟用、語音輸入使用情況傳送至 some.im。唔包括文字、錄音或帳戶。可以喺「私隱與儲存」關閉同刪除。";
+"usage.confirm" = "確認以上選擇並繼續";
+"usage.delete" = "刪除安裝統計";
+"usage.eraseHint" = "會關閉統計同刪除今次安裝已分享嘅統計，唔影響其他分享設定。";
+"usage.retry" = "刪除未完成，請連線後再試。";
+"usage.decline" = "暫不分享";
 "settings.performance_reports" = "分享效能報告";
 "settings.performance_reports.help" = "向 some.im 傳送咪高峰啟動、載入模型、語音辨識、AI 校正同輸入文字嘅耗時同狀態。CPU 持續高負載時會另外傳送脫敏呼叫堆疊同使用率。包括版本、系統資料同隨機安裝識別碼，唔包括錄音或輸入文字。";
 "settings.performance_reports.delete" = "刪除已上傳嘅效能報告";
