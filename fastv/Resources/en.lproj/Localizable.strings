@@ -905,6 +905,13 @@
 "qecho.correction.invalid" = "Correction supports 1 to 4,000 characters. Kept the local transcript.";
 "qecho.correction.failed" = "Correction unavailable. Kept the local transcript.";
 "qecho.history.corrections" = "Corrections";
+"usage.title" = "Share anonymous installation statistics";
+"usage.description" = "After confirmation, some.im receives a random installation ID, date, version, launches, updates, keyboard installation and activation, and dictation usage. No text, audio or accounts. Turn off or delete in Privacy & Storage.";
+"usage.confirm" = "Confirm choices and continue";
+"usage.delete" = "Delete installation statistics";
+"usage.eraseHint" = "This turns off statistics and erases the data shared for this installation. Other sharing settings are unchanged.";
+"usage.retry" = "Deletion incomplete. Reconnect and retry.";
+"usage.decline" = "Not now";
 "settings.performance_reports" = "Share performance reports";
 "settings.performance_reports.help" = "Send microphone startup, model loading, recognition, AI correction and text insertion timings and status to some.im. Sustained high CPU use also sends redacted stacks and CPU load. Includes version, system information and a random installation ID. No audio or text is included.";
 "settings.performance_reports.delete" = "Delete uploaded performance reports";

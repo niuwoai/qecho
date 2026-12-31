@@ -36,6 +36,7 @@ struct PrivacyStorageSettingsView: View {
     @ObservedObject private var store = InputMethodSettingsStore.shared
     var body: some View {
         Form {
+            InstallationSettings()
             AudioRetentionSection()
             Section {
                 PerformanceReportSettings(preferences: workflow)

@@ -758,6 +758,13 @@
 "qecho.correction.invalid" = "校正は 1～4000 文字に対応しています。元の文を保持しました。";
 "qecho.correction.failed" = "校正できないため、元の文を保持しました。";
 "qecho.history.corrections" = "校正履歴";
+"usage.title" = "匿名のインストール統計を共有";
+"usage.description" = "確認後、ランダムなインストール ID、日付、バージョン、起動、更新、入力ソースのインストールと有効化、音声入力の利用状況を some.im に送ります。文字、録音、アカウントは含みません。プライバシーとストレージで停止・削除できます。";
+"usage.confirm" = "選択内容を確認して続ける";
+"usage.delete" = "インストール統計を削除";
+"usage.eraseHint" = "統計を停止し、このインストールで共有した統計のみを削除します。";
+"usage.retry" = "削除が完了していません。接続後に再試行してください。";
+"usage.decline" = "今は共有しない";
 "settings.performance_reports" = "パフォーマンスレポートを共有";
 "settings.performance_reports.help" = "マイク起動、モデル読み込み、音声認識、AI 校正、文字入力の所要時間と状態を some.im に送信します。CPU 高負荷時は匿名化したスタックと CPU 使用率も送信します。バージョン、システム情報、ランダムなインストール ID を含み、音声や入力内容は含みません。";
 "settings.performance_reports.delete" = "送信済みのレポートを削除";

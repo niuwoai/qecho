@@ -754,6 +754,13 @@
 "qecho.correction.invalid" = "1~4,000자만 교정할 수 있어 원문을 유지했습니다.";
 "qecho.correction.failed" = "교정할 수 없어 원문을 유지했습니다.";
 "qecho.history.corrections" = "교정 기록";
+"usage.title" = "익명 설치 통계 공유";
+"usage.description" = "확인 후 무작위 설치 ID, 날짜, 버전, 실행, 업데이트, 입력기 설치 및 활성화, 받아쓰기 사용 여부를 some.im에 보냅니다. 텍스트, 녹음, 계정은 포함하지 않습니다. 개인 정보 및 저장 공간에서 끄거나 삭제할 수 있습니다.";
+"usage.confirm" = "선택 확인 후 계속";
+"usage.delete" = "설치 통계 삭제";
+"usage.eraseHint" = "통계를 끄고 이 설치에서 공유한 통계만 삭제합니다.";
+"usage.retry" = "삭제하지 못했습니다. 연결 후 다시 시도하세요.";
+"usage.decline" = "나중에";
 "settings.performance_reports" = "성능 보고서 공유";
 "settings.performance_reports.help" = "마이크 시작, 모델 로딩, 음성 인식, AI 교정 및 텍스트 입력 시간과 상태를 some.im에 보냅니다. CPU 부하가 계속되면 민감한 정보를 제거한 스택과 CPU 사용률도 보냅니다. 버전, 시스템 정보, 임의의 설치 ID가 포함되며 음성이나 입력 내용은 포함되지 않습니다.";
 "settings.performance_reports.delete" = "업로드한 성능 보고서 삭제";

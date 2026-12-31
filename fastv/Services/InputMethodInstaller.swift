@@ -94,6 +94,10 @@ final class InputMethodInstaller: ObservableObject {
                 guard let prepared else { return }
                 if automatic { try await waitForTypingPause() }
                 try apply(prepared, automatic: automatic)
+                if !automatic {
+                    refresh()
+                    InstallationStats.shared.record(InstallationStats.componentEvents(state))
+                }
             } catch {
                 lastError = NSLocalizedString("ime.update.failed", comment: "")
                 Self.log.error("IME installation failed, code \((error as NSError).code, privacy: .public)")
